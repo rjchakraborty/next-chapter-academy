@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sprint 1 Interactive Guide: Asyncio, Token Bucket &amp; SSE</title>
+  <style>
+    /* === Deep Obsidian · Concentric Soft-Corner Design System (Deep Obsidian Tokens) === */
+    :root {
+      color-scheme: dark;
+      --ui-r-xs: 6px;
+      --ui-r-sm: 8px;
+      --ui-r-md: 12px;
+      --ui-r-lg: 16px;
+      --ui-r-pill: 999px;
+
+      --ui-radius-panel: var(--ui-r-lg);
+      --ui-radius-card: var(--ui-r-md);
+      --ui-radius-bar: var(--ui-r-md);
+      --ui-radius-subcard: var(--ui-r-sm);
+      --ui-radius-control: var(--ui-r-sm);
+      --ui-radius-badge: var(--ui-r-xs);
+      --ui-radius-chip: var(--ui-r-xs);
+      --ui-radius-scrollbar: var(--ui-r-pill);
+      --ui-radius-track: var(--ui-r-pill);
+
+      --bg: #000000;
+      --well: #050506;
+      --surface: #0a0a0c;
+      --surface-2: #111114;
+      --surface-3: #18181c;
+      --surface-active: #202024;
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --border-hover: rgba(255, 255, 255, 0.30);
+      --border-accent: rgba(255, 255, 255, 0.92);
+
+      --text: #ffffff;
+      --ink-2: #d4d4d8;
+      --muted: #8a8a92;
+      --subtle: #63636a;
+      --accent: #ffffff;
+      --accent-ink: #000000;
+
+      /* Monochrome semantic aliases */
+      --cyan: #e4e4e7;
+      --cyan-soft: rgba(255, 255, 255, 0.08);
+      --emerald: #ffffff;
+      --emerald-soft: rgba(255, 255, 255, 0.10);
+      --amber: #d4d4d8;
+      --amber-soft: rgba(255, 255, 255, 0.06);
+      --rose: #a1a1aa;
+      --rose-soft: rgba(255, 255, 255, 0.09);
+      --violet: #d4d4d8;
+
+      --ui-scrollbar-size: 6px;
+      --ui-scrollbar-thumb: rgba(255, 255, 255, 0.14);
+      --ui-scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+      --ui-scrollbar-thumb-active: rgba(255, 255, 255, 0.42);
+      --ui-scrollbar-track: transparent;
+
+      --radius: var(--ui-radius-card);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+    ::-webkit-scrollbar { width: var(--ui-scrollbar-size); height: var(--ui-scrollbar-size); }
+    ::-webkit-scrollbar-track { background: var(--ui-scrollbar-track); }
+    ::-webkit-scrollbar-thumb {
+      background: var(--ui-scrollbar-thumb);
+      border-radius: var(--ui-radius-scrollbar);
+      border: 1px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--ui-scrollbar-thumb-hover);
+      border: 1px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background: var(--ui-scrollbar-thumb-active);
+      border: 1px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-corner { background: transparent; }
+    @supports not selector(::-webkit-scrollbar) {
+      :root { scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track); }
+      :where(*) { scrollbar-width: thin; scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track); }
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+    }
+
+    header {
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--surface) 0%, var(--well) 100%);
+      border-radius: var(--ui-radius-panel);
+      padding: 24px 24px;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(23px, 3.4vw, 32px);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 15.5px;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0 0 14px;
+      color: var(--ink-2);
+      font-size: 14.5px;
+    }
+
+    .nav {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: rgba(8, 8, 10, 0.96);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-bar);
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 560;
+      padding: 7px 13px;
+      border-radius: var(--ui-radius-control);
+      transition: background 120ms var(--ui-ease), color 120ms var(--ui-ease);
+    }
+
+    .nav a:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .nav a.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 620;
+    }
+
+    section.lab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-panel);
+      padding: 22px;
+      margin-bottom: 22px;
+      scroll-margin-top: 72px;
+    }
+
+    .lab-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: var(--ui-radius-badge);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-2);
+      margin-bottom: 10px;
+    }
+
+    .lab-badge.amber { background: var(--surface-2); border-color: var(--border-strong); color: var(--ink-2); }
+    .lab-badge.emerald { background: var(--surface-2); border-color: rgba(255, 255, 255, 0.24); color: var(--text); }
+
+    .explain-box {
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--ui-radius-subcard);
+      padding: 13px 16px;
+      margin: 14px 0 18px;
+    }
+
+    .explain-box.amber { border-left-color: var(--ink-2); }
+    .explain-box.rose { border-left-style: dashed; border-left-color: var(--muted); }
+    .explain-box.emerald { border-left-color: var(--accent); }
+
+    .explain-box p:last-child { margin-bottom: 0; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 150px;
+    }
+
+    .control-group label {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--well);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--ui-radius-control);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    input[type="text"]:focus, input[type="number"]:focus, select:focus {
+      outline: 2px solid rgba(255, 255, 255, 0.5);
+      outline-offset: 2px;
+      border-color: var(--border-accent);
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--ink-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--ui-radius-control);
+      padding: 7px 13px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 560;
+      cursor: pointer;
+      transition: transform 80ms var(--ui-ease), border-color 120ms var(--ui-ease), background 120ms var(--ui-ease), color 120ms var(--ui-ease);
+    }
+
+    button:hover { border-color: var(--border-hover); background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: var(--accent-ink);
+      font-weight: 620;
+    }
+    button.primary:hover { background: var(--accent); color: var(--accent-ink); opacity: 0.9; }
+
+    button.emerald {
+      background: var(--surface-3);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--text);
+    }
+    button.amber {
+      background: var(--surface-2);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: var(--ink-2);
+    }
+    button.rose {
+      background: #16161a;
+      border-color: rgba(255, 255, 255, 0.34);
+      color: var(--text);
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      font-weight: 560;
+      color: var(--ink-2);
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--ui-radius-control);
+      padding: 7px 11px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .kpi {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 12px 14px;
+    }
+
+    .kpi .label {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi .val {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi .val.cyan { color: var(--text); }
+    .kpi .val.emerald { color: var(--text); }
+    .kpi .val.amber { color: var(--ink-2); }
+    .kpi .val.rose { color: var(--ink-2); }
+
+    .kpi .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Lab A Timeline */
+    .timeline-card {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 16px;
+    }
+
+    .timeline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .lane {
+      margin-bottom: 18px;
+    }
+    .lane:last-child { margin-bottom: 0; }
+
+    .lane-title {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .lane-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      padding: 8px 0;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 8px;
+      align-items: center;
+      height: 14px;
+    }
+
+    .task-name {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--subtle);
+      text-align: right;
+    }
+
+    .task-track {
+      position: relative;
+      height: 9px;
+      background: var(--surface-2);
+      border-radius: var(--ui-radius-track);
+      overflow: hidden;
+    }
+
+    .seg {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 2px;
+      min-width: 2px;
+    }
+
+    .seg.wait-sync { background: #52525b; }
+    .seg.wait-async { background: #d4d4d8; }
+    .seg.block {
+      background: repeating-linear-gradient(
+        -45deg,
+        #71717a,
+        #71717a 3px,
+        #27272a 3px,
+        #27272a 6px
+      );
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .seg.done { background: #ffffff; }
+    .seg.queued { background: rgba(255, 255, 255, 0.16); }
+
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+      pointer-events: none;
+      z-index: 4;
+      display: none;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* Lab B Split */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 16px;
+    }
+
+    .tank-wrap {
+      display: flex;
+      gap: 16px;
+      align-items: stretch;
+      margin: 14px 0;
+    }
+
+    .tank {
+      position: relative;
+      width: 96px;
+      min-height: 200px;
+      border: 1.5px solid var(--border-strong);
+      border-top: 2px dashed rgba(255, 255, 255, 0.42);
+      border-radius: 0 0 var(--ui-radius-card) var(--ui-radius-card);
+      background: var(--bg);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .tank-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(212, 212, 216, 0.45));
+      transition: height 0.35s var(--ui-ease);
+    }
+
+    .tank-cap-label {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-2);
+      z-index: 2;
+    }
+
+    .tank-val-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      z-index: 2;
+    }
+
+    .tank-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-subcard);
+      padding: 10px 12px;
+      max-height: 210px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .log-entry {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      line-height: 1.45;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-ok { color: var(--text); }
+    .log-deny { color: var(--muted); }
+    .log-info { color: var(--ink-2); }
+    .log-warn { color: var(--ink-2); }
+
+    /* Fixed Window Spike */
+    .window-grid {
+      display: grid;
+      grid-template-columns: 1fr 2px 1fr;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 14px;
+      margin: 12px 0;
+    }
+
+    .window-divider {
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.35) 0,
+        rgba(255, 255, 255, 0.35) 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .window-side-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .req-dots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .req-dot {
+      height: 26px;
+      border-radius: var(--ui-radius-badge);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--subtle);
+      border: 1px solid var(--border);
+      transition: all 0.2s var(--ui-ease);
+    }
+
+    .req-dot.allow {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .req-dot.spike {
+      background: var(--surface-active);
+      color: var(--text);
+      border: 1px dashed rgba(255, 255, 255, 0.55);
+    }
+    .req-dot.blocked {
+      background: var(--well);
+      color: var(--muted);
+      border-color: var(--border-strong);
+      text-decoration: line-through;
+    }
+
+    /* Lab C SSE */
+    .step-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .step-pill {
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: var(--ui-radius-control);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .step-pill.active {
+      background: var(--accent);
+      border-color: transparent;
+      color: var(--accent-ink);
+      font-weight: 620;
+    }
+
+    .step-pill.done {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .sse-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .wire-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 12px 14px;
+    }
+
+    .wire-card.amber { border-color: var(--border-strong); }
+    .wire-card.emerald { border-color: rgba(255, 255, 255, 0.34); }
+    .wire-card.cyan { border-color: rgba(255, 255, 255, 0.24); }
+
+    .wire-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .wire-pre {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink-2);
+      margin: 0;
+    }
+
+    .esc {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 4px;
+      margin: 0 1px;
+      border-radius: 4px;
+      background: var(--surface-active);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-2);
+      vertical-align: middle;
+    }
+
+    .esc.lf {
+      background: var(--surface-2);
+      border-color: rgba(255, 255, 255, 0.26);
+      color: var(--text);
+    }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: var(--ui-radius-badge);
+      margin-right: 6px;
+      border: 1px solid var(--border-strong);
+    }
+    .tag.ok { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+    .tag.skip { background: var(--surface-2); color: var(--ink-2); }
+    .tag.hold { background: #16161a; color: var(--muted); border-style: dashed; }
+
+    /* TTFT Timeline SVG container */
+    .metric-chart {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-card);
+      padding: 14px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+
+    .math-box {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: var(--ui-radius-subcard);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.7;
+    }
+
+    .error-banner {
+      background: #16161a;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: var(--text);
+      border-radius: var(--ui-radius-subcard);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--subtle);
+      font-size: 13px;
+      margin-top: 24px;
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .small { font-size: 12.5px; color: var(--muted); }
+    @media (max-width: 680px) {
+      .wrap { padding: 14px 12px 56px; }
+      header, section.lab { padding: 16px 14px; }
+      .nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .nav::-webkit-scrollbar { display: none; }
+      .nav a {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+      }
+      input[type="text"], input[type="number"], select {
+        font-size: 16px;
+        min-height: 40px;
+        width: 100%;
+      }
+      button { min-height: 40px; touch-action: manipulation; }
+      .control-group { min-width: 0; flex: 1 1 100%; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .timeline-card, .metric-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+    @media (max-width: 480px) {
+      .tank-wrap { flex-direction: column; align-items: stretch; }
+      .tank { width: 100%; min-height: 110px; }
+      .window-grid { padding: 10px; gap: 6px; }
+      .req-dots { gap: 4px; }
+      .req-dot { font-size: 9px; height: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Next Chapter Academy Interview Coach &bull; Sprint 1 &bull; Lab 04</div>
+      <h1>Asyncio, Token Bucket Rate Limits, and SSE Streaming</h1>
+      <p>
+        This guide lets you click through the exact three ideas behind Lab 04 before writing a single line of code. Take your time with each lab, flip the controls to see what breaks, and keep practice/04_token_bucket_streaming/LESSON.md open alongside starter.py when you feel ready to code.
+      </p>
+      <p class="small" style="margin-bottom:0;">
+        Self-contained offline page. Zero external requests, zero trackers. Everything runs right inside your browser.
+      </p>
+    </header>
+
+    <nav class="nav" aria-label="Lab sections">
+      <a href="#lab-a" class="active">1. Asyncio Wait Timeline</a>
+      <a href="#lab-b">2. Token Bucket vs Fixed Window</a>
+      <a href="#lab-c">3. SSE Packet Stepper &amp; TTFT/TPOT</a>
+    </nav>
+
+    <!-- ======================== LAB A ======================== -->
+    <section id="lab-a" class="lab">
+      <span class="lab-badge">Lab A &bull; Concurrency</span>
+      <h2>Asyncio vs Sync Wait Timeline (and the CPU Block Trap)</h2>
+      <p>
+        Imagine a chai stall with one waiter. A blocking waiter puts Table 1's kettle on and stands staring at it until the tea boils before even walking to Table 2. An asyncio waiter passes all 20 orders to the kitchen right away, so all 20 kettles boil together.
+      </p>
+
+      <div class="controls">
+        <div class="control-group">
+          <label for="a-calls">LLM Calls: <strong id="a-calls-val">20</strong></label>
+          <input id="a-calls" type="range" min="4" max="20" step="1" value="20">
+        </div>
+        <div class="control-group">
+          <label for="a-wait">Network Wait Each: <strong id="a-wait-val">1000 ms</strong></label>
+          <input id="a-wait" type="range" min="400" max="2000" step="200" value="1000">
+        </div>
+        <label class="toggle-label">
+          <input id="a-block" type="checkbox">
+          Block event loop (CPU loop / time.sleep)
+        </label>
+        <div class="control-group" id="a-block-ms-wrap" style="min-width:130px; opacity:0.45;">
+          <label for="a-block-ms">Freeze Each: <strong id="a-block-ms-val">300 ms</strong></label>
+          <input id="a-block-ms" type="range" min="100" max="600" step="100" value="300" disabled>
+        </div>
+        <button id="a-play" class="primary">Play Timeline</button>
+        <button id="a-reset">Reset</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">Sync Total Time</div>
+          <div class="val amber" id="a-sync-time">20.00 s</div>
+          <div class="sub">Runs one call at a time</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Asyncio Total Time</div>
+          <div class="val cyan" id="a-async-time">1.02 s</div>
+          <div class="sub" id="a-async-sub">All waits overlap</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Speedup</div>
+          <div class="val emerald" id="a-speedup">19.6x</div>
+          <div class="sub">Sync divided by Asyncio</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Event Loop Frozen</div>
+          <div class="val" id="a-frozen">0.00 s</div>
+          <div class="sub">Waiter stuck peeling onions</div>
+        </div>
+      </div>
+
+      <div class="timeline-card">
+        <div class="timeline-header">
+          <span>Shared clock scale: 0 s to <strong id="a-scale-max">20.0 s</strong></span>
+          <span id="a-clock-readout">Clock: 0.00 s</span>
+        </div>
+
+        <div class="lane">
+          <div class="lane-title">
+            <span>Regular Python (Blocking for loop)</span>
+            <span class="mono small" id="a-sync-label">20.00 s</span>
+          </div>
+          <div class="lane-rows" id="a-sync-rows">
+            <div class="playhead" id="a-playhead-1"></div>
+          </div>
+        </div>
+
+        <div class="lane">
+          <div class="lane-title">
+            <span>Python asyncio (Single event loop + asyncio.gather)</span>
+            <span class="mono small" id="a-async-label">1.02 s</span>
+          </div>
+          <div class="lane-rows" id="a-async-rows">
+            <div class="playhead" id="a-playhead-2"></div>
+          </div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:#52525b;"></span>Sync waiting (blocking)</div>
+          <div class="legend-item"><span class="swatch" style="background:#d4d4d8;"></span>Async network wait (non-blocking)</div>
+          <div class="legend-item"><span class="swatch" style="background:repeating-linear-gradient(-45deg,#71717a,#71717a 3px,#27272a 3px,#27272a 6px);border:1px solid rgba(255,255,255,0.35);"></span>CPU loop / time.sleep (freezes loop!)</div>
+          <div class="legend-item"><span class="swatch" style="background:#ffffff;"></span>Response ready &amp; returned</div>
+        </div>
+      </div>
+
+      <div class="explain-box" id="a-callout">
+        <p id="a-callout-text">
+          With non-blocking network calls, the single event loop sends all 20 requests out quickly and overlaps their 1 second wait periods. Every call still takes 1 second on the remote LLM server, but you pay that waiting time once instead of 20 times.
+        </p>
+      </div>
+    </section>
+
+    <!-- ======================== LAB B ======================== -->
+    <section id="lab-b" class="lab">
+      <span class="lab-badge amber">Lab B &bull; Rate Limiting</span>
+      <h2>Token Bucket Tank and the Fixed Window Boundary Spike</h2>
+      <p>
+        Use the tank on the left to feel how lazy refill and backwards clock safety work inside TokenBucket.allow. Then run the 0:59 + 1:00 burst on the right to see why Fixed Window counters accidentally let double traffic through at minute boundaries.
+      </p>
+
+      <div class="two-col">
+        <!-- Token Bucket Interactive Tank -->
+        <div class="panel">
+          <h3>Interactive Token Bucket Tank</h3>
+          <p class="small">There is no background timer. Every call computes how much time passed since last_refill, adds tokens up to capacity, and then checks whether enough tokens exist for the request cost.</p>
+
+          <div class="controls" style="padding:10px; gap:10px;">
+            <div class="control-group" style="min-width:120px;">
+              <label for="b-cap">capacity: <strong id="b-cap-val">5</strong></label>
+              <input id="b-cap" type="range" min="3" max="15" step="1" value="5">
+            </div>
+            <div class="control-group" style="min-width:130px;">
+              <label for="b-rate">refill_per_sec: <strong id="b-rate-val">2.0</strong></label>
+              <input id="b-rate" type="range" min="0.5" max="5" step="0.5" value="2.0">
+            </div>
+            <button id="b-reset">Reset Tank</button>
+          </div>
+
+          <div class="tank-wrap">
+            <div class="tank" aria-label="Token bucket level">
+              <div class="tank-cap-label" id="b-cap-line">cap 5.0</div>
+              <div class="tank-fill" id="b-fill" style="height:100%;"></div>
+              <div class="tank-val-label" id="b-tokens-display">5.0</div>
+            </div>
+            <div class="tank-info">
+              <div class="kpi" style="padding:10px 12px;">
+                <div class="label">Current Virtual Clock (now)</div>
+                <div class="val cyan" id="b-now" style="font-size:18px;">10.00 s</div>
+                <div class="sub">last_refill: <span id="b-last" class="mono">10.00 s</span></div>
+              </div>
+              <div class="kpi" style="padding:10px 12px;">
+                <div class="label">Available Tokens</div>
+                <div class="val emerald" id="b-tok" style="font-size:18px;">5.00 / 5.00</div>
+                <div class="sub" id="b-last-status">Ready (starts full at capacity)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="small mono" style="margin-bottom:6px;">Send request:</div>
+          <div class="btn-row">
+            <button class="emerald" data-cost="1">allow(cost=1)</button>
+            <button class="emerald" data-cost="3">allow(cost=3)</button>
+            <button class="emerald" data-cost="5">allow(cost=5)</button>
+          </div>
+
+          <div class="small mono" style="margin-bottom:6px;">Move clock:</div>
+          <div class="btn-row">
+            <button class="primary" data-dt="0.5">+0.5 s</button>
+            <button class="primary" data-dt="1.5">+1.5 s</button>
+            <button class="primary" data-dt="5">+5.0 s</button>
+            <button class="amber" data-dt="90">Long Idle +90 s (cap)</button>
+            <button class="rose" id="b-backwards">Clock Jump -2.0 s</button>
+          </div>
+
+          <div class="log-box" id="b-log">
+            <div class="log-entry log-info">Init: capacity=5.0, refill_per_sec=2.0, tokens=5.0, last_refill=10.00s</div>
+          </div>
+        </div>
+
+        <!-- Fixed Window Boundary Spike Demo -->
+        <div class="panel">
+          <h3>Minute-Boundary Spike Demo (0:59 vs 1:00)</h3>
+          <p class="small">Limit is 10 requests per minute. Click the button below to fire 10 requests at 0:59 and another 10 requests just 1 second later at 1:00.</p>
+
+          <div class="btn-row">
+            <button id="fw-run" class="rose">Run 0:59 + 1:00 Burst (10 + 10 reqs)</button>
+            <button id="fw-reset">Reset Demo</button>
+          </div>
+
+          <div style="margin-top:10px;">
+            <div class="small" style="display:flex; justify-content:space-between;">
+              <strong>Fixed Window (resets at 1:00)</strong>
+              <span class="mono" id="fw-count-fixed">Accepted in 2s: 0 / 10 limit</span>
+            </div>
+            <div class="window-grid">
+              <div>
+                <div class="window-side-title">0:59 (Window 0:00-0:59)</div>
+                <div class="req-dots" id="fw-dots-a"></div>
+              </div>
+              <div class="window-divider" title="Minute boundary reset at 1:00"></div>
+              <div>
+                <div class="window-side-title">1:00 (Window 1:00-1:59)</div>
+                <div class="req-dots" id="fw-dots-b"></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="small" style="display:flex; justify-content:space-between;">
+              <strong>Token Bucket (cap=10, refill=10/60s)</strong>
+              <span class="mono" id="fw-count-tb">Accepted in 2s: 0 / 10 limit</span>
+            </div>
+            <div class="window-grid">
+              <div>
+                <div class="window-side-title">0:59 (Bucket starts 10.0)</div>
+                <div class="req-dots" id="tb-dots-a"></div>
+              </div>
+              <div class="window-divider" title="No reset! Only 0.17 token drips in 1s"></div>
+              <div>
+                <div class="window-side-title">1:00 (+1s = only 0.17 token)</div>
+                <div class="req-dots" id="tb-dots-b"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box rose" id="fw-explain" style="margin-top:12px;">
+            <p id="fw-explain-text">
+              Click "Run 0:59 + 1:00 Burst" to watch both limiters side by side. Fixed Window forgets everything at 1:00 and accepts 20 requests in 2 seconds. Token Bucket has no clock reset, so it refuses the second burst until tokens slowly refill.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== LAB C ======================== -->
+    <section id="lab-c" class="lab">
+      <span class="lab-badge emerald">Lab C &bull; Streaming &amp; Metrics</span>
+      <h2>Split-Chunk SSE Packet Stepper and Live TTFT / TPOT Calculator</h2>
+      <p>
+        TCP breaks HTTP streams wherever packet buffers decide to cut, even straight through the middle of a JSON key. Step through the four chunks below to watch how a simple string buffer solves split JSON, CRLF endings, keepalive comments, and the [DONE] marker.
+      </p>
+
+      <h3>Part 1: Split-Chunk SSE Packet Stepper</h3>
+
+      <div class="step-pills" id="sse-pills"></div>
+
+      <div class="btn-row">
+        <button id="sse-prev">Prev Chunk</button>
+        <button id="sse-next" class="primary">Next Chunk</button>
+        <button id="sse-auto" class="emerald">Auto-Play All</button>
+        <button id="sse-reset">Reset</button>
+      </div>
+
+      <div class="sse-grid">
+        <div class="wire-card">
+          <div class="wire-title">1. Incoming Raw Chunk</div>
+          <pre class="wire-pre" id="sse-incoming">Click "Next Chunk" to feed Chunk 1.</pre>
+        </div>
+        <div class="wire-card">
+          <div class="wire-title">2. Buffer Before + Incoming</div>
+          <pre class="wire-pre" id="sse-combined">(empty)</pre>
+        </div>
+        <div class="wire-card cyan">
+          <div class="wire-title">3. Normalized (\r\n &rarr; \n)</div>
+          <pre class="wire-pre" id="sse-normalized">(empty)</pre>
+        </div>
+        <div class="wire-card amber">
+          <div class="wire-title">4. Leftover Saved in self._buffer</div>
+          <pre class="wire-pre" id="sse-leftover">(empty)</pre>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-bottom:16px;">
+        <div class="wire-card">
+          <div class="wire-title">5. Frame-by-Frame Decisions This Call</div>
+          <div id="sse-decisions" class="small">Waiting for first chunk.</div>
+        </div>
+        <div class="wire-card emerald">
+          <div class="wire-title">6. All Emitted JSON Events So Far</div>
+          <pre class="wire-pre" id="sse-output">[]</pre>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-bottom:26px;">
+        <div class="control-group" style="flex:1; min-width:260px;">
+          <label for="sse-custom">Try your own chunk (use \n and \r literally):</label>
+          <input id="sse-custom" type="text" placeholder='data: {"token": "hi"}\r\n\r\n'>
+        </div>
+        <button id="sse-feed-custom" class="primary" style="margin-top:18px;">Feed Custom Chunk</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin: 26px 0;">
+
+      <h3>Part 2: Live TTFT / TPOT / Tokens-per-sec Calculator</h3>
+      <p>
+        TTFT (Time To First Token) measures how long the user stares at a blank screen before the first word arrives. TPOT (Time Per Output Token) measures the average gap between consecutive words once streaming begins. Remember that N tokens have N minus 1 gaps between them.
+      </p>
+
+      <div class="btn-row">
+        <button data-preset="lab" class="primary">Lab Example (4 tokens)</button>
+        <button data-preset="single">Single Token</button>
+        <button data-preset="slow-ttft">Slow TTFT, Fast Stream</button>
+        <button data-preset="slow-tpot">Fast TTFT, Slow Stream</button>
+        <button data-preset="empty" class="rose">Empty List (ValueError)</button>
+      </div>
+
+      <div class="controls">
+        <div class="control-group" style="width:160px;">
+          <label for="m-start">start_ts (seconds)</label>
+          <input id="m-start" type="number" step="0.05" value="1.0">
+        </div>
+        <div class="control-group" style="flex:1; min-width:260px;">
+          <label for="m-tokens">token_timestamps (comma-separated seconds)</label>
+          <input id="m-tokens" type="text" value="1.4, 1.45, 1.50, 1.55">
+        </div>
+      </div>
+
+      <div class="error-banner" id="m-error"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">ttft_ms</div>
+          <div class="val amber" id="m-ttft">400.0 ms</div>
+          <div class="sub">Wait before token 1</div>
+        </div>
+        <div class="kpi">
+          <div class="label">tpot_ms</div>
+          <div class="val cyan" id="m-tpot">50.0 ms</div>
+          <div class="sub">Mean gap between tokens</div>
+        </div>
+        <div class="kpi">
+          <div class="label">tokens_per_sec</div>
+          <div class="val emerald" id="m-tps">20.0 tok/s</div>
+          <div class="sub">1000 / tpot_ms (0 if tpot is 0)</div>
+        </div>
+      </div>
+
+      <div class="metric-chart" id="m-chart"></div>
+      <div class="math-box" id="m-math"></div>
+    </section>
+
+    <footer>
+      Sprint 1 Lab 04 interactive companion. Next step: open practice/04_token_bucket_streaming/starter.py and implement all three functions by hand.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------- Sticky nav highlight ---------- */
+      const navLinks = Array.from(document.querySelectorAll(".nav a"));
+      navLinks.forEach((link) => {
+        link.addEventListener("click", () => {
+          navLinks.forEach((l) => l.classList.remove("active"));
+          link.classList.add("active");
+        });
+      });
+
+      /* ---------- Utility ---------- */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderWire(str) {
+        if (str === "") return '<span class="small">(empty string "")</span>';
+        let out = "";
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (ch === "\r") out += '<span class="esc">\\r</span>';
+          else if (ch === "\n") out += '<span class="esc lf">\\n</span>\n';
+          else out += escapeHtml(ch);
+        }
+        return out;
+      }
+
+      /* ======================== LAB A: ASYNCIO TIMELINE ======================== */
+      const aCalls = document.getElementById("a-calls");
+      const aCallsVal = document.getElementById("a-calls-val");
+      const aWait = document.getElementById("a-wait");
+      const aWaitVal = document.getElementById("a-wait-val");
+      const aBlock = document.getElementById("a-block");
+      const aBlockMs = document.getElementById("a-block-ms");
+      const aBlockMsVal = document.getElementById("a-block-ms-val");
+      const aBlockMsWrap = document.getElementById("a-block-ms-wrap");
+      const aPlayBtn = document.getElementById("a-play");
+      const aResetBtn = document.getElementById("a-reset");
+      const aSyncRows = document.getElementById("a-sync-rows");
+      const aAsyncRows = document.getElementById("a-async-rows");
+      const aSyncTime = document.getElementById("a-sync-time");
+      const aAsyncTime = document.getElementById("a-async-time");
+      const aAsyncSub = document.getElementById("a-async-sub");
+      const aSpeedup = document.getElementById("a-speedup");
+      const aFrozen = document.getElementById("a-frozen");
+      const aScaleMax = document.getElementById("a-scale-max");
+      const aClockReadout = document.getElementById("a-clock-readout");
+      const aSyncLabel = document.getElementById("a-sync-label");
+      const aAsyncLabel = document.getElementById("a-async-label");
+      const aCallout = document.getElementById("a-callout");
+      const aCalloutText = document.getElementById("a-callout-text");
+
+      let animFrame = null;
+
+      function computeLabA() {
+        const n = Number(aCalls.value);
+        const waitMs = Number(aWait.value);
+        const blocked = aBlock.checked;
+        const blockMs = blocked ? Number(aBlockMs.value) : 0;
+        const overheadMs = 2; // tiny local send/parse overhead per task
+
+        const syncTasks = [];
+        let cursor = 0;
+        for (let i = 0; i < n; i++) {
+          const start = cursor;
+          const workEnd = start + blockMs;
+          const end = workEnd + waitMs + overheadMs;
+          syncTasks.push({ id: i + 1, start, workEnd, end });
+          cursor = end;
+        }
+        const syncTotal = cursor;
+
+        const asyncTasks = [];
+        let aCursor = 0;
+        let maxEnd = 0;
+        for (let i = 0; i < n; i++) {
+          // Each coroutine runs on the single thread until its first await.
+          const blockStart = aCursor;
+          const dispatchTime = blockStart + (blocked ? blockMs : 1);
+          const readyTime = dispatchTime + waitMs;
+          asyncTasks.push({ id: i + 1, blockStart, dispatchTime, readyTime });
+          aCursor = dispatchTime;
+          if (readyTime > maxEnd) maxEnd = readyTime;
+        }
+        const asyncTotal = maxEnd + (blocked ? 0 : overheadMs);
+        const totalFrozen = blocked ? n * blockMs : 0;
+
+        return { n, waitMs, blocked, blockMs, syncTasks, syncTotal, asyncTasks, asyncTotal, totalFrozen };
+      }
+
+      function renderLabA() {
+        const d = computeLabA();
+        aCallsVal.textContent = d.n;
+        aWaitVal.textContent = d.waitMs + " ms";
+        aBlockMsVal.textContent = aBlockMs.value + " ms";
+        aBlockMs.disabled = !d.blocked;
+        aBlockMsWrap.style.opacity = d.blocked ? "1" : "0.45";
+
+        const scaleMax = d.syncTotal;
+        aScaleMax.textContent = (scaleMax / 1000).toFixed(2) + " s";
+        aSyncTime.textContent = (d.syncTotal / 1000).toFixed(2) + " s";
+        aAsyncTime.textContent = (d.asyncTotal / 1000).toFixed(2) + " s";
+        aSyncLabel.textContent = (d.syncTotal / 1000).toFixed(2) + " s";
+        aAsyncLabel.textContent = (d.asyncTotal / 1000).toFixed(2) + " s";
+        const speedup = d.syncTotal / d.asyncTotal;
+        aSpeedup.textContent = speedup.toFixed(1) + "x";
+        aFrozen.textContent = (d.totalFrozen / 1000).toFixed(2) + " s";
+        aFrozen.className = "val " + (d.blocked ? "rose" : "emerald");
+        aAsyncTime.className = "val " + (d.blocked ? "rose" : "cyan");
+        aAsyncSub.textContent = d.blocked ? "Stalled by blocking loop" : "All waits overlap";
+
+        if (d.blocked) {
+          aCallout.className = "explain-box rose";
+          aCalloutText.textContent =
+            "Watch the red blocks inside the asyncio lane! Because there is only one waiter (one thread), every time a task runs a heavy CPU loop or calls time.sleep(" +
+            d.blockMs +
+            "ms), the entire event loop freezes. Task 20 cannot even send its HTTP request until the first 19 tasks finish blocking for " +
+            (((d.n - 1) * d.blockMs) / 1000).toFixed(2) +
+            " seconds. Total asyncio time ballooned to " +
+            (d.asyncTotal / 1000).toFixed(2) +
+            " s.";
+        } else {
+          aCallout.className = "explain-box";
+          aCalloutText.textContent =
+            "With non-blocking network calls, the single event loop sends all " +
+            d.n +
+            " requests out in milliseconds and overlaps their " +
+            (d.waitMs / 1000).toFixed(1) +
+            " s waits. Every call still takes " +
+            (d.waitMs / 1000).toFixed(1) +
+            " s on the remote server, but you pay that waiting cost once instead of " +
+            d.n +
+            " times.";
+        }
+
+        // Render rows (cap visual density cleanly for 20 tasks)
+        const syncPlayhead = '<div class="playhead" id="a-playhead-1"></div>';
+        const asyncPlayhead = '<div class="playhead" id="a-playhead-2"></div>';
+        let syncHtml = syncPlayhead;
+        let asyncHtml = asyncPlayhead;
+
+        for (let i = 0; i < d.n; i++) {
+          const st = d.syncTasks[i];
+          const sLeft = (st.start / scaleMax) * 100;
+          const bW = d.blocked ? ((st.workEnd - st.start) / scaleMax) * 100 : 0;
+          const wLeft = (st.workEnd / scaleMax) * 100;
+          const wW = ((st.end - st.workEnd) / scaleMax) * 100;
+          syncHtml +=
+            '<div class="task-row"><span class="task-name">Req ' + st.id + '</span>' +
+            '<div class="task-track">' +
+            (d.blocked ? '<div class="seg block" style="left:' + sLeft + '%;width:' + bW + '%;"></div>' : "") +
+            '<div class="seg wait-sync" style="left:' + wLeft + '%;width:' + wW + '%;"></div>' +
+            "</div></div>";
+
+          const at = d.asyncTasks[i];
+          const abLeft = (at.blockStart / scaleMax) * 100;
+          const abW = d.blocked ? ((at.dispatchTime - at.blockStart) / scaleMax) * 100 : 0;
+          const awLeft = (at.dispatchTime / scaleMax) * 100;
+          const awW = ((at.readyTime - at.dispatchTime) / scaleMax) * 100;
+          const doneLeft = Math.min(99.2, (at.readyTime / scaleMax) * 100);
+          asyncHtml +=
+            '<div class="task-row"><span class="task-name">Req ' + at.id + '</span>' +
+            '<div class="task-track">' +
+            (d.blocked ? '<div class="seg block" style="left:' + abLeft + '%;width:' + abW + '%;"></div>' : "") +
+            '<div class="seg wait-async" style="left:' + awLeft + '%;width:' + awW + '%;"></div>' +
+            '<div class="seg done" style="left:' + doneLeft + '%;width:0.8%;"></div>' +
+            "</div></div>";
+        }
+
+        aSyncRows.innerHTML = syncHtml;
+        aAsyncRows.innerHTML = asyncHtml;
+        aClockReadout.textContent = "Clock: 0.00 s";
+      }
+
+      function stopLabAAnim() {
+        if (animFrame !== null) {
+          cancelAnimationFrame(animFrame);
+          animFrame = null;
+        }
+        aPlayBtn.textContent = "Play Timeline";
+      }
+
+      aPlayBtn.addEventListener("click", () => {
+        if (animFrame !== null) {
+          stopLabAAnim();
+          return;
+        }
+        renderLabA();
+        const d = computeLabA();
+        const ph1 = document.getElementById("a-playhead-1");
+        const ph2 = document.getElementById("a-playhead-2");
+        if (!ph1 || !ph2) return;
+        ph1.style.display = "block";
+        ph2.style.display = "block";
+        aPlayBtn.textContent = "Stop";
+
+        const durationMs = 4200;
+        const startPerf = performance.now();
+
+        function tick(now) {
+          const frac = Math.min(1, (now - startPerf) / durationMs);
+          const pct = frac * 100;
+          ph1.style.left = pct + "%";
+          ph2.style.left = pct + "%";
+          aClockReadout.textContent = "Clock: " + ((d.syncTotal * frac) / 1000).toFixed(2) + " s";
+          if (frac < 1) {
+            animFrame = requestAnimationFrame(tick);
+          } else {
+            animFrame = null;
+            aPlayBtn.textContent = "Play Timeline";
+          }
+        }
+        animFrame = requestAnimationFrame(tick);
+      });
+
+      aResetBtn.addEventListener("click", () => {
+        stopLabAAnim();
+        aCalls.value = "20";
+        aWait.value = "1000";
+        aBlock.checked = false;
+        aBlockMs.value = "300";
+        renderLabA();
+      });
+
+      [aCalls, aWait, aBlock, aBlockMs].forEach((el) => {
+        el.addEventListener("input", () => {
+          stopLabAAnim();
+          renderLabA();
+        });
+      });
+
+      renderLabA();
+
+      /* ======================== LAB B: TOKEN BUCKET TANK ======================== */
+      const bCap = document.getElementById("b-cap");
+      const bRate = document.getElementById("b-rate");
+      const bCapVal = document.getElementById("b-cap-val");
+      const bRateVal = document.getElementById("b-rate-val");
+      const bCapLine = document.getElementById("b-cap-line");
+      const bFill = document.getElementById("b-fill");
+      const bTokensDisplay = document.getElementById("b-tokens-display");
+      const bNow = document.getElementById("b-now");
+      const bLast = document.getElementById("b-last");
+      const bTok = document.getElementById("b-tok");
+      const bLastStatus = document.getElementById("b-last-status");
+      const bLog = document.getElementById("b-log");
+
+      const tb = {
+        capacity: 5.0,
+        refillPerSec: 2.0,
+        tokens: 5.0,
+        now: 10.0,
+        lastRefill: 10.0
+      };
+
+      function addBLog(text, cls) {
+        const div = document.createElement("div");
+        div.className = "log-entry " + cls;
+        div.textContent = text;
+        bLog.prepend(div);
+        while (bLog.children.length > 14) {
+          bLog.removeChild(bLog.lastChild);
+        }
+      }
+
+      function renderTank(statusText, statusCls) {
+        bCapVal.textContent = tb.capacity.toFixed(0);
+        bRateVal.textContent = tb.refillPerSec.toFixed(1);
+        bCapLine.textContent = "cap " + tb.capacity.toFixed(1);
+        const pct = Math.max(0, Math.min(100, (tb.tokens / tb.capacity) * 100));
+        bFill.style.height = pct + "%";
+        bTokensDisplay.textContent = tb.tokens.toFixed(1);
+        bNow.textContent = tb.now.toFixed(2) + " s";
+        bLast.textContent = tb.lastRefill.toFixed(2) + " s";
+        bTok.textContent = tb.tokens.toFixed(2) + " / " + tb.capacity.toFixed(2);
+        if (statusText) {
+          bLastStatus.textContent = statusText;
+          bTok.className = "val " + (statusCls || "emerald");
+        }
+      }
+
+      function resetTank() {
+        tb.capacity = Number(bCap.value);
+        tb.refillPerSec = Number(bRate.value);
+        tb.tokens = tb.capacity;
+        tb.now = 10.0;
+        tb.lastRefill = 10.0;
+        bLog.innerHTML = "";
+        addBLog(
+          "Reset: capacity=" + tb.capacity.toFixed(1) + ", refill_per_sec=" + tb.refillPerSec.toFixed(1) + ", tokens=" + tb.tokens.toFixed(1) + ", last_refill=10.00s",
+          "log-info"
+        );
+        renderTank("Ready (starts full at capacity)", "emerald");
+      }
+
+      function tbRefillAt(targetNow) {
+        const rawElapsed = targetNow - tb.lastRefill;
+        const elapsed = Math.max(0.0, rawElapsed);
+        const added = elapsed * tb.refillPerSec;
+        const uncapped = tb.tokens + added;
+        tb.tokens = Math.min(tb.capacity, uncapped);
+        const rewound = targetNow < tb.lastRefill;
+        if (targetNow > tb.lastRefill) {
+          tb.lastRefill = targetNow;
+        }
+        return { rawElapsed, elapsed, added, uncapped, rewound, capped: uncapped > tb.capacity + 1e-9 };
+      }
+
+      document.getElementById("b-reset").addEventListener("click", resetTank);
+      bCap.addEventListener("input", resetTank);
+      bRate.addEventListener("input", resetTank);
+
+      document.querySelectorAll("[data-cost]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cost = Number(btn.getAttribute("data-cost"));
+          const info = tbRefillAt(tb.now);
+          if (tb.tokens >= cost) {
+            tb.tokens -= cost;
+            addBLog(
+              "t=" + tb.now.toFixed(2) + "s allow(" + cost + "): elapsed=" + info.elapsed.toFixed(2) + "s -> ALLOWED, left=" + tb.tokens.toFixed(2),
+              "log-ok"
+            );
+            renderTank("Allowed cost " + cost + " (left " + tb.tokens.toFixed(2) + ")", "emerald");
+          } else {
+            addBLog(
+              "t=" + tb.now.toFixed(2) + "s allow(" + cost + "): only " + tb.tokens.toFixed(2) + " left -> DENIED (unchanged)",
+              "log-deny"
+            );
+            renderTank("Denied cost " + cost + " (need more tokens)", "rose");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-dt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const dt = Number(btn.getAttribute("data-dt"));
+          tb.now += dt;
+          const info = tbRefillAt(tb.now);
+          const capNote = info.capped ? " (CAPPED at " + tb.capacity.toFixed(1) + " from " + info.uncapped.toFixed(1) + ")" : "";
+          addBLog(
+            "t=" + tb.now.toFixed(2) + "s (+" + dt.toFixed(1) + "s): +" + info.added.toFixed(2) + " tokens" + capNote + " -> " + tb.tokens.toFixed(2),
+            info.capped ? "log-warn" : "log-info"
+          );
+          renderTank(info.capped ? "Refill capped at capacity!" : "Refilled +" + info.added.toFixed(2) + " tokens", info.capped ? "amber" : "cyan");
+        });
+      });
+
+      document.getElementById("b-backwards").addEventListener("click", () => {
+        const fakeNow = tb.now - 2.0;
+        const rawElapsed = fakeNow - tb.lastRefill;
+        const elapsed = Math.max(0.0, rawElapsed);
+        // Notice: we do NOT rewind tb.lastRefill, and tokens are untouched.
+        addBLog(
+          "Backwards clock! now=" + fakeNow.toFixed(2) + "s < last_refill=" + tb.lastRefill.toFixed(2) + "s. raw=" + rawElapsed.toFixed(2) + "s -> clamped elapsed=" + elapsed.toFixed(2) + "s. Tokens safe at " + tb.tokens.toFixed(2) + ", last_refill stays " + tb.lastRefill.toFixed(2) + "s.",
+          "log-warn"
+        );
+        renderTank("Backwards clock blocked (no tokens lost)", "amber");
+      });
+
+      resetTank();
+
+      /* ---------- Fixed Window vs Token Bucket Spike ---------- */
+      const fwDotsA = document.getElementById("fw-dots-a");
+      const fwDotsB = document.getElementById("fw-dots-b");
+      const tbDotsA = document.getElementById("tb-dots-a");
+      const tbDotsB = document.getElementById("tb-dots-b");
+      const fwCountFixed = document.getElementById("fw-count-fixed");
+      const fwCountTb = document.getElementById("fw-count-tb");
+      const fwExplainText = document.getElementById("fw-explain-text");
+
+      let spikeTimer = null;
+
+      function initSpikeDots() {
+        if (spikeTimer) {
+          clearInterval(spikeTimer);
+          spikeTimer = null;
+        }
+        [fwDotsA, fwDotsB, tbDotsA, tbDotsB].forEach((container) => {
+          container.innerHTML = "";
+          for (let i = 1; i <= 10; i++) {
+            const d = document.createElement("div");
+            d.className = "req-dot";
+            d.textContent = i;
+            container.appendChild(d);
+          }
+        });
+        fwCountFixed.textContent = "Accepted in 2s: 0 / 10 limit";
+        fwCountFixed.style.color = "";
+        fwCountTb.textContent = "Accepted in 2s: 0 / 10 limit";
+        fwCountTb.style.color = "";
+        fwExplainText.textContent =
+          'Click "Run 0:59 + 1:00 Burst" to watch both limiters side by side. Fixed Window forgets everything at 1:00 and accepts 20 requests in 2 seconds. Token Bucket has no clock reset, so it refuses the second burst until tokens slowly refill.';
+      }
+
+      document.getElementById("fw-reset").addEventListener("click", initSpikeDots);
+      document.getElementById("fw-run").addEventListener("click", () => {
+        initSpikeDots();
+        let step = 0;
+        let fwAccepted = 0;
+        let tbAccepted = 0;
+
+        spikeTimer = setInterval(() => {
+          if (step < 10) {
+            fwDotsA.children[step].className = "req-dot allow";
+            tbDotsA.children[step].className = "req-dot allow";
+            fwAccepted++;
+            tbAccepted++;
+            fwCountFixed.textContent = "Accepted in 2s: " + fwAccepted + " / 10 limit";
+            fwCountTb.textContent = "Accepted in 2s: " + tbAccepted + " / 10 limit";
+          } else if (step < 20) {
+            const idx = step - 10;
+            fwDotsB.children[idx].className = "req-dot spike";
+            tbDotsB.children[idx].className = "req-dot blocked";
+            fwAccepted++;
+            fwCountFixed.textContent = "Accepted in 2s: " + fwAccepted + " / 10 limit (2x SPIKE!)";
+            fwCountFixed.style.color = "#d4d4d8";
+            fwCountTb.textContent = "Accepted in 2s: " + tbAccepted + " / 10 limit (Safe)";
+            fwCountTb.style.color = "#ffffff";
+          } else {
+            clearInterval(spikeTimer);
+            spikeTimer = null;
+            fwExplainText.textContent =
+              "Result: Fixed Window let 20 requests hit your server between 0:59 and 1:00 (double the 10/min limit) simply because the counter reset on the minute mark. Token Bucket emptied from 10 to 0 at 0:59 and only refilled 0.17 tokens during the 1 second wait to 1:00, so all 10 extra requests were blocked.";
+          }
+          step++;
+        }, 120);
+      });
+
+      initSpikeDots();
+
+      /* ======================== LAB C1: SSE PACKET STEPPER ======================== */
+      const presetChunks = [
+        { label: "1. Keepalive", raw: ": keep-alive\n\n" },
+        { label: "2. Half JSON", raw: 'data: {"tok' },
+        { label: "3. CRLF + Rest + Ev2", raw: 'en": "Hello"}\r\n\r\ndata: {"token": " world"}\n\n' },
+        { label: "4. [DONE]", raw: "data: [DONE]\n\n" }
+      ];
+
+      const ssePills = document.getElementById("sse-pills");
+      const sseIncoming = document.getElementById("sse-incoming");
+      const sseCombined = document.getElementById("sse-combined");
+      const sseNormalized = document.getElementById("sse-normalized");
+      const sseLeftover = document.getElementById("sse-leftover");
+      const sseDecisions = document.getElementById("sse-decisions");
+      const sseOutput = document.getElementById("sse-output");
+      const ssePrev = document.getElementById("sse-prev");
+      const sseNext = document.getElementById("sse-next");
+      const sseAuto = document.getElementById("sse-auto");
+      const sseReset = document.getElementById("sse-reset");
+      const sseCustom = document.getElementById("sse-custom");
+      const sseFeedCustom = document.getElementById("sse-feed-custom");
+
+      let sseState = {
+        stepIndex: 0, // how many preset chunks processed
+        buffer: "",
+        events: [],
+        history: []
+      };
+      let sseTimer = null;
+
+      function processChunk(rawChunk, currentBuffer) {
+        const combined = currentBuffer + rawChunk;
+        const normalized = combined.replace(/\r\n/g, "\n");
+        const parts = normalized.split("\n\n");
+        const leftover = parts.pop();
+        const decisions = [];
+        const emitted = [];
+
+        if (parts.length === 0) {
+          decisions.push({
+            kind: "hold",
+            text: "No \\n\\n boundary found yet. Keep everything inside self._buffer and wait for more bytes."
+          });
+        } else {
+          parts.forEach((frame, idx) => {
+            const lines = frame.split("\n");
+            lines.forEach((rawLine) => {
+              const line = rawLine.trim();
+              if (!line) return;
+              if (line.startsWith(":")) {
+                decisions.push({ kind: "skip", text: "Frame " + (idx + 1) + ': Ignored comment/keepalive "' + line + '"' });
+                return;
+              }
+              if (line.startsWith("data:")) {
+                const payload = line.slice(5).trim();
+                if (payload === "[DONE]") {
+                  decisions.push({ kind: "skip", text: "Frame " + (idx + 1) + ": Ignored end-of-stream sentinel [DONE]" });
+                  return;
+                }
+                try {
+                  const obj = JSON.parse(payload);
+                  emitted.push(obj);
+                  decisions.push({ kind: "ok", text: "Frame " + (idx + 1) + ": Parsed JSON -> " + JSON.stringify(obj) });
+                } catch (err) {
+                  decisions.push({ kind: "hold", text: "Frame " + (idx + 1) + ": JSON parse error -> " + err.message });
+                }
+              }
+            });
+          });
+        }
+
+        return { rawChunk, combined, normalized, leftover, decisions, emitted };
+      }
+
+      function renderSsePills() {
+        ssePills.innerHTML = "";
+        presetChunks.forEach((c, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "step-pill";
+          if (idx === sseState.stepIndex - 1) btn.classList.add("active");
+          else if (idx < sseState.stepIndex - 1) btn.classList.add("done");
+          btn.textContent = c.label;
+          btn.addEventListener("click", () => {
+            stopSseAuto();
+            jumpToStep(idx + 1);
+          });
+          ssePills.appendChild(btn);
+        });
+      }
+
+      function showSnapshot(snap) {
+        if (!snap) {
+          sseIncoming.textContent = 'Click "Next Chunk" to feed Chunk 1.';
+          sseCombined.innerHTML = '<span class="small">(empty)</span>';
+          sseNormalized.innerHTML = '<span class="small">(empty)</span>';
+          sseLeftover.innerHTML = '<span class="small">(empty)</span>';
+          sseDecisions.innerHTML = '<span class="small">Waiting for first chunk.</span>';
+          sseOutput.textContent = "[]";
+          return;
+        }
+        sseIncoming.innerHTML = renderWire(snap.rawChunk);
+        sseCombined.innerHTML = renderWire(snap.combined);
+        sseNormalized.innerHTML = renderWire(snap.normalized);
+        sseLeftover.innerHTML = renderWire(snap.leftover);
+        sseDecisions.innerHTML = snap.decisions
+          .map((d) => {
+            const label = d.kind === "ok" ? "EMIT" : d.kind === "skip" ? "SKIP" : "HOLD";
+            return '<div style="margin-bottom:6px;"><span class="tag ' + d.kind + '">' + label + "</span>" + escapeHtml(d.text) + "</div>";
+          })
+          .join("");
+        sseOutput.textContent = JSON.stringify(sseState.events, null, 2);
+      }
+
+      function resetSse() {
+        stopSseAuto();
+        sseState = { stepIndex: 0, buffer: "", events: [], history: [] };
+        showSnapshot(null);
+        renderSsePills();
+        updateSseButtons();
+      }
+
+      function jumpToStep(count) {
+        sseState = { stepIndex: 0, buffer: "", events: [], history: [] };
+        let last = null;
+        for (let i = 0; i < count; i++) {
+          last = processChunk(presetChunks[i].raw, sseState.buffer);
+          sseState.buffer = last.leftover;
+          sseState.events = sseState.events.concat(last.emitted);
+          sseState.history.push(last);
+          sseState.stepIndex = i + 1;
+        }
+        showSnapshot(last);
+        renderSsePills();
+        updateSseButtons();
+      }
+
+      function updateSseButtons() {
+        ssePrev.disabled = sseState.stepIndex <= 0;
+        sseNext.disabled = sseState.stepIndex >= presetChunks.length;
+      }
+
+      function stopSseAuto() {
+        if (sseTimer) {
+          clearInterval(sseTimer);
+          sseTimer = null;
+        }
+        sseAuto.textContent = "Auto-Play All";
+      }
+
+      sseNext.addEventListener("click", () => {
+        stopSseAuto();
+        if (sseState.stepIndex < presetChunks.length) {
+          jumpToStep(sseState.stepIndex + 1);
+        }
+      });
+
+      ssePrev.addEventListener("click", () => {
+        stopSseAuto();
+        if (sseState.stepIndex > 0) {
+          jumpToStep(sseState.stepIndex - 1);
+        }
+      });
+
+      sseReset.addEventListener("click", resetSse);
+
+      sseAuto.addEventListener("click", () => {
+        if (sseTimer) {
+          stopSseAuto();
+          return;
+        }
+        resetSse();
+        sseAuto.textContent = "Stop";
+        sseTimer = setInterval(() => {
+          if (sseState.stepIndex < presetChunks.length) {
+            jumpToStep(sseState.stepIndex + 1);
+          } else {
+            stopSseAuto();
+          }
+        }, 1400);
+      });
+
+      sseFeedCustom.addEventListener("click", () => {
+        stopSseAuto();
+        const rawTyped = sseCustom.value;
+        if (!rawTyped) return;
+        const unescaped = rawTyped.replace(/\\r/g, "\r").replace(/\\n/g, "\n");
+        const snap = processChunk(unescaped, sseState.buffer);
+        sseState.buffer = snap.leftover;
+        sseState.events = sseState.events.concat(snap.emitted);
+        showSnapshot(snap);
+        sseCustom.value = "";
+      });
+
+      resetSse();
+
+      /* ======================== LAB C2: TTFT / TPOT CALCULATOR ======================== */
+      const mStart = document.getElementById("m-start");
+      const mTokens = document.getElementById("m-tokens");
+      const mError = document.getElementById("m-error");
+      const mTtft = document.getElementById("m-ttft");
+      const mTpot = document.getElementById("m-tpot");
+      const mTps = document.getElementById("m-tps");
+      const mChart = document.getElementById("m-chart");
+      const mMath = document.getElementById("m-math");
+
+      const presets = {
+        lab: { start: "1.0", tokens: "1.4, 1.45, 1.50, 1.55" },
+        single: { start: "0.0", tokens: "0.25" },
+        "slow-ttft": { start: "0.0", tokens: "2.2, 2.22, 2.24, 2.26, 2.28" },
+        "slow-tpot": { start: "0.0", tokens: "0.18, 0.58, 0.98, 1.38" },
+        empty: { start: "0.0", tokens: "" }
+      };
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = presets[btn.getAttribute("data-preset")];
+          mStart.value = p.start;
+          mTokens.value = p.tokens;
+          updateMetrics();
+        });
+      });
+
+      function updateMetrics() {
+        const startTs = Number(mStart.value);
+        const rawStr = mTokens.value.trim();
+
+        mError.style.display = "none";
+
+        if (Number.isNaN(startTs)) {
+          mError.textContent = "Please enter a valid number for start_ts.";
+          mError.style.display = "block";
+          return;
+        }
+
+        if (rawStr === "") {
+          mError.textContent = "ValueError: token_timestamps cannot be empty (TTFT is undefined when zero tokens arrive).";
+          mError.style.display = "block";
+          mTtft.textContent = "ValueError";
+          mTpot.textContent = "ValueError";
+          mTps.textContent = "ValueError";
+          mChart.innerHTML = '<div class="small">No tokens to plot.</div>';
+          mMath.textContent = "compute_stream_metrics(start_ts=" + startTs + ", token_timestamps=[]) -> raises ValueError";
+          return;
+        }
+
+        const tokens = rawStr
+          .split(",")
+          .map((s) => Number(s.trim()));
+
+        if (tokens.some((n) => Number.isNaN(n))) {
+          mError.textContent = "Please enter comma-separated numeric timestamps only.";
+          mError.style.display = "block";
+          return;
+        }
+
+        const ttftMs = (tokens[0] - startTs) * 1000.0;
+        const gapsMs = [];
+        for (let i = 1; i < tokens.length; i++) {
+          gapsMs.push((tokens[i] - tokens[i - 1]) * 1000.0);
+        }
+        const tpotMs = gapsMs.length > 0
+          ? gapsMs.reduce((a, b) => a + b, 0) / gapsMs.length
+          : 0.0;
+        const tps = tpotMs > 0 ? 1000.0 / tpotMs : 0.0;
+
+        mTtft.textContent = ttftMs.toFixed(1) + " ms";
+        mTpot.textContent = tpotMs.toFixed(1) + " ms";
+        mTps.textContent = tps.toFixed(1) + " tok/s";
+
+        // Draw SVG timeline
+        const minT = Math.min(startTs, ...tokens);
+        const maxT = Math.max(startTs, ...tokens);
+        const span = Math.max(0.05, maxT - minT);
+        const padL = 44;
+        const padR = 44;
+        const width = 760;
+        const usable = width - padL - padR;
+        const toX = (t) => padL + ((t - minT) / span) * usable;
+
+        const sx = toX(startTs);
+        const t0x = toX(tokens[0]);
+
+        let svg = '<svg viewBox="0 0 ' + width + ' 115" width="100%" style="min-width:520px; display:block;">';
+        svg += '<line x1="' + padL + '" y1="62" x2="' + (width - padR) + '" y2="62" stroke="#27272a" stroke-width="2" />';
+
+        // TTFT highlight segment (dashed monochrome rail)
+        svg += '<line x1="' + sx + '" y1="62" x2="' + t0x + '" y2="62" stroke="#a1a1aa" stroke-width="5" stroke-dasharray="8 4" stroke-linecap="round" />';
+        const ttftMid = (sx + t0x) / 2;
+        svg += '<text x="' + ttftMid + '" y="42" fill="#d4d4d8" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">TTFT: ' + ttftMs.toFixed(1) + " ms</text>";
+
+        // Start marker
+        svg += '<circle cx="' + sx + '" cy="62" r="7" fill="#0a0a0c" stroke="#d4d4d8" stroke-width="2.5" />';
+        svg += '<text x="' + sx + '" y="94" fill="#8a8a92" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">start ' + startTs.toFixed(2) + "s</text>";
+
+        // Gap segments & token markers
+        for (let i = 1; i < tokens.length; i++) {
+          const x1 = toX(tokens[i - 1]);
+          const x2 = toX(tokens[i]);
+          svg += '<line x1="' + x1 + '" y1="62" x2="' + x2 + '" y2="62" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />';
+          const gMid = (x1 + x2) / 2;
+          svg += '<text x="' + gMid + '" y="24" fill="#d4d4d8" font-size="10" font-family="ui-monospace, monospace" text-anchor="middle">' + gapsMs[i - 1].toFixed(0) + "ms</text>";
+        }
+
+        tokens.forEach((t, idx) => {
+          const tx = toX(t);
+          svg += '<circle cx="' + tx + '" cy="62" r="7" fill="#ffffff" stroke="#000000" stroke-width="2" />';
+          svg += '<text x="' + tx + '" y="94" fill="#ffffff" font-size="10" font-family="ui-monospace, monospace" text-anchor="middle">T' + (idx + 1) + "</text>";
+        });
+
+        svg += "</svg>";
+        mChart.innerHTML = svg;
+
+        // Step-by-step math text
+        const lines = [];
+        lines.push("ttft_ms = (" + tokens[0] + " - " + startTs + ") * 1000 = " + ttftMs.toFixed(2) + " ms");
+        if (tokens.length < 2) {
+          lines.push("tpot_ms = 0.0 ms (fewer than 2 tokens, so zero consecutive gaps)");
+          lines.push("tokens_per_sec = 0.0 (avoid division by zero when tpot_ms == 0.0)");
+        } else {
+          const gapText = gapsMs.map((g) => g.toFixed(1) + "ms").join(", ");
+          lines.push("consecutive gaps (" + gapsMs.length + " gaps for " + tokens.length + " tokens) = [" + gapText + "]");
+          lines.push("tpot_ms = mean([" + gapText + "]) = " + tpotMs.toFixed(2) + " ms");
+          lines.push(
+            tpotMs > 0
+              ? "tokens_per_sec = 1000 / " + tpotMs.toFixed(2) + " = " + tps.toFixed(2) + " tok/s"
+              : "tokens_per_sec = 0.0 (avoid division by zero when tpot_ms == 0.0)"
+          );
+        }
+        mMath.innerHTML = lines.map(escapeHtml).join("<br>");
+      }
+
+      mStart.addEventListener("input", updateMetrics);
+      mTokens.addEventListener("input", updateMetrics);
+      updateMetrics();
+    })();
+  </script>
+</body>
+</html>

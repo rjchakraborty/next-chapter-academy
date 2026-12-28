@@ -1,0 +1,1373 @@
+{
+  "glossary": [
+    {
+      "term": "Ohm's Law",
+      "plain_definition": "Voltage equals current times resistance (V = I * R), tying electrical pressure, flow rate, and wire/load opposition together in one equation.",
+      "everyday_analogy": "Like water pressure (voltage) pushing flow (current) through a narrow garden hose (resistance).",
+      "why_interviewers_ask": "Base calculation behind resistor sizing, LED current limits, voltage drops along power traces, and fault diagnosis.",
+      "related_skill_id": "rob_01_01",
+      "aliases": [
+        "Ohm's",
+        "voltage",
+        "current",
+        "resistance"
+      ]
+    },
+    {
+      "term": "Voltage Divider",
+      "plain_definition": "Two series resistors that tap a fixed fraction of an input voltage, V_out = V_in * R2 / (R1 + R2), when the downstream pin draws almost zero current.",
+      "everyday_analogy": "Stepping down a tall staircase in two flights so you can read height halfway down safely.",
+      "why_interviewers_ask": "Tests whether you remember loading effects when reading a 12 V battery or shifting a 5 V sensor into a 3.3 V ADC pin.",
+      "related_skill_id": "rob_01_02",
+      "aliases": [
+        "divider",
+        "resistor divider",
+        "voltage dividers",
+        "dividers"
+      ]
+    },
+    {
+      "term": "RC Time Constant",
+      "plain_definition": "Tau = R * C is the time in seconds for a capacitor to charge or discharge about 63% of the way toward its new voltage through a resistor.",
+      "everyday_analogy": "How fast a bucket fills depends on both the bucket size (capacitance) and faucet narrowness (resistance).",
+      "why_interviewers_ask": "Drives hardware RC filters, button debouncing, PWM smoothing, and reset-line startup delays.",
+      "related_skill_id": "rob_01_03",
+      "aliases": [
+        "RC circuit",
+        "RC filter",
+        "RC timing",
+        "RC delay",
+        "RC charge",
+        "time constant",
+        "tau"
+      ]
+    },
+    {
+      "term": "Flyback Diode",
+      "plain_definition": "A diode wired backward across a relay coil, solenoid, or brushed motor to catch the high-voltage inductive spike generated when current cuts off.",
+      "everyday_analogy": "A pressure-relief bypass pipe that stops water hammer from cracking a valve when you slam a tap shut.",
+      "why_interviewers_ask": "Forgetting this single cheap diode silently destroys transistors and microcontrollers the first time a relay clicks off.",
+      "related_skill_id": "rob_01_03",
+      "aliases": [
+        "flyback",
+        "inductive spike",
+        "inductive kickback"
+      ]
+    },
+    {
+      "term": "MOSFET Switch",
+      "plain_definition": "A voltage-controlled solid-state switch where a tiny gate voltage lets a heavy load current flow between drain and source with very low heat loss.",
+      "everyday_analogy": "A light-touch car pedal letting a gentle foot press open the full engine fuel valve.",
+      "why_interviewers_ask": "Tests logic-level gate threshold knowledge, pull-down resistors for safe boot, and Rds(on) heating math.",
+      "related_skill_id": "rob_01_04",
+      "aliases": [
+        "MOSFET",
+        "MOSFETs",
+        "N-MOSFET",
+        "NMOS",
+        "logic-level MOSFET",
+        "low-side switch"
+      ]
+    },
+    {
+      "term": "Debouncing",
+      "plain_definition": "Filtering out the rapid 1 to 20 ms mechanical chatter produced when physical button contacts bounce after a single press, using an RC filter or software timer.",
+      "everyday_analogy": "Ignoring the tiny extra thumps of a rubber ball bouncing before counting it as one drop.",
+      "why_interviewers_ask": "Prevents single button taps or limit switches from triggering five false state jumps or homing errors.",
+      "related_skill_id": "rob_01_06",
+      "aliases": [
+        "debounce",
+        "debounced",
+        "contact bounce",
+        "switch bounce"
+      ]
+    },
+    {
+      "term": "PWM",
+      "plain_definition": "Pulse Width Modulation switches a digital pin full ON and full OFF rapidly, controlling average power or servo position by changing the duty-cycle fraction.",
+      "everyday_analogy": "Flicking a stove burner on and off quickly so a pot warms gently even though the flame itself is only ever on or off.",
+      "why_interviewers_ask": "Core mechanism behind motor speed control, LED dimming, and hobby servo control signals.",
+      "related_skill_id": "rob_02_03",
+      "aliases": [
+        "Pulse Width Modulation",
+        "Pulse-Width Modulation",
+        "duty cycle",
+        "duty-cycle"
+      ]
+    },
+    {
+      "term": "Interrupt ISR",
+      "plain_definition": "An Interrupt Service Routine pauses main code immediately when a hardware event occurs (such as an encoder edge), runs tiny ultra-fast work, and returns.",
+      "everyday_analogy": "Answering a doorbell immediately, grabbing a parcel slip, and shutting the door before going back to cooking.",
+      "why_interviewers_ask": "Tests whether you keep ISRs non-blocking, mark shared flags volatile, and defer heavy math to tasks.",
+      "related_skill_id": "rob_02_04",
+      "aliases": [
+        "ISR",
+        "ISRs",
+        "Interrupt Service Routine",
+        "interrupt",
+        "interrupts",
+        "hardware interrupt"
+      ]
+    },
+    {
+      "term": "I2C vs SPI vs UART",
+      "plain_definition": "Three common board-level serial buses: I2C (2 shared wires, addressed), SPI (4 wires, fastest full-duplex), and UART (2 point-to-point async wires).",
+      "everyday_analogy": "I2C is a party line taking turns by name, SPI is a direct intercom with separate select buttons, UART is two walkie-talkies agreed on speed.",
+      "why_interviewers_ask": "Everyday embedded tradeoff across speed, pin count, wire length, pull-up resistors, and multi-device scaling.",
+      "related_skill_id": "rob_02_05",
+      "aliases": [
+        "I2C",
+        "SPI",
+        "UART",
+        "serial bus",
+        "serial buses"
+      ]
+    },
+    {
+      "term": "Kirchhoff's Laws",
+      "plain_definition": "KCL states current entering a node equals current leaving; KVL states voltage rises and drops around any closed circuit loop sum to zero.",
+      "everyday_analogy": "Like traffic conservation at a roundabout (KCL) and climbing then descending a hill back to start height (KVL).",
+      "why_interviewers_ask": "Foundation for debugging unexpected voltage drops, parallel branches, and ground return paths.",
+      "related_skill_id": "rob_01_02",
+      "aliases": [
+        "KVL",
+        "KCL",
+        "Kirchhoff's Voltage Law",
+        "Kirchhoff's Current Law"
+      ]
+    },
+    {
+      "term": "Pull-Up and Pull-Down",
+      "plain_definition": "A high-value resistor (typically 10k ohm) gently tying an otherwise disconnected input pin to VCC or GND so it reads a clean known logic level.",
+      "everyday_analogy": "A light spring holding a hinged door gently closed so drafts cannot rattle it halfway open.",
+      "why_interviewers_ask": "Catches floating-input bugs that trigger random phantom interrupts or brownout resets on bare GPIO pins.",
+      "related_skill_id": "rob_01_06",
+      "aliases": [
+        "pull-up",
+        "pull-ups",
+        "pull-up resistor",
+        "pull-up resistors",
+        "pull-down",
+        "pull-downs",
+        "pulldown",
+        "pull-down resistor",
+        "pull-down resistors",
+        "floating input",
+        "floating pin"
+      ]
+    },
+    {
+      "term": "GPIO Logic Levels",
+      "plain_definition": "Voltage bands defining LOW (0) and HIGH (1) on a digital pin, such as 0 to 0.8 V and 2.0 to 3.3 V on 3.3 V MCUs.",
+      "everyday_analogy": "Agreeing that whispers count as no, shouts count as yes, and murmurs in the middle cause confusion.",
+      "why_interviewers_ask": "Exposes dangerous 5 V-to-3.3 V pin damage and undefined threshold-band glitches.",
+      "related_skill_id": "rob_01_06",
+      "aliases": [
+        "GPIO",
+        "GPIOs",
+        "logic level",
+        "logic levels",
+        "3.3 V logic",
+        "CMOS logic"
+      ]
+    },
+    {
+      "term": "Multimeter Continuity",
+      "plain_definition": "A bench meter mode that injects a tiny current and beeps when two probes share a near-zero resistance path, revealing shorts or broken wires.",
+      "everyday_analogy": "Tapping a pipe with a bell to hear right away whether the line is unbroken end to end.",
+      "why_interviewers_ask": "First unpowered smoke-test check before flipping a switch on any freshly soldered PCB.",
+      "related_skill_id": "rob_01_05",
+      "aliases": [
+        "multimeter",
+        "continuity",
+        "continuity test",
+        "ohmmeter",
+        "voltmeter",
+        "ammeter"
+      ]
+    },
+    {
+      "term": "ADC Quantization",
+      "plain_definition": "Mapping a continuous analog voltage onto discrete integer steps (such as 0 to 4095 on a 12-bit ADC), rounding away detail smaller than 1 LSB.",
+      "everyday_analogy": "Measuring height to the nearest centimeter mark on a ruler, losing millimeter fractions.",
+      "why_interviewers_ask": "Tests resolution math (Vref / 2^N), aliasing, and why noisy 12-bit readings often hold only 9 to 10 clean bits.",
+      "related_skill_id": "rob_02_03",
+      "aliases": [
+        "ADC",
+        "ADCs",
+        "quantization",
+        "1 LSB",
+        "LSB",
+        "SAR ADC",
+        "Analog-to-Digital"
+      ]
+    },
+    {
+      "term": "C Pointers and volatile",
+      "plain_definition": "Pointers hold raw memory addresses (including hardware registers), and volatile forbids the compiler from caching a variable changed by an ISR or hardware.",
+      "everyday_analogy": "Telling an assistant to always walk over and look at the live scoreboard instead of memorizing yesterday's photo.",
+      "why_interviewers_ask": "Classic embedded bug where release builds (-O2) hang forever on polling loops missing volatile.",
+      "related_skill_id": "rob_02_01",
+      "aliases": [
+        "pointer",
+        "pointers",
+        "volatile"
+      ]
+    },
+    {
+      "term": "Bit Manipulation",
+      "plain_definition": "Using shifts and bitwise AND, OR, XOR, and NOT masks to read or toggle individual configuration bits inside hardware registers without disturbing neighbors.",
+      "everyday_analogy": "Flipping just switch #3 on a breaker box without touching the other seven switches.",
+      "why_interviewers_ask": "Core day-to-day skill for writing clean peripheral drivers and compact CAN/UART packet parsers.",
+      "related_skill_id": "rob_02_01",
+      "aliases": [
+        "bit mask",
+        "bit masks",
+        "bitwise",
+        "read-modify-write"
+      ]
+    },
+    {
+      "term": "State Machine FSM",
+      "plain_definition": "A control pattern defining a fixed set of states (IDLE, ARMED, DRIVE, FAULT) and explicit events/guards controlling transitions between them.",
+      "everyday_analogy": "A traffic light controller that only changes green to yellow to red on clear rules, never jumping straight to green both ways.",
+      "why_interviewers_ask": "Replaces tangled nested if/else flags with predictable, auditable safety firmware.",
+      "related_skill_id": "rob_02_01",
+      "aliases": [
+        "FSM",
+        "FSMs",
+        "state machine",
+        "state machines",
+        "finite state machine"
+      ]
+    },
+    {
+      "term": "ESP-IDF Build",
+      "plain_definition": "Espressif's CMake-based SDK workflow (idf.py build flash monitor) that configures FreeRTOS, partitions, and drivers via menuconfig before flashing.",
+      "everyday_analogy": "A factory recipe book plus oven that compiles firmware, memory maps, and bootloader settings into one binary.",
+      "why_interviewers_ask": "Shows familiarity with production firmware tooling beyond single-file Arduino sketches.",
+      "related_skill_id": "rob_02_02",
+      "aliases": [
+        "ESP-IDF",
+        "sdkconfig",
+        "menuconfig",
+        "strapping pin",
+        "strapping pins"
+      ]
+    },
+    {
+      "term": "BLE GATT",
+      "plain_definition": "Bluetooth Low Energy Generic Attribute Profile organizes wireless data into Services and Characteristics that phones read, write, or subscribe to.",
+      "everyday_analogy": "A labeled folder cabinet where each drawer (characteristic) stores one small sensor reading or knob setting.",
+      "why_interviewers_ask": "Common robotics field-service interface for Wi-Fi provisioning and diagnostics without bulky screens.",
+      "related_skill_id": "rob_02_06",
+      "aliases": [
+        "BLE",
+        "GATT",
+        "Bluetooth Low Energy",
+        "GATT service",
+        "GATT characteristics"
+      ]
+    },
+    {
+      "term": "Wi-Fi Reconnect Timeout",
+      "plain_definition": "Bounded exponential backoff and timeout logic preventing a dropped Wi-Fi link from stalling critical control loops or blocking forever.",
+      "everyday_analogy": "Trying to call back after 2 s, 4 s, 8 s while still steering the car, instead of staring frozen at the phone.",
+      "why_interviewers_ask": "Tests whether field robots keep safe autonomy when warehouse access points roam or reboot.",
+      "related_skill_id": "rob_02_06",
+      "aliases": [
+        "exponential backoff",
+        "reconnect",
+        "heartbeat timeout",
+        "command timeout",
+        "command watchdog"
+      ]
+    },
+    {
+      "term": "Forward Voltage",
+      "plain_definition": "The roughly fixed voltage drop across a conducting diode or LED (e.g. 0.7 V silicon diode, 2.0 V red LED) that leaves the rest for the series resistor.",
+      "everyday_analogy": "A fixed toll gate fee subtracted from your cash before counting what remains for the rest of the drive.",
+      "why_interviewers_ask": "Needed to size LED current-limiting resistors properly and calculate diode heat loss at high current.",
+      "related_skill_id": "rob_01_01",
+      "aliases": [
+        "forward drop",
+        "diode drop",
+        "LED forward drop",
+        "Vf"
+      ]
+    },
+    {
+      "term": "Power Dissipation",
+      "plain_definition": "Waste heat generated by a component, P = V x I = I^2 x R, which raises junction temperature according to thermal resistance.",
+      "everyday_analogy": "Friction warming bicycle brakes during a long downhill run.",
+      "why_interviewers_ask": "Prevents smoking linear regulators, undersized shunt resistors, and overheating MOSFETs inside sealed cases.",
+      "related_skill_id": "rob_01_04",
+      "aliases": [
+        "conduction loss",
+        "waste heat",
+        "power loss",
+        "wattage"
+      ]
+    },
+    {
+      "term": "Logic Level Shifter",
+      "plain_definition": "A small translator circuit (MOSFET-based or buffer IC) converting signals cleanly between 3.3 V and 5 V logic domains without damaging lower-voltage pins.",
+      "everyday_analogy": "A power adapter stepping voltage neatly between travel plug standards so nothing sparks.",
+      "why_interviewers_ask": "Guards 3.3 V MCUs (ESP32, STM32, Pi) talking to legacy 5 V sensors, LEDs, or encoders.",
+      "related_skill_id": "rob_02_05",
+      "aliases": [
+        "level shifter",
+        "level shifting",
+        "logic-level shifter",
+        "translator circuit"
+      ]
+    },
+    {
+      "term": "Brownout Detector",
+      "plain_definition": "An internal MCU supervisor that resets the chip safely whenever supply voltage dips briefly below reliable operating bounds during heavy load spikes.",
+      "everyday_analogy": "A house voltage stabilizer clicking off before flickering power scrambles your refrigerator.",
+      "why_interviewers_ask": "First culprit when ESP32 boards reboot mysteriously every time Wi-Fi transmits or motors start.",
+      "related_skill_id": "rob_02_02",
+      "aliases": [
+        "brownout",
+        "brownouts",
+        "BOD",
+        "under-voltage"
+      ]
+    },
+    {
+      "term": "FreeRTOS Scheduling",
+      "plain_definition": "A preemptive real-time scheduler that always runs the highest-priority Ready task immediately, switching on ticks, queues, or interrupts.",
+      "everyday_analogy": "An emergency room desk where critical cardiac patients jump straight ahead of routine checkups.",
+      "why_interviewers_ask": "Tests deadline discipline, priority assignment, and why blocking loops starve lower-priority tasks.",
+      "related_skill_id": "rob_03_01",
+      "aliases": [
+        "FreeRTOS",
+        "preemptive",
+        "preemptive scheduler",
+        "scheduler",
+        "priority-based",
+        "jitter"
+      ]
+    },
+    {
+      "term": "Mutex vs Queue",
+      "plain_definition": "A mutex guards shared resources with ownership and priority inheritance; a queue copies messages safely between tasks or ISRs in FIFO order.",
+      "everyday_analogy": "A mutex is one restroom key passed back by the holder; a queue is a restaurant ticket rail passing orders forward.",
+      "why_interviewers_ask": "Frequent embedded screening question separating real RTOS design from race-prone global variables.",
+      "related_skill_id": "rob_03_02",
+      "aliases": [
+        "mutex",
+        "mutexes",
+        "queue",
+        "queues",
+        "binary semaphore",
+        "race condition"
+      ]
+    },
+    {
+      "term": "Watchdog Timer",
+      "plain_definition": "An independent hardware countdown timer that resets the MCU or drops motor enables if hung firmware stops kicking (feeding) it on time.",
+      "everyday_analogy": "A train driver's dead-man pedal that applies brakes automatically if the operator stops pressing it.",
+      "why_interviewers_ask": "Mandatory safety net ensuring software deadlocks never leave robots stuck running full speed.",
+      "related_skill_id": "rob_03_03",
+      "aliases": [
+        "watchdog",
+        "watchdogs",
+        "task watchdog",
+        "TWDT",
+        "hardware watchdog",
+        "WDT"
+      ]
+    },
+    {
+      "term": "CAN Bus Arbitration",
+      "plain_definition": "Non-destructive bitwise arbitration where lower numeric message IDs hold dominant 0 bits and win the shared two-wire bus without corrupting their frame.",
+      "everyday_analogy": "Two callers starting at once where the higher-priority speaker seamlessly finishes while the other politely pauses and retries.",
+      "why_interviewers_ask": "Explains why safety messages (E-stop, BMS) get low CAN IDs and why 120-ohm termination matters.",
+      "related_skill_id": "rob_03_04",
+      "aliases": [
+        "CAN",
+        "CAN bus",
+        "TWAI",
+        "arbitration",
+        "differential bus",
+        "differential buses"
+      ]
+    },
+    {
+      "term": "Ground Return Path",
+      "plain_definition": "The copper return path carrying load current back to its power supply; high-current motor returns sharing thin sensor ground cause voltage bounce and noise.",
+      "everyday_analogy": "Routing heavy freight trucks onto their own lane so they do not rattle a quiet bicycle path.",
+      "why_interviewers_ask": "Explains mysterious ADC jitter, resetting MCUs, and failed EMC tests on custom robot PCBs.",
+      "related_skill_id": "rob_04_03",
+      "aliases": [
+        "ground plane",
+        "ground planes",
+        "return path",
+        "return paths",
+        "ground bounce",
+        "ground loop"
+      ]
+    },
+    {
+      "term": "H-Bridge",
+      "plain_definition": "Four switches arranged around a motor coil letting current flow forward, backward, brake, or coast by turning on opposite diagonal pairs.",
+      "everyday_analogy": "Two railway track switches letting a train reverse direction without lifting it off the rails.",
+      "why_interviewers_ask": "Tests dead-time knowledge preventing catastrophic shoot-through shorts across both switches on one side.",
+      "related_skill_id": "rob_05_02",
+      "aliases": [
+        "H-bridges",
+        "shoot-through",
+        "dead-time",
+        "active braking",
+        "half-bridge"
+      ]
+    },
+    {
+      "term": "Quadrature Encoder",
+      "plain_definition": "Two square-wave channels (A and B) offset by 90 degrees so edge counting measures wheel distance while phase order reveals forward vs reverse direction.",
+      "everyday_analogy": "Two door sensors spaced slightly apart letting you tell whether someone walked in or walked out.",
+      "why_interviewers_ask": "Core sensor feeding wheel velocity PID and dead-reckoning odometry.",
+      "related_skill_id": "rob_05_03",
+      "aliases": [
+        "encoder",
+        "encoders",
+        "quadrature",
+        "PPR",
+        "CPR",
+        "x4 decoding"
+      ]
+    },
+    {
+      "term": "PID Control",
+      "plain_definition": "A closed-loop feedback controller summing Proportional (present error), Integral (accumulated drift), and Derivative (braking slope) terms to hold a setpoint.",
+      "everyday_analogy": "Steering gently into a lane based on current offset, crosswind bias, and how fast you are swerving back.",
+      "why_interviewers_ask": "Universal robotics control question covering overshoot, steady-state error, anti-windup, and derivative filtering.",
+      "related_skill_id": "rob_05_04",
+      "aliases": [
+        "PID",
+        "anti-windup",
+        "integrator windup",
+        "derivative kick",
+        "steady-state error",
+        "overshoot"
+      ]
+    },
+    {
+      "term": "Differential-Drive Kinematics",
+      "plain_definition": "Math converting left and right wheel speeds into robot forward velocity (average) and turn rate (difference divided by track width).",
+      "everyday_analogy": "Rowing a boat where both oars match to go straight and one oar pulling harder turns the bow.",
+      "why_interviewers_ask": "Bridge connecting Nav2 `/cmd_vel` commands directly to low-level motor RPM targets.",
+      "related_skill_id": "rob_05_05",
+      "aliases": [
+        "differential-drive",
+        "differential drive",
+        "diff-drive",
+        "track width",
+        "wheel separation"
+      ]
+    },
+    {
+      "term": "Priority Inversion",
+      "plain_definition": "A scheduling bug where a high-priority task blocks waiting on a lock held by a low-priority task while a medium-priority task preempts them both.",
+      "everyday_analogy": "An ambulance trapped behind a slow truck because medium cars keep cutting in ahead of the truck.",
+      "why_interviewers_ask": "Classic RTOS bug (Mars Pathfinder) proving why mutexes need priority inheritance instead of binary semaphores.",
+      "related_skill_id": "rob_03_02",
+      "aliases": [
+        "priority inheritance"
+      ]
+    },
+    {
+      "term": "Ring Buffer",
+      "plain_definition": "A fixed-size circular byte array using separate head and tail indices for lock-free single-producer/single-consumer streaming without heap allocation.",
+      "everyday_analogy": "A circular sushi conveyor belt where new plates fill empty spots behind the last eaten plate.",
+      "why_interviewers_ask": "Essential for catching bursty UART/DMA streams cleanly without missing bytes or fragmenting RAM.",
+      "related_skill_id": "rob_03_02",
+      "aliases": [
+        "ring buffers",
+        "circular buffer",
+        "SPSC",
+        "bounded ring buffer"
+      ]
+    },
+    {
+      "term": "RS-485 Modbus",
+      "plain_definition": "A rugged differential twisted-pair serial bus (RS-485) paired with a simple master-slave register protocol (Modbus) tolerant of long noisy factory runs.",
+      "everyday_analogy": "Two friends shouting opposite versions of each sentence so background noise cancels out at the ear.",
+      "why_interviewers_ask": "Widely used in industrial motor drives, PLCs, battery monitors, and field sensors up to hundreds of meters.",
+      "related_skill_id": "rob_03_04",
+      "aliases": [
+        "RS-485",
+        "Modbus",
+        "Modbus RTU",
+        "CRC-16",
+        "twisted pair",
+        "twisted-pair"
+      ]
+    },
+    {
+      "term": "Logic Analyzer",
+      "plain_definition": "A multi-channel digital probe sampling pins at megahertz speeds to capture exact I2C, SPI, UART, or CAN timing waveforms and decode bytes.",
+      "everyday_analogy": "A high-speed camera catching every blink of a Morse lamp when your eyes blur them together.",
+      "why_interviewers_ask": "Turns hours of blind firmware guessing on silent buses into a 2-minute visual proof.",
+      "related_skill_id": "rob_03_05",
+      "aliases": [
+        "logic analyzers",
+        "PulseView",
+        "sigrok",
+        "JTAG",
+        "SWD",
+        "watchpoint"
+      ]
+    },
+    {
+      "term": "OTA Rollback",
+      "plain_definition": "Dual-partition (A/B) firmware updating that reverts automatically to the previous known-good image if a newly flashed update crashes or fails self-test.",
+      "everyday_analogy": "Keeping your old working shoes packed in your bag until the new pair survives a walk down the block.",
+      "why_interviewers_ask": "Prevents turning remote fleet robots into dead bricks after one bad field push.",
+      "related_skill_id": "rob_03_06",
+      "aliases": [
+        "rollback",
+        "A/B OTA",
+        "dual-slot",
+        "dual-partition",
+        "A/B partition"
+      ]
+    },
+    {
+      "term": "Decoupling Capacitor",
+      "plain_definition": "A small ceramic capacitor (typically 0.1 uF) placed millimeters from every IC power pin to supply instant transient current spikes cleanly.",
+      "everyday_analogy": "A tiny pitcher of water sitting right beside the coffee cup so you do not run to the kitchen tank for every sip.",
+      "why_interviewers_ask": "Missing decoupling caps cause flaky MCU resets, ringing digital edges, and failed EMI checks.",
+      "related_skill_id": "rob_04_02",
+      "aliases": [
+        "decoupling",
+        "decoupling cap",
+        "decoupling caps",
+        "bulk capacitor",
+        "bulk cap",
+        "capacitor",
+        "capacitors"
+      ]
+    },
+    {
+      "term": "ERC and DRC",
+      "plain_definition": "Electrical Rules Check (schematic logic checks) and Design Rules Check (PCB clearance, trace width, drill spacing checks) run before fabrication.",
+      "everyday_analogy": "Spell-check plus building-code inspection before pouring concrete on a house.",
+      "why_interviewers_ask": "Catches floating pins, shorted rails, and unmanufacturable hair-thin traces before ordering PCBs.",
+      "related_skill_id": "rob_04_03",
+      "aliases": [
+        "ERC",
+        "DRC",
+        "Electrical Rules Check",
+        "Design Rules Check",
+        "PWR_FLAG"
+      ]
+    },
+    {
+      "term": "Gerber Files",
+      "plain_definition": "The industry-standard 2D vector layer files (copper, solder mask, silkscreen, drill) sent to board houses to manufacture bare PCBs.",
+      "everyday_analogy": "Separate stencil sheets for ink colors and hole punches given to a printing shop.",
+      "why_interviewers_ask": "Verifies end-to-end hardware handoff awareness including previewing drill alignments before ordering.",
+      "related_skill_id": "rob_04_04",
+      "aliases": [
+        "Gerber",
+        "Gerbers",
+        "gerbview",
+        "Excellon",
+        "drill file",
+        "drill files",
+        "solder mask",
+        "silkscreen"
+      ]
+    },
+    {
+      "term": "PCB Thermal Via",
+      "plain_definition": "Clusters of plated copper holes connecting hot SMD thermal pads down to large inner or bottom ground copper planes to spread waste heat.",
+      "everyday_analogy": "Metal chimneys piping stove heat straight into a large thick radiator downstairs.",
+      "why_interviewers_ask": "Stops compact buck regulators and motor driver chips from thermal-shutting down mid-run.",
+      "related_skill_id": "rob_04_03",
+      "aliases": [
+        "thermal via",
+        "thermal vias",
+        "stitched vias",
+        "copper pour"
+      ]
+    },
+    {
+      "term": "Board Bring-Up",
+      "plain_definition": "A cautious staged power-on sequence: unpowered visual/short check, current-limited rail verify, clock/reset check, blink test, then peripherals.",
+      "everyday_analogy": "Checking oil, coolant, and brakes before turning the key on a newly rebuilt car engine.",
+      "why_interviewers_ask": "Tests discipline that saves prototype boards from instant magic smoke on rev-A power-up.",
+      "related_skill_id": "rob_04_05",
+      "aliases": [
+        "bring-up",
+        "bodge",
+        "bodge wire",
+        "bodge rework",
+        "errata",
+        "errata sheet"
+      ]
+    },
+    {
+      "term": "Gear Ratio and Torque",
+      "plain_definition": "Gear reduction trades motor RPM downward to multiply output torque upward (ignoring small friction losses: tau_out ~ tau_in x ratio x efficiency).",
+      "everyday_analogy": "Shifting a bicycle into low gear to climb a steep hill slowly without straining your legs.",
+      "why_interviewers_ask": "Core sizing link between fast low-torque DC/BLDC rotors and heavy wheel or arm loads.",
+      "related_skill_id": "rob_05_01",
+      "aliases": [
+        "gear ratio",
+        "gearbox",
+        "gearboxes",
+        "torque",
+        "stall torque"
+      ]
+    },
+    {
+      "term": "Back-EMF",
+      "plain_definition": "The opposing generator voltage generated by a spinning motor coil proportional to RPM, naturally limiting no-load speed and current.",
+      "everyday_analogy": "A headwind pushing harder against a cyclist as speed rises until pedal effort matches drag.",
+      "why_interviewers_ask": "Explains why motors draw huge current at zero RPM startup and why deceleration pushes energy back into supplies.",
+      "related_skill_id": "rob_05_02",
+      "aliases": [
+        "back EMF",
+        "electromotive force"
+      ]
+    },
+    {
+      "term": "Stall Current",
+      "plain_definition": "Peak current drawn when a powered motor shaft is physically locked at zero speed (I_stall = V / R_winding), generating zero mechanical work and maximum heat.",
+      "everyday_analogy": "Revving a car engine hard against a brick wall with the wheels jammed still.",
+      "why_interviewers_ask": "Sizes fuses, motor drivers, traces, and batteries so one jammed wheel never melts electronics.",
+      "related_skill_id": "rob_05_02",
+      "aliases": [
+        "stalled",
+        "locked rotor"
+      ]
+    },
+    {
+      "term": "Odometry Drift",
+      "plain_definition": "Cumulative pose error built up when tiny wheel slip, uneven tire pressure, or wrong track-width errors integrate step after step over distance.",
+      "everyday_analogy": "Walking blindfolded with one leg slightly longer until you veer steadily sideways off the hallway.",
+      "why_interviewers_ask": "Motivates why robots fuse IMU/LiDAR/SLAM on top of wheel encoders instead of trusting raw dead reckoning.",
+      "related_skill_id": "rob_05_05",
+      "aliases": [
+        "odometry",
+        "dead reckoning",
+        "dead-reckoning",
+        "wheel slip",
+        "UMBmark"
+      ]
+    },
+    {
+      "term": "Emergency Stop",
+      "plain_definition": "A latching, normally-closed physical red push-button that removes actuator energy directly in hardware independent of software or OS health.",
+      "everyday_analogy": "Pulling the main wall plug directly instead of asking a frozen computer nicely to shut down.",
+      "why_interviewers_ask": "First non-negotiable physical safety requirement on any moving robot prototype or field unit.",
+      "related_skill_id": "rob_05_06",
+      "aliases": [
+        "E-stop",
+        "E-stops",
+        "hardware E-stop",
+        "dead-man",
+        "fail-safe"
+      ]
+    },
+    {
+      "term": "ROS 2 DDS and QoS",
+      "plain_definition": "Peer-to-peer middleware removing the central master node, using Reliability and Durability QoS rules to match sensor freshness vs guaranteed delivery.",
+      "everyday_analogy": "Choosing between live radio broadcast (drop glitches, stay live) and certified mail (resend until received).",
+      "why_interviewers_ask": "Explains silent zero-message subscriber mismatches and Wi-Fi latency spikes in ROS 2 stacks.",
+      "related_skill_id": "rob_06_03",
+      "aliases": [
+        "ROS 2",
+        "DDS",
+        "QoS",
+        "BEST_EFFORT",
+        "RELIABLE",
+        "TRANSIENT_LOCAL",
+        "Quality of Service"
+      ]
+    },
+    {
+      "term": "TF2 Transform Tree",
+      "plain_definition": "A time-indexed single-parent tree of 3D coordinate frames converting sensor points cleanly between sensor, base, odom, and map frames.",
+      "everyday_analogy": "A nested Russian nesting-doll GPS chain saying where your fingertip sits relative to hand, elbow, room, and city.",
+      "why_interviewers_ask": "Prevents misaligned sensors, reversed mounts, and extrapolation errors across multi-rate pipelines.",
+      "related_skill_id": "rob_06_04",
+      "aliases": [
+        "TF2",
+        "transform tree",
+        "coordinate frame",
+        "coordinate frames",
+        "REP-105",
+        "frame tree"
+      ]
+    },
+    {
+      "term": "ros2_control Loop",
+      "plain_definition": "A fixed-rate read-update-write loop separating reusable controllers from hardware plugins so simulation and real motors share identical code.",
+      "everyday_analogy": "One driver steering either a racing simulator rig or a real car through the same wheel and pedals.",
+      "why_interviewers_ask": "Tests deterministic real-time habits, interface ownership conflicts, and sim-to-real code parity.",
+      "related_skill_id": "rob_06_05",
+      "aliases": [
+        "ros2_control",
+        "diff_drive_controller",
+        "hardware interface",
+        "hardware plugin",
+        "controller manager",
+        "control loop"
+      ]
+    },
+    {
+      "term": "SIL vs HIL",
+      "plain_definition": "SIL runs robot code against a virtual world with zero hardware; HIL runs compiled firmware on the real PCB driven by injected electrical/bus signals.",
+      "everyday_analogy": "Practicing flight rules on a laptop (SIL) before bolting the real cockpit avionics into a test shaker rig (HIL).",
+      "why_interviewers_ask": "Shows layered testing judgment separating fast cloud CI from real silicon timing and fault checks.",
+      "related_skill_id": "rob_07_03",
+      "aliases": [
+        "SIL",
+        "HIL",
+        "software-in-the-loop",
+        "hardware-in-the-loop",
+        "fault injection"
+      ]
+    },
+    {
+      "term": "Extended Kalman Filter",
+      "plain_definition": "A nonlinear Bayesian filter fusing wheel odom, IMU, and pose sensors by linearizing motion at each tick and weighting updates by inverse variance.",
+      "everyday_analogy": "Combining two imperfect teammates' distance guesses by trusting the sharper pair of eyes more heavily.",
+      "why_interviewers_ask": "Standard localization backbone; interviewers probe covariance units, outlier gating, and linearization limits.",
+      "related_skill_id": "rob_08_02",
+      "aliases": [
+        "EKF",
+        "Kalman",
+        "Kalman filter",
+        "sensor fusion",
+        "Bayesian filter"
+      ]
+    },
+    {
+      "term": "Occupancy Grid",
+      "plain_definition": "A 2D array of square map cells storing free (0), occupied (100), or unknown (-1) state updated smoothly using clamped log-odds ray casting.",
+      "everyday_analogy": "Coloring graph-paper floor tiles white where a flashlight beam passes and black where the beam stops.",
+      "why_interviewers_ask": "Tests resolution-vs-memory scaling (quadrupling on 2x finer cells) and log-odds clamping discipline.",
+      "related_skill_id": "rob_08_03",
+      "aliases": [
+        "occupancy grids",
+        "log-odds",
+        "ray casting",
+        "free space"
+      ]
+    },
+    {
+      "term": "SLAM Loop Closure",
+      "plain_definition": "Detecting a previously visited place and flexing the entire trajectory pose graph so accumulated odometry drift snaps cleanly into one consistent map.",
+      "everyday_analogy": "Noticing you walked past your starting coffee shop again and straightening a sketched map so the street reconnects.",
+      "why_interviewers_ask": "Separates true mapping from dead reckoning and tests awareness of catastrophic false-loop matches.",
+      "related_skill_id": "rob_08_03",
+      "aliases": [
+        "SLAM",
+        "loop closure",
+        "pose graph",
+        "graph optimization"
+      ]
+    },
+    {
+      "term": "Nav2 Costmap",
+      "plain_definition": "Layered 2D grids (static, live obstacle, inflation halo) scoring every cell 0 to 254 so planners steer clear of walls with the full robot footprint.",
+      "everyday_analogy": "Painting a glowing red buffer border around furniture so a vacuum robot hugs the middle of hallways.",
+      "why_interviewers_ask": "Explains why robots refuse valid narrow doorways or keep dodging ghost obstacles that already moved.",
+      "related_skill_id": "rob_08_04",
+      "aliases": [
+        "Nav2",
+        "costmap",
+        "costmaps",
+        "inflation",
+        "inflation layer",
+        "global costmap",
+        "local costmap"
+      ]
+    },
+    {
+      "term": "A* vs DWB Planner",
+      "plain_definition": "A* searches the global costmap for the shortest geometric path; DWB samples fast dynamic velocity arcs at 20 Hz to follow it around moving obstacles.",
+      "everyday_analogy": "Google Maps plotting the city highway route (A*) while your eyes steer around a pothole right now (DWB).",
+      "why_interviewers_ask": "Tests why navigation splits planning speeds and balances kinematic limits against myopic local traps.",
+      "related_skill_id": "rob_08_04",
+      "aliases": [
+        "A*",
+        "DWB",
+        "global planner",
+        "local planner",
+        "path planning",
+        "path planner"
+      ]
+    },
+    {
+      "term": "systemd Service",
+      "plain_definition": "A Linux service unit that auto-launches robot stacks on boot, sources ROS cleanly, restarts on crash, and logs output to journald.",
+      "everyday_analogy": "An automatic building janitor that flips on the lights every morning and resets tripped breakers.",
+      "why_interviewers_ask": "Moves prototypes away from fragile SSH terminals into reliable headless field deployments.",
+      "related_skill_id": "rob_06_01",
+      "aliases": [
+        "systemd",
+        "journalctl",
+        "journald",
+        "unit file",
+        "dialout"
+      ]
+    },
+    {
+      "term": "colcon Workspace",
+      "plain_definition": "The standard ROS 2 build layout (src, build, install, log) compiling packages in dependency order and creating an overlay setup.bash.",
+      "everyday_analogy": "A tidy carpentry workshop separating raw lumber (src), sawdust (build), and packed finished cabinets (install).",
+      "why_interviewers_ask": "Catches stale-config bugs from missing --symlink-install and underlay/overlay sourcing mistakes.",
+      "related_skill_id": "rob_06_02",
+      "aliases": [
+        "colcon",
+        "ament_python",
+        "ament_cmake",
+        "symlink-install",
+        "overlay"
+      ]
+    },
+    {
+      "term": "ROS 2 Actions",
+      "plain_definition": "An asynchronous goal-feedback-result interface for long-running cancellable robot tasks like navigating to a zone or executing an arm pick.",
+      "everyday_analogy": "Ordering food delivery where you send an address, track the rider live, and cancel mid-way if needed.",
+      "why_interviewers_ask": "Tests choosing Actions over blocking Services for multi-second motions and handling preemption safely.",
+      "related_skill_id": "rob_06_03",
+      "aliases": [
+        "ROS 2 Action",
+        "action server",
+        "action servers",
+        "action client",
+        "preemption"
+      ]
+    },
+    {
+      "term": "URDF and Xacro",
+      "plain_definition": "XML files defining robot links, joints, visuals, simplified collision shapes, and inertia tensors, with Xacro macros removing copy-paste.",
+      "everyday_analogy": "A parameterized LEGO instruction sheet tying wheel size in one spot to every matching axle and fender.",
+      "why_interviewers_ask": "Explains Gazebo explosions from bad inertia and slow physics from high-poly collision STLs.",
+      "related_skill_id": "rob_06_04",
+      "aliases": [
+        "URDF",
+        "Xacro",
+        "robot_state_publisher",
+        "collision mesh",
+        "inertia tensor"
+      ]
+    },
+    {
+      "term": "rosbag Replay",
+      "plain_definition": "Recording timestamped ROS 2 streams (MCAP/SQLite3) to disk for deterministic offline debugging using --clock and use_sim_time:=true.",
+      "everyday_analogy": "An airplane black-box flight recorder letting engineers replay the exact storm inside a calm lab.",
+      "why_interviewers_ask": "Core field debugging workflow; highlights remembering /tf_static and simulated clock sync.",
+      "related_skill_id": "rob_06_06",
+      "aliases": [
+        "rosbag",
+        "rosbag2",
+        "MCAP",
+        "bag replay",
+        "use_sim_time"
+      ]
+    },
+    {
+      "term": "Gazebo Physics Step",
+      "plain_definition": "The discrete time tick (max_step_size, e.g. 1 ms) advancing forces and collisions, balancing accuracy against Real-Time Factor (RTF).",
+      "everyday_analogy": "Flipbook frame spacing: tighter pages keep fast balls smooth without jumping straight through walls.",
+      "why_interviewers_ask": "Reveals tunneling bugs, slow RTF stalls, and why controllers must read simulation time rather than wall clock.",
+      "related_skill_id": "rob_07_01",
+      "aliases": [
+        "Gazebo",
+        "max_step_size",
+        "RTF",
+        "Real-Time Factor",
+        "physics step",
+        "physics engine"
+      ]
+    },
+    {
+      "term": "Sensor Noise Model",
+      "plain_definition": "Simulated jitter, constant bias, drift, dropouts, and latency injected into virtual sensors so algorithms harden before touching hardware.",
+      "everyday_analogy": "Practicing driving in rain and fog inside a simulator rather than only under cloudless noon skies.",
+      "why_interviewers_ask": "Stops naive noiseless-sim designs from crashing immediately on real vibration and glare.",
+      "related_skill_id": "rob_07_02",
+      "aliases": [
+        "sensor noise",
+        "noise model",
+        "Gaussian noise",
+        "bias drift",
+        "dropouts"
+      ]
+    },
+    {
+      "term": "Simulation Regression CI",
+      "plain_definition": "Automated headless simulation scenarios running on every PR with seeded worlds and hard assertions on collisions, RMSE, and completion time.",
+      "everyday_analogy": "A night-shift crash-test track verifying every small code edit before loading trucks.",
+      "why_interviewers_ask": "Shows mature robotics software engineering habits beyond manual one-off Gazebo demos.",
+      "related_skill_id": "rob_07_05",
+      "aliases": [
+        "regression CI",
+        "headless simulation",
+        "headless Gazebo",
+        "sim CI"
+      ]
+    },
+    {
+      "term": "LiDAR Scan Matching",
+      "plain_definition": "Aligning consecutive LiDAR sweeps (ICP or correlative search) to estimate robot displacement and correct wheel slip between frames.",
+      "everyday_analogy": "Sliding two overhead tracing sheets together until doorway corners overlap perfectly.",
+      "why_interviewers_ask": "Highlights featureless-corridor degeneracy and motion skew during fast rotations.",
+      "related_skill_id": "rob_08_01",
+      "aliases": [
+        "LiDAR",
+        "scan matching",
+        "ICP",
+        "correlative scan",
+        "point cloud",
+        "point clouds"
+      ]
+    },
+    {
+      "term": "IMU Bias Drift",
+      "plain_definition": "Slow wandering offsets in gyro and accelerometer outputs causing linear yaw drift and quadratic position blow-up if integrated raw.",
+      "everyday_analogy": "A bathroom scale starting at 0.3 kg off that throws off every recipe ingredient added on top.",
+      "why_interviewers_ask": "Explains why consumer IMUs cannot track indoor 3D position standalone without external aiding.",
+      "related_skill_id": "rob_08_01",
+      "aliases": [
+        "IMU",
+        "IMUs",
+        "gyro bias",
+        "gyroscope",
+        "accelerometer",
+        "yaw drift"
+      ]
+    },
+    {
+      "term": "Covariance Matrix",
+      "plain_definition": "A symmetric matrix storing squared variances along the diagonal and error correlations off-diagonal to encode pose/sensor uncertainty.",
+      "everyday_analogy": "An oval uncertainty footprint showing you might be 5 cm off sideways yet 30 cm off down a hall.",
+      "why_interviewers_ask": "Checks unit discipline (sigma^2 vs sigma) and proper 6x6 ROS index mapping inside EKFs.",
+      "related_skill_id": "rob_08_02",
+      "aliases": [
+        "covariance",
+        "covariances",
+        "variance",
+        "uncertainty ellipse"
+      ]
+    },
+    {
+      "term": "AMCL Particle Filter",
+      "plain_definition": "Probabilistic localization moving weighted pose particles over a known map, scoring LiDAR hits, and resampling around matching clusters.",
+      "everyday_analogy": "Scattering tiny sticky pins on a building blueprint and erasing pins whose views disagree with what you see.",
+      "why_interviewers_ask": "Contrasts multi-modal hallway recovery against EKF's single-Gaussian assumption.",
+      "related_skill_id": "rob_08_04",
+      "aliases": [
+        "AMCL",
+        "particle filter",
+        "particles",
+        "Monte Carlo",
+        "resampling"
+      ]
+    },
+    {
+      "term": "Nav2 Behavior Tree",
+      "plain_definition": "Composable tick-based XML tree of Sequence, Fallback, and Action nodes organizing replanning, execution, and recovery clearly.",
+      "everyday_analogy": "A clear airline cockpit checklist with explicit backup branches instead of scribbled sticky notes.",
+      "why_interviewers_ask": "Explains why BTs scale cleaner than giant tangled finite state machines for autonomy logic.",
+      "related_skill_id": "rob_08_04",
+      "aliases": [
+        "Behavior Tree",
+        "behavior trees",
+        "BT XML",
+        "Sequence node",
+        "Fallback node"
+      ]
+    },
+    {
+      "term": "Recovery Behaviors",
+      "plain_definition": "Bounded fallback steps (wait, clear costmap, short backup, spin) triggered when navigation stalls, ending in safe halt after max retries.",
+      "everyday_analogy": "Pausing politely for a shopper, checking mirrors again, and backing up slightly before asking for help.",
+      "why_interviewers_ask": "Checks rear-sensor awareness before blind backup and avoiding endless battery-draining retries.",
+      "related_skill_id": "rob_08_05",
+      "aliases": [
+        "recovery behavior",
+        "clear costmap",
+        "spin recovery"
+      ]
+    },
+    {
+      "term": "Docking Fiducial",
+      "plain_definition": "A known-size visual marker (AprilTag/ArUco) or LiDAR reflector giving millimeter-grade relative alignment during final charger docking.",
+      "everyday_analogy": "Painted parking-bay target lines guiding a pilot squarely onto the jet bridge.",
+      "why_interviewers_ask": "Connects coarse AMCL (+/- 5 cm) to fine mating tolerances plus electrical charge confirmation.",
+      "related_skill_id": "rob_08_05",
+      "aliases": [
+        "fiducial",
+        "AprilTag",
+        "ArUco",
+        "docking",
+        "auto-docking",
+        "charging dock"
+      ]
+    },
+    {
+      "term": "Pinhole Camera Model",
+      "plain_definition": "The projection geometry mapping 3D points (X, Y, Z) to 2D pixels (u, v) via focal lengths (fx, fy) and principal point (cx, cy) in matrix K.",
+      "everyday_analogy": "A cardboard pinhole box casting an inverted picture scaled strictly by how far away objects stand.",
+      "why_interviewers_ask": "Foundation for 3D projection, image-resize scaling bugs, and why single images lose metric depth.",
+      "related_skill_id": "rob_09_01",
+      "aliases": [
+        "pinhole camera",
+        "camera matrix",
+        "principal point",
+        "focal length",
+        "intrinsics",
+        "intrinsic matrix"
+      ]
+    },
+    {
+      "term": "Camera Calibration",
+      "plain_definition": "Estimating matrix K and lens distortion D using 20 to 35 diverse checkerboard views to minimize reprojection error under ~0.3 px.",
+      "everyday_analogy": "Fitting prescription glasses calibrated to your exact eye shape before catching a ball.",
+      "why_interviewers_ask": "Catches flat centered-image bias, printer auto-scaling errors, and uncalibrated edge distortion.",
+      "related_skill_id": "rob_09_01",
+      "aliases": [
+        "calibration",
+        "checkerboard",
+        "reprojection error",
+        "calibrate"
+      ]
+    },
+    {
+      "term": "Depth and Stereo Geometry",
+      "plain_definition": "Triangulating depth Z = f * B / d from horizontal pixel disparity d between rectified stereo views, with error growing as Z^2.",
+      "everyday_analogy": "Alternating left and right eyes on your thumb to see it hop far more when held close than across the room.",
+      "why_interviewers_ask": "Tests baseline selection tradeoffs, quadratic range-error blow-up, and textureless wall failure.",
+      "related_skill_id": "rob_09_03",
+      "aliases": [
+        "stereo",
+        "disparity",
+        "depth map",
+        "depth camera",
+        "triangulation",
+        "rectified"
+      ]
+    },
+    {
+      "term": "ONNX INT8 Quantization",
+      "plain_definition": "Compressing FP32 neural weights and activations to 8-bit integers using scale/zero-point calibration for ~4x smaller size and faster edge inference.",
+      "everyday_analogy": "Rounding recipe weights to neat whole grams so cooks work fast without losing noticeable flavor.",
+      "why_interviewers_ask": "Probes calibration-data drift, per-class recall drops, and mixed-precision detection heads.",
+      "related_skill_id": "rob_09_04",
+      "aliases": [
+        "ONNX",
+        "INT8",
+        "FP32",
+        "FP16",
+        "quantized",
+        "TensorRT"
+      ]
+    },
+    {
+      "term": "Forward and Inverse Kinematics",
+      "plain_definition": "FK maps joint angles to one unique gripper pose; IK solves backward from target pose to feasible joint angles inside limits.",
+      "everyday_analogy": "FK is moving your shoulder/elbow to see where your hand ends up; IK is choosing how to bend them to grab a mug.",
+      "why_interviewers_ask": "Tests multi-branch selection (elbow-up/down), workspace reach checks, and singularity spikes.",
+      "related_skill_id": "rob_10_01",
+      "aliases": [
+        "Forward Kinematics",
+        "Inverse Kinematics",
+        "FK",
+        "IK",
+        "kinematics",
+        "singularity"
+      ]
+    },
+    {
+      "term": "MoveIt Collision Checking",
+      "plain_definition": "Planning Scene geometry checks (FCL + Allowed Collision Matrix + attached cargo) ensuring planned arm trajectories stay clear of obstacles.",
+      "everyday_analogy": "Rehearsing moving a wide couch out a doorway mentally so neither couch nor walls get scraped.",
+      "why_interviewers_ask": "Highlights attaching grasped objects, scene padding, and fine segment-check resolution.",
+      "related_skill_id": "rob_10_03",
+      "aliases": [
+        "MoveIt",
+        "MoveIt 2",
+        "collision checking",
+        "Planning Scene",
+        "FCL",
+        "Allowed Collision Matrix"
+      ]
+    },
+    {
+      "term": "Sim-to-Real Gap",
+      "plain_definition": "The performance drop when clean simulated controllers or policies meet real actuator lag, friction, backlash, lighting glare, and noise.",
+      "everyday_analogy": "Learning tennis on a smooth video game before stepping onto a windy clay court.",
+      "why_interviewers_ask": "Separates toy sim demos from deployable robotics using latency measurement and domain randomization.",
+      "related_skill_id": "rob_10_05",
+      "aliases": [
+        "sim-to-real",
+        "domain randomization",
+        "reality gap"
+      ]
+    },
+    {
+      "term": "LLM-to-ROS Allowlist Gate",
+      "plain_definition": "A strict deterministic validator between an LLM and ROS 2 rejecting free-form commands and permitting only typed, bounded high-level actions.",
+      "everyday_analogy": "A nightclub bouncer checking every ticket against a printed VIP list before unlocking the door.",
+      "why_interviewers_ask": "Core Physical AI safety principle defending against hallucinations, wrong units, and prompt injection.",
+      "related_skill_id": "rob_10_06",
+      "aliases": [
+        "allowlist",
+        "allowlist gate",
+        "LLM",
+        "tool call",
+        "prompt injection",
+        "guardrail"
+      ]
+    },
+    {
+      "term": "FMEA and Fail-Safe Design",
+      "plain_definition": "Ranking failure modes by Severity x Occurrence x Detection and wiring hardware so losing power or snapping a wire defaults to safe stop.",
+      "everyday_analogy": "A safety elevator brake held open by electricity so any snapped cable clamps straight onto the rails.",
+      "why_interviewers_ask": "Proves production safety thinking across NC E-stops, pull-downs, watchdogs, and fault injection.",
+      "related_skill_id": "rob_11_04",
+      "aliases": [
+        "FMEA",
+        "failure mode",
+        "failure modes",
+        "RPN",
+        "safety audit"
+      ]
+    },
+    {
+      "term": "Lens Distortion",
+      "plain_definition": "Optical bending turning straight world lines curved (radial barrel/pincushion k1..k3 plus tangential lens tilt p1, p2).",
+      "everyday_analogy": "Looking at a straight doorframe through a peephole fish-eye glass.",
+      "why_interviewers_ask": "Checks precomputed remap performance and choosing fisheye models above ~140 degrees FOV.",
+      "related_skill_id": "rob_09_01",
+      "aliases": [
+        "distortion",
+        "radial distortion",
+        "tangential distortion",
+        "barrel distortion",
+        "fisheye",
+        "undistort"
+      ]
+    },
+    {
+      "term": "Precision, Recall and mAP",
+      "plain_definition": "Precision tracks true-hit accuracy, Recall tracks missed real objects, and mAP averages precision-recall area across thresholds and classes.",
+      "everyday_analogy": "A metal detector balancing false beeps on foil (Precision) against missed real coins (Recall).",
+      "why_interviewers_ask": "Tests picking safety-oriented confidence thresholds and spotting random video-frame leakage.",
+      "related_skill_id": "rob_09_02",
+      "aliases": [
+        "precision",
+        "recall",
+        "mAP",
+        "false positive",
+        "false negative",
+        "confidence threshold"
+      ]
+    },
+    {
+      "term": "NMS and IoU",
+      "plain_definition": "IoU measures overlap ratio between two boxes; NMS deletes lower-scoring duplicate boxes exceeding an IoU threshold.",
+      "everyday_analogy": "Keeping only the clearest sticker on a parcel when three friends stamp the same box.",
+      "why_interviewers_ask": "Tests class-aware suppression and crowded-bin recall loss from overly low IoU cutoffs.",
+      "related_skill_id": "rob_09_02",
+      "aliases": [
+        "NMS",
+        "IoU",
+        "Non-Maximum Suppression",
+        "Intersection over Union",
+        "bounding box",
+        "bounding boxes"
+      ]
+    },
+    {
+      "term": "Edge Inference Latency",
+      "plain_definition": "End-to-end wall time from image capture through resize, model forward pass, NMS, and ROS publish, focusing on p95/p99 tail delays.",
+      "everyday_analogy": "Counting total door-to-door pizza delivery time instead of bragging only about oven baking minutes.",
+      "why_interviewers_ask": "Exposes batch-size latency traps, FIFO stale backlogs, and thermal throttling inside enclosures.",
+      "related_skill_id": "rob_09_04",
+      "aliases": [
+        "latency",
+        "inference",
+        "p95",
+        "p99",
+        "thermal throttling",
+        "FPS",
+        "Jetson"
+      ]
+    },
+    {
+      "term": "ROS Image Transport",
+      "plain_definition": "Plugin wrapper serving fast raw images locally and compressed JPEG/lossless PNG depth streams over bandwidth-limited Wi-Fi.",
+      "everyday_analogy": "Handing a colleague the full photo album next door while texting a compressed preview to someone away.",
+      "why_interviewers_ask": "Prevents raw HD video from saturating Wi-Fi and warns against lossy JPEG on metric depth.",
+      "related_skill_id": "rob_09_05",
+      "aliases": [
+        "image_transport",
+        "compressed image",
+        "compressed images",
+        "JPEG",
+        "PNG"
+      ]
+    },
+    {
+      "term": "Servo Torque Limits",
+      "plain_definition": "Capping continuous and peak holding torque (mass x g x lever arm plus dynamic margin) inside firmware and motor selection.",
+      "everyday_analogy": "Holding a heavy bowling ball straight out at arm's length strains your shoulder far more than close in.",
+      "why_interviewers_ask": "Catches designs sized at 90% of headline stall torque that burn out during continuous holds.",
+      "related_skill_id": "rob_10_02",
+      "aliases": [
+        "servo",
+        "servos",
+        "holding torque",
+        "lever arm",
+        "continuous torque"
+      ]
+    },
+    {
+      "term": "Eye-Hand Calibration",
+      "plain_definition": "Solving the rigid 3D transform (AX = XB) linking camera pixels directly to the robot arm base or wrist frame.",
+      "everyday_analogy": "Learning to grab keys smoothly looking in a mirror so eyes and fingertips agree on left and right.",
+      "why_interviewers_ask": "Explains why 1-degree bracket tilt misses tabletop parts by centimeters without varied tilt calibration.",
+      "related_skill_id": "rob_10_04",
+      "aliases": [
+        "eye-hand",
+        "hand-eye",
+        "AX = XB",
+        "wrist camera"
+      ]
+    },
+    {
+      "term": "Grasp Pose Estimation",
+      "plain_definition": "Computing a safe 6-DOF jaw target (pre-grasp, pinch pose, width, approach axis) clearing obstacles near the object center of mass.",
+      "everyday_analogy": "Choosing the narrow balanced handle side of a suitcase instead of trying to pinch a slippery wide corner.",
+      "why_interviewers_ask": "Checks straight approach vectors and encoder/current grasp verification before lifting.",
+      "related_skill_id": "rob_10_04",
+      "aliases": [
+        "grasp",
+        "grasping",
+        "grasp pose",
+        "pre-grasp",
+        "gripper",
+        "6-DOF"
+      ]
+    },
+    {
+      "term": "Imitation Learning",
+      "plain_definition": "Training a policy directly from recorded human teleoperation demos (observation -> action chunks) for dexterous contact-rich tasks.",
+      "everyday_analogy": "Learning to chop onions smoothly by mimicking a chef's hand motions across many demonstrations.",
+      "why_interviewers_ask": "Tests understanding of compounding covariate shift and when classical MoveIt still beats ML.",
+      "related_skill_id": "rob_10_05",
+      "aliases": [
+        "behavior cloning",
+        "teleoperation",
+        "demonstrations",
+        "covariate shift",
+        "action chunking"
+      ]
+    },
+    {
+      "term": "Reinforcement Learning PPO",
+      "plain_definition": "Trial-and-error policy training across thousands of parallel simulators using clipped probability updates to avoid training collapse.",
+      "everyday_analogy": "Adjusting bicycle balance gradually after every small wobble instead of changing your entire style on one bump.",
+      "why_interviewers_ask": "Surfaces reward hacking, action-smoothness penalties, and bounding learned torques on real hardware.",
+      "related_skill_id": "rob_10_05",
+      "aliases": [
+        "Reinforcement Learning",
+        "PPO",
+        "reward hacking",
+        "policy training",
+        "RL"
+      ]
+    },
+    {
+      "term": "CAD Tolerance Stack-Up",
+      "plain_definition": "Summing real manufacturing errors (3D print shrinkage, laser kerf, bends) across mating parts so real assemblies fit without binding.",
+      "everyday_analogy": "Leaving slight slack around a house doorframe so humid summer wood still shuts smoothly.",
+      "why_interviewers_ask": "Tests worst-case vs RSS thinking, M3 hole clearances, and pin-and-slot datum design.",
+      "related_skill_id": "rob_11_01",
+      "aliases": [
+        "CAD",
+        "tolerance",
+        "tolerances",
+        "stack-up",
+        "kerf",
+        "clearance",
+        "datum"
+      ]
+    },
+    {
+      "term": "BMS Battery Protection",
+      "plain_definition": "Dedicated circuit monitoring per-cell voltages, current, and temperature to disconnect faults and balance lithium packs safely.",
+      "everyday_analogy": "Individual smoke and temperature guards inside every apartment unit rather than one lobby meter.",
+      "why_interviewers_ask": "Checks per-cell UVP/OVP understanding and graceful software shutdown before hard hardware cut.",
+      "related_skill_id": "rob_11_02",
+      "aliases": [
+        "BMS",
+        "battery pack",
+        "LiPo",
+        "Li-ion",
+        "UVP",
+        "OVP",
+        "over-current",
+        "cell balancing"
+      ]
+    },
+    {
+      "term": "Cable Strain Relief",
+      "plain_definition": "Anchoring outer wire jackets mechanically with clips, grommets, or drag chains so flex and vibration never crack solder fillets.",
+      "everyday_analogy": "Pinning a vacuum cord inside a molded rubber boot so yanking the wire never rips internal plug prongs.",
+      "why_interviewers_ask": "Prevents field failures from Dupont jumpers, solid-core flex breaks, and un-tug-tested crimps.",
+      "related_skill_id": "rob_11_01",
+      "aliases": [
+        "strain relief",
+        "grommet",
+        "drag chain",
+        "crimp",
+        "crimps",
+        "wire harness"
+      ]
+    },
+    {
+      "term": "Signed Firmware OTA",
+      "plain_definition": "Verifying asymmetric cryptographic signatures and monotonic anti-rollback version tags before writing updates into inactive A/B flash.",
+      "everyday_analogy": "A wax-sealed numbered parcel checked at the gate before unlocking the warehouse.",
+      "why_interviewers_ask": "Guards fleets against tampered binaries, downgrade attacks, and mid-drive bricking.",
+      "related_skill_id": "rob_11_05",
+      "aliases": [
+        "signed OTA",
+        "secure boot",
+        "signature",
+        "anti-rollback",
+        "ECDSA",
+        "SHA-256"
+      ]
+    },
+    {
+      "term": "Costed BOM Sourcing",
+      "plain_definition": "Tracking exact MPNs, MOQs, lead times, scrap buffers, alternate suppliers, and QC tests from single prototype up to pilot volume.",
+      "everyday_analogy": "A wedding catering sheet listing exact ingredients, backup vendors, spare plates, and kitchen taste checks.",
+      "why_interviewers_ask": "Demonstrates manufacturability judgment beyond hobby shopping carts and single-source risk.",
+      "related_skill_id": "rob_11_06",
+      "aliases": [
+        "BOM",
+        "MPN",
+        "MOQ",
+        "lead time",
+        "lead times",
+        "second source",
+        "fusing"
+      ]
+    }
+  ]
+}

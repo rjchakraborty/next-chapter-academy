@@ -1,0 +1,650 @@
+{
+  "part_num": 3,
+  "part_title": "Part 3: Real-Time and Industrial Firmware",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch03_l01",
+      "chapter_num": 13,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_01",
+      "lesson_code": "3.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 9-12",
+      "title": "FreeRTOS Tasks, Preemptive Scheduling, Priorities, and Jitter",
+      "subtitle": "Running fast motor control beside slow Wi-Fi telemetry without missing strict millisecond deadlines.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "An Emergency Room Triage Desk",
+      "analogy_body": "A single `while(1)` super-loop is like one doctor seeing patients strictly in line: if a paperwork update takes 40 ms, a cardiac emergency waits 40 ms. FreeRTOS acts like a triage desk with preemptive scheduling. Each task has a priority badge. The instant a `100 Hz` motor-balance task wakes up (every `10 ms`), it immediately pauses the lower-priority Wi-Fi logger, finishes its 1 ms math, and goes right back to sleep so the logger finishes cleanly.",
+      "body_markdown": "Robots must hit real-time deadlines: a balancing controller running at `100 Hz` (`10 ms` period) cannot randomly stall for `80 ms` just because a telemetry task is formatting JSON. FreeRTOS (built right into ESP-IDF) solves this with preemptive priority-based multitasking.\n\nIn FreeRTOS, higher numbers mean higher priority (opposite of Linux `nice`!). A typical robotics layout assigns:\n\n- Priority `5`: fast control / safety monitor (`100 Hz`, `10 ms` period, executes in `< 1 ms`).\n- Priority `4`: sensor acquisition / IMU reader (`100 Hz`, triggered by timer or DRDY interrupt).\n- Priority `2`: comms / telemetry logger (`10 Hz`, `100 ms` period).\n- Priority `0`: Idle task (cleans deleted tasks and feeds low-priority watchdogs).\n\nNotice the subtle timing trap between `vTaskDelay()` and `vTaskDelayUntil()`. Calling `vTaskDelay(10)` sleeps `10 ms` AFTER your task finishes running. If your math took `1.8 ms`, your loop actually runs every `11.8 ms` and drifts badly! Calling `vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10))` anchors every wake to an exact wall-clock grid (`0, 10, 20, 30 ms`), cutting loop drift and jitter sharply.\n\nWatch your stack sizes closely. Each FreeRTOS task gets its own fixed stack (for example `4096` bytes for printf/JSON tasks). A stack overflow silently corrupts neighboring RAM or triggers a crash. Always inspect `uxTaskGetStackHighWaterMark(NULL)` during stress tests and keep at least 25 to 30 percent free headroom.",
+      "production_failure": "A mobile robot used `vTaskDelay(pdMS_TO_TICKS(10))` for its odometry integrator inside a medium-priority task below the Wi-Fi logger. During heavy dashboard streaming, actual loop intervals stretched between `10 ms` and `24 ms`, introducing 15 percent position drift across a 20-metre hallway.",
+      "worked_example": "Measure jitter on a `100 Hz` (`10,000 us`) ESP32 task using `esp_timer_get_time()`. With `vTaskDelay(10)` while a `3 ms` print runs, observed period bounces from `11 ms` to `13.5 ms` (`2.5 ms` jitter, `18 percent` rate error). Switching to priority `5` with `vTaskDelayUntil()` locks average period to `10,000 us` with sub-millisecond jitter (assuming `1000 Hz` RTOS tick).",
+      "interview_angles": [
+        "Explain the difference between `vTaskDelay()` and `vTaskDelayUntil()` in terms of drift and jitter.",
+        "Assign realistic FreeRTOS priorities to an IMU reader, motor PID task, telemetry task, and button task, reminding the interviewer which direction numbers rank in FreeRTOS.",
+        "Explain how you detect task stack overflow and CPU starvation during stress testing."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "FreeRTOS",
+        "Preemptive Scheduling",
+        "Jitter",
+        "vTaskDelayUntil",
+        "Stack High-Water Mark"
+      ],
+      "safety_note": "Always give high-priority tasks deterministic execution budgets with blocking waits (`vTaskDelayUntil` or queue wait). A high-priority infinite busy loop freezes the entire system including safety monitors.",
+      "build_assignment": "Create a two-task FreeRTOS demo in Wokwi or ESP-IDF host/target: a high-priority `100 Hz` control stub using `vTaskDelayUntil()` and a lower-priority `5 Hz` noisy print task. Record min, average, and max loop period (jitter) across 200 samples with `vTaskDelay` versus `vTaskDelayUntil`.",
+      "acceptance_tests": [
+        "High-priority task wakes via `vTaskDelayUntil()` and keeps avg period within +-1 ms of 10 ms.",
+        "Low-priority telemetry task performs simulated bursts without stalling the 100 Hz task.",
+        "Stack high-water mark printed for both tasks showing >= 25 percent headroom."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "FreeRTOS Documentation",
+          "url": "https://www.freertos.org/Documentation/02-Kernel/04-API-references/01-Task-creation/01-xTaskCreate"
+        },
+        {
+          "label": "ESP-IDF FreeRTOS SMP Guide",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/freertos_idf.html"
+        }
+      ],
+      "tradeoffs_note": "A faster RTOS tick rate (1000 Hz) shrinks delay granularity to 1 ms but spends more CPU time inside tick interrupts; for sub-millisecond motor control, trigger control directly from a hardware timer ISR or MCPWM sync instead of raising tick rate further."
+    },
+    {
+      "chapter_slug": "rob_ch03_l02",
+      "chapter_num": 14,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_02",
+      "lesson_code": "3.2",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 9-12",
+      "title": "Queues, Mutexes, Priority Inversion, and Bounded Ring Buffers",
+      "subtitle": "Passing sensor packets safely between fast producers and slow consumers without race conditions or frozen tasks.",
+      "estimated_min": 32,
+      "difficulty": 3,
+      "analogy_title": "A Short Ticket Tray at a Busy Kitchen Pass",
+      "analogy_body": "Instead of letting a waiter grab hot plates straight out of the chef's pan (shared global race condition), place a bounded steel tray between them that holds at most 8 tickets (a ring buffer or FreeRTOS queue). When the tray fills up during a rush, the chef drops the extra slip and bumps a visible `dropped_count` counter rather than piling dishes across the floor until the kitchen collapses. Priority inversion happens when the lowest-rank dishwasher holds the only key to the pantry while the head chef waits helplessly behind a chatting intern.",
+      "body_markdown": "Two tasks writing the same global struct at the same instant tear multi-byte values in half (race condition). Real-time firmware uses two clean primitives to prevent corruption:\n\n- Queues / Bounded Ring Buffers: pass fixed-size copies from Producer (for example IMU reader) to Consumer (for example logger). Bounded capacity (say `8` or `64` slots) guarantees constant RAM with zero `malloc()`. When full, choose an explicit policy: drop-newest and increment `dropped`, or overwrite-oldest for live telemetry.\n- Mutexes (Mutual Exclusion): guard a shared peripheral such as an I2C bus. Always use `xSemaphoreCreateMutex()`, NEVER a binary semaphore, for resource locking because a FreeRTOS mutex implements Priority Inheritance.\n\nPriority Inheritance defeats the infamous priority inversion bug (made famous by the 1997 Mars Pathfinder rover): a Low-priority task locks a shared mutex, a High-priority task tries to lock it and blocks, and a Medium-priority task preempts Low forever, starving High indefinitely! With priority inheritance, the RTOS temporarily boosts Low up to High's priority just long enough for Low to finish and release the lock.\n\nIn single-producer, single-consumer (SPSC) embedded pipelines, a lightweight ring buffer with `head`, `tail`, `count`, and explicit `capacity` runs lock-free in O(1) time with predictable worst-case latency and zero heap churn.",
+      "production_failure": "A telemetry task and safety task shared an I2C bus guarded by a binary semaphore instead of a mutex. When an unrelated medium-priority CSV formatter ran for 400 ms while the low-priority logger held the I2C bus, the high-priority obstacle-sensor task starved and missed its braking window.",
+      "worked_example": "Size a bounded ring buffer of `capacity = 8` IMU structs (`16 bytes` each = `128 bytes` total static RAM). Producer pushes at `100 Hz`; Consumer stalls for `120 ms` (`12` samples). First `8` samples queue cleanly; remaining `4` increment `dropped_count = 4`. Zero heap allocation, zero memory corruption, and exact visibility into overload!",
+      "interview_angles": [
+        "Walk through the three-task priority inversion scenario and explain how a mutex with priority inheritance solves it.",
+        "Explain why embedded telemetry queues use bounded static ring buffers with an explicit drop counter instead of unbounded dynamic lists.",
+        "State when to prefer a FreeRTOS queue (copy-by-value message passing) versus a mutex (protecting a shared I2C/SPI bus)."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r04_rtos_ring_buffer",
+      "jargon_terms": [
+        "Ring Buffer",
+        "FreeRTOS Queue",
+        "Mutex",
+        "Priority Inversion",
+        "Priority Inheritance",
+        "Race Condition"
+      ],
+      "safety_note": "Host C verification is office-safe. Never allocate unbounded queues on RAM-constrained MCUs; always bound queue length and track drop counters so overload conditions are visible before failures happen.",
+      "build_assignment": "Complete Lab `r04_rtos_ring_buffer` in C11: implement a bounded ring buffer with `push`, `pop`, full/empty detection, wrap-around indexing, and explicit dropped-item telemetry. Pass 100 percent of unit tests.",
+      "acceptance_tests": [
+        "Lab `r04_rtos_ring_buffer` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
+        "Buffer wraps cleanly past index `capacity - 1` back to `0` while preserving strict FIFO order.",
+        "Overflow pushes leave existing unread items intact and increment `dropped` count accurately."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "FreeRTOS Queue & Mutex Docs",
+          "url": "https://www.freertos.org/Documentation/02-Kernel/04-API-references/06-Queues/00-QueueManagement"
+        }
+      ],
+      "tradeoffs_note": "Drop-newest preserves older sequential samples (good for event logs), while overwrite-oldest keeps the freshest live reading (good for control loops and HUD gauges); pick intentionally per stream."
+    },
+    {
+      "chapter_slug": "rob_ch03_l03",
+      "chapter_num": 15,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_03",
+      "lesson_code": "3.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 9-12",
+      "title": "Watchdogs, Fault Handling, and Fail-Safe State Machines",
+      "subtitle": "Ensuring software hangs, brownouts, or dead sensors always park the robot in a safe latched state.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "A Guard Dog Waiting for Three Green Stamps",
+      "analogy_body": "A hardware watchdog timer is a guard dog on a 3-second countdown. If the firmware crashes or hangs in an infinite loop, nobody feeds the dog and it hits the hardware reset button automatically. Never cheat by letting an automatic kitchen timer feed the dog blindly while the stove is on fire: only pet the watchdog when your sensor task, control task, and comms heartbeat ALL stamp green on this cycle.",
+      "body_markdown": "Real industrial firmware assumes things WILL break: cosmic rays flip bits, Wi-Fi chips stall, batteries sag under stall current, and cables vibrate loose. Your job is making sure failures land cleanly inside a safe, inspectable state rather than silently driving motors off a dock.\n\nThree layers protect field robots:\n\n1. Hardware Task Watchdog (TWDT): a countdown timer (for example `3000 ms`) that resets the MCU if software stops checking in. Build a bitmask health check where the supervisor task kicks the watchdog ONLY when every required subsystem (control, sensor, comms) reported alive inside its deadline.\n2. Brownout Detector (BOD): monitors core supply voltage. If a sagging battery pulls `3.3 V` below roughly `2.4 V` to `2.8 V`, BOD holds the chip safely in reset so corrupted RAM cannot drive random GPIO outputs.\n3. Fail-Safe Latching State Machine: `INIT -> HEALTHY -> DEGRADED -> FAULT_LATCHED`. Severe faults (over-current, E-stop, watchdog trip, missing sensor timeout) drop actuators to zero immediately and latch in `FAULT_LATCHED`, requiring an explicit operator clear/reset after the fault clears. Never auto-restart a spinning blade just because a glitch passed!\n\nOn every boot, log `esp_reset_reason()` (power-on, software reset, panic, task watchdog, brownout) into NVS/telemetry so field bugs leave fingerprints instead of mysteries.",
+      "production_failure": "A warehouse AGV engineer fed the watchdog inside a standalone `100 ms` hardware timer ISR because the main control task kept tripping it during I2C hangs. One week later the I2C bus locked solid, the control loop froze, yet the timer ISR cheerfully kept feeding the watchdog for 20 minutes while the AGV refused to stop.",
+      "worked_example": "Implement a 3-bit supervisor health mask (`SENSOR=0x01`, `CONTROL=0x02`, `COMMS=0x04`). Every `500 ms`, verify `mask == 0x07` and zero active critical faults before resetting the watchdog counter. If `SENSOR` drops silent for `3` consecutive ticks (`1500 ms`), transition immediately to `FAULT_LATCHED`, disable motor PWM output, and record reset/fault reason `FAULT_SENSOR_TIMEOUT`.",
+      "interview_angles": [
+        "Explain why kicking a watchdog inside a periodic timer ISR defeats the watchdog's purpose.",
+        "Describe how a multi-task health bitmask supervises control, sensor, and comms tasks cleanly.",
+        "Explain why critical faults like E-stop or over-current should latch in `FAULT_LATCHED` rather than auto-recovering silently."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r05_watchdog_failsafe",
+      "jargon_terms": [
+        "Watchdog Timer (WDT)",
+        "Brownout Detector",
+        "Fail-Safe State",
+        "Fault Latch",
+        "Reset Reason"
+      ],
+      "safety_note": "Software watchdogs complement, and NEVER replace, a physical E-stop switch and hardware fuse/current limit on moving robots or high-energy actuators.",
+      "build_assignment": "Complete Lab `r05_watchdog_failsafe` in C11: implement a heartbeat watchdog supervisor requiring healthy check-ins, tripping into `FAULT_LATCHED` on timeout or critical fault, forcing actuator outputs to zero, and demanding explicit clear after faults resolve.",
+      "acceptance_tests": [
+        "Lab `r05_watchdog_failsafe` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
+        "Missing any subsystem heartbeat past timeout transitions immediately to FAULT_LATCHED with safe output 0.",
+        "Clearing fault while the underlying error condition persists refuses to re-arm the actuator."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF Watchdogs Reference",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/wdts.html"
+        }
+      ],
+      "tradeoffs_note": "Short watchdog timeouts (for example 500 ms) stop hung equipment faster, while longer timeouts (3 to 5 s) tolerate occasional slow flash writes or Wi-Fi handshakes without spurious field reboots."
+    },
+    {
+      "chapter_slug": "rob_ch03_l04",
+      "chapter_num": 16,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_04",
+      "lesson_code": "3.4",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 9-12",
+      "title": "CAN/TWAI and RS-485/Modbus Two-Node Telemetry With CRC-16",
+      "subtitle": "Sending reliable commands across noisy factory cables using differential pairs, 120-ohm termination, and checksum verification.",
+      "estimated_min": 35,
+      "difficulty": 3,
+      "analogy_title": "Two Twin Wires Cancelling Street Noise and a Tamper Seal",
+      "analogy_body": "Plain UART sends voltage relative to ground, so motor noise on a 10-metre cable easily flips 0s into 1s. Differential buses like CAN and RS-485 send the signal as the difference between a twisted wire pair (A and B): noise lifts both wires together, so subtracting them erases the noise completely. Termination resistors (`120 ohm` at both cable ends) act like cushioned bumpers stopping electrical echoes from bouncing back down the hall. CRC-16 is a tamper seal stamped onto every frame so corrupted bytes get rejected immediately.",
+      "body_markdown": "When your robot grows past 30 cm wires inside one box, plain I2C and TTL UART give up to motor EMI and ground bounce. Industrial automation and multi-node robots switch to differential twisted-pair buses:\n\n- CAN bus (called TWAI on ESP32): multi-master, up to `1 Mbps` (commonly `500 kbps`), 11-bit message IDs with built-in hardware CRC-15 and non-destructive arbitration (lower ID wins automatically with zero collision loss). Requires an external `3.3 V` transceiver (`SN65HVD230`) plus two `120 ohm` end resistors (measuring `~60 ohm` across `CAN_H`/`CAN_L` with power OFF).\n- RS-485 / Modbus RTU: half-duplex differential pair (`A`/`B`), easy long runs (`>100 m` at `9600` to `115200` baud), master-slave request/response frames protected by Modbus `CRC-16` (reflected polynomial `0xA001`, initial seed `0xFFFF`, appended low-byte first).\n\nRemember RS-485 needs a `DE/RE` direction pin driven HIGH only while transmitting, then switched back to receive right after the UART TX shift register finishes sending the stop bit (not merely when bytes enter the TX FIFO!).\n\nOn every Modbus/custom serial packet, compute and verify `CRC-16` before trusting a single actuator command or sensor reading, and track `crc_error_count` to spot bad cables or missing terminators early.",
+      "production_failure": "A solar-tracker installer forgot the `120 ohm` termination resistors on a 60-metre RS-485 run beside an inverter cabinet. At `115200` baud, reflections bounced off the open cable ends and corrupted 22 percent of telemetry packets until two `120 ohm` resistors were fitted strictly at the first and last nodes (leaving middle nodes unterminated).",
+      "worked_example": "Validate a standard Modbus RTU read frame `[0x01, 0x03, 0x00, 0x00, 0x00, 0x02]` with reflected `CRC-16` (`poly = 0xA001`, `init = 0xFFFF`). Computed CRC is `0x0BC4`, transmitted little-endian as `[0xC4, 0x0B]`. Flipping even one single bit inside the payload produces a completely different CRC and triggers immediate frame rejection.",
+      "interview_angles": [
+        "Explain why measuring power-OFF resistance across a properly terminated CAN or RS-485 bus reads ~60 ohm.",
+        "Compare CAN/TWAI arbitration against RS-485 half-duplex master-slave polling.",
+        "Explain the `DE/RE` timing pitfall on RS-485 and why CRC-16 catches burst noise far better than a simple sum checksum."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r06_can_modbus_crc",
+      "jargon_terms": [
+        "CAN / TWAI",
+        "RS-485",
+        "Modbus RTU",
+        "Differential Pair",
+        "120-Ohm Termination",
+        "CRC-16"
+      ],
+      "safety_note": "Verify differential bus power is OFF before measuring the 60 ohm termination check across CAN_H/CAN_L or RS-485 A/B. Never connect industrial 24 V field rails directly to 3.3 V logic transceivers.",
+      "build_assignment": "Complete Lab `r06_can_modbus_crc` in C11 to implement and verify Modbus `CRC-16` (`0xA001`) framing and single/multi-bit error rejection. On the home bench, wire two ESP32 nodes with `SN65HVD230` (CAN) or `MAX3485` (RS-485) transceivers and two `120 ohm` end resistors to exchange CRC-verified packets.",
+      "acceptance_tests": [
+        "Lab `r06_can_modbus_crc` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
+        "Known Modbus test vector `[0x01, 0x03, 0x00, 0x00, 0x00, 0x02]` yields CRC `0x0BC4` (wire bytes `0xC4, 0x0B`).",
+        "Corrupting any byte in a received frame causes immediate rejection and increments error counter."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF TWAI (CAN) Reference",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/twai.html"
+        }
+      ],
+      "tradeoffs_note": "CAN costs slightly more per transceiver and limits payload to 8 bytes per classic frame, yet eliminates polling latency and collisions; RS-485/Modbus is cheap and integrates effortlessly with PLCs and industrial sensors over long distances."
+    },
+    {
+      "chapter_slug": "rob_ch03_l05",
+      "chapter_num": 17,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_05",
+      "lesson_code": "3.5",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 9-12",
+      "title": "Debugging With Serial Logs, Logic Analyzers, and SWD/JTAG",
+      "subtitle": "Moving beyond blind printf guessing to inspect exact microsecond waveforms, memory backtraces, and live CPU registers.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "A Diary, a High-Speed Traffic Camera, and X-Ray Vision",
+      "analogy_body": "Structured serial logs are a diary recording what your code thought happened. A logic analyzer is a high-speed camera pointed straight at the copper wires: it shows missing ACKs, stretched clocks, and noisy bounces at microsecond resolution. SWD/JTAG hardware debugging is X-ray vision: freeze the CPU on the exact line that crashed, inspect every variable in RAM, and read the full call stack without adding a single print statement.",
+      "body_markdown": "When an embedded board misbehaves, random `printf(\"here 1\")` edits actually alter timing and can hide the very race condition you are chasing. Use three disciplined debugging layers in order:\n\n1. Structured Serial Logs: emit machine-readable fields (`[ms][LVL][TAG] key=val`, using `ESP_LOGI`/`ESP_LOGW`/`ESP_LOGE`). Never log inside tight ISRs or high-rate loops; log transitions, error codes, and periodic health summaries.\n2. Logic Analyzer (for example an affordable 8-channel `24 MHz` USB probe with PulseView/sigrok): capture digital edges on `SDA/SCL`, `MOSI/MISO/SCLK/CS`, `TX/RX`, and `PWM`. Follow the sampling rule of thumb: sample at least `4x to 10x` faster than the bus clock (`>= 4 MHz` for `400 kHz` I2C, `>= 24 MHz` for ~`4 MHz` SPI).\n3. JTAG / SWD Hardware Debugging (`OpenOCD + GDB` or VS Code ESP-IDF extension): pause live execution, step instruction by instruction, set hardware data watchpoints (catch exactly which line overwrites a corrupted variable!), and decode ESP32 crash backtraces with `idf.py monitor` (`addr2line`).\n\nAlways verify ground first when hooking up probes: clip the logic analyzer ground directly to board `GND`, confirm signal voltage matches probe input spec (`3.3 V`), and never measure mains-referenced nodes.",
+      "production_failure": "A firmware team spent three days rewriting their SPI IMU driver because readings returned all `0xFF`. Hooking up a logic analyzer for 30 seconds revealed the `CS` pin was configured active-HIGH instead of active-LOW, so the sensor ignored every clock pulse.",
+      "worked_example": "Debug a silent `400 kHz` I2C OLED display. Connect Logic Analyzer `CH0=SDA`, `CH1=SCL`, `GND=GND`, sample at `8 MHz` (`20x` oversampling). Trigger on `SDA` falling edge, decode I2C protocol in PulseView. Spotting `Write 0x3C [NACK]` proves wiring and pull-ups are healthy and the display strap is actually `0x3D`!",
+      "interview_angles": [
+        "Explain why adding `printf()` statements can hide timing-dependent bugs (Heisenbugs) in embedded firmware.",
+        "State how fast a logic analyzer must sample relative to a `400 kHz` I2C or `2 MHz` SPI bus and why.",
+        "Explain when you reach for a serial log versus a logic analyzer versus a JTAG/SWD hardware watchpoint."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Logic Analyzer",
+        "JTAG / SWD",
+        "OpenOCD / GDB",
+        "Watchpoint",
+        "Backtrace"
+      ],
+      "safety_note": "Always verify probe voltage limits before attaching logic analyzer channels, and clip probe GND strictly to the low-voltage board GND. Remember logic analyzers show only digital 0/1 thresholds, not true analog ringing (use an oscilloscope for signal integrity).",
+      "build_assignment": "Capture and decode one real serial bus trace (`I2C`, `UART`, or `PWM` from your bench ESP32) using a logic analyzer and PulseView (or inspect a captured CSV waveform). Document bus clock frequency, sampling rate used, decoded bytes/ACKs, and one intentional fault diagnosis.",
+      "acceptance_tests": [
+        "Structured serial logs use consistent timestamp/level/tag format with zero ISR prints.",
+        "Logic analyzer capture sampled at >= 4x bus clock successfully decodes real protocol traffic.",
+        "One intentionally injected fault (wrong address, missing pull-up, or swapped CS) reproduced and diagnosed from waveform evidence."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF JTAG Debugging Guide",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/jtag-debugging/index.html"
+        }
+      ],
+      "tradeoffs_note": "Logic analyzers are tiny, cheap, and decode multi-wire protocols far better than basic scopes, while oscilloscopes reveal slow rise times, ringing, and brownout dips that digital thresholds hide."
+    },
+    {
+      "chapter_slug": "rob_ch03_l06",
+      "chapter_num": 18,
+      "part_num": 3,
+      "part_title": "Part 3: Real-Time and Industrial Firmware",
+      "skill_id": "rob_03_06",
+      "lesson_code": "3.6",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 9-12",
+      "title": "Firmware Quality: CI, Host Unit Tests, SemVer, and OTA Rollback",
+      "subtitle": "Shipping updates to fleets of remote robots without bricking a single field unit.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Two Runways and a Safety Undo Button",
+      "analogy_body": "Flashing new firmware directly over the single running copy is like tearing down a bridge while standing on it: lose power halfway and the robot is bricked. Dual-slot A/B OTA gives your chip two runways (`ota_0` and `ota_1`). New code lands quietly on the spare runway, verifies its checksum, and boots once on probation. If it passes its self-test (sensors alive, network OK), it stamps itself permanent. If it crashes during probation, the bootloader automatically rolls back to the untouched known-good runway.",
+      "body_markdown": "Shipping one prototype works with manual USB cables. Shipping 50 robots requires repeatable release discipline:\n\n1. Host Unit Tests in CI: compile pure C modules (FSMs, ring buffers, CRC-16, PID math, parsers) with `clang -Wall -Wextra -Werror` on every commit. Add static checks (`cppcheck` / sanitizers `-fsanitize=address,undefined`) to catch out-of-bounds bugs before flashing.\n2. Semantic Versioning (`MAJOR.MINOR.PATCH`): bump `MAJOR` for breaking wire-protocol/pin changes, `MINOR` for backward-compatible features, and `PATCH` for bug fixes. Embed version plus short Git SHA inside every firmware binary and print it on boot.\n3. Dual-Slot A/B OTA With Automatic Rollback: partition ESP32 flash into `nvs`, `otadata`, `ota_0`, and `ota_1` (say `1.5 MB` each on a `4 MB` chip). Download the signed image into the inactive slot, verify SHA-256/signature, reboot into `PENDING_VERIFY`. Only after Wi-Fi/sensor health checks pass should firmware call `esp_ota_mark_app_valid_cancel_rollback()`. If a crash or watchdog reset occurs first, the bootloader flips cleanly back to the previous slot.\n\nNever ship an unversioned `firmware_final_v2_really_final.bin` binary. Always tie every field device log back to an exact release tag and commit hash.",
+      "production_failure": "A remote greenhouse startup flashed an OTA update that accidentally hardcoded a staging Wi-Fi SSID. Because firmware marked itself valid immediately inside `app_main()` line 1 instead of waiting for broker confirmation, all 18 deployed nodes permanently locked out of production Wi-Fi and required manual ladder climbs with USB laptops.",
+      "worked_example": "Define a `4 MB` ESP32 partition table: `nvs` (`24 KB`), `otadata` (`8 KB`), `phy_init` (`4 KB`), `ota_0` (`1792 KB`), `ota_1` (`1792 KB`). Release `v1.2.0` runs on `ota_0`. OTA writes `v1.3.0` to `ota_1`, checks SHA-256, reboots in `PENDING_VERIFY`. Self-test checks heap, IMU WHO_AM_I, and MQTT connect within `30 s`. On failure -> automatic reboot back to `v1.2.0` on `ota_0`!",
+      "interview_angles": [
+        "Walk through the A/B OTA partition lifecycle and explain why calling `mark_valid` too early breaks rollback safety.",
+        "Describe what runs on host CI for an embedded C repo even without a physical HIL bench attached.",
+        "Explain Semantic Versioning and why baking Git SHA into firmware boot logs speeds up field triage."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "OTA Rollback",
+        "A/B Partitions",
+        "Semantic Versioning",
+        "Firmware CI",
+        "AddressSanitizer"
+      ],
+      "safety_note": "Never trigger an OTA flash while motors or high-energy actuators are active. Require safe idle state (`IDLE` / parked) and sufficient battery charge before switching firmware slots.",
+      "build_assignment": "Design a firmware release checklist, `4 MB` dual-slot A/B partition CSV, and local CI workflow script running `clang -Wall -Wextra -Werror` (plus ASan/UBSan) across your host C labs (`r01` to `r06`). Document the rollback state flow cleanly.",
+      "acceptance_tests": [
+        "CI script compiles and runs host unit tests for pure C labs with `-Wall -Wextra -Werror` and zero errors.",
+        "A/B partition table CSV fits comfortably inside 4 MB flash with valid offsets and `otadata` entry.",
+        "OTA self-test gate explicitly delays `mark_valid` until sensor and network checks succeed."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF OTA Updates Guide",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html"
+        }
+      ],
+      "tradeoffs_note": "A/B OTA roughly halves maximum usable app size per flash chip because two full copies must coexist, but that extra flash cost is tiny compared to sending technicians out with USB cables to unbrick remote robots."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_03_01_1",
+      "chapter_slug": "rob_ch03_l01",
+      "skill_id": "rob_03_01",
+      "question": "In FreeRTOS, how do task priority numbers compare?",
+      "options": [
+        "Lower numbers mean higher priority, matching Linux process nice values",
+        "Higher numbers mean higher priority, with Idle fixed at priority 0",
+        "Tasks run strictly round-robin regardless of assigned priority number",
+        "Priority numbers only apply when two tasks share the exact same mutex"
+      ],
+      "correct_index": 1,
+      "explanation": "FreeRTOS ranks higher numeric priority as more urgent, with Idle fixed at priority 0. Always verify direction when switching between FreeRTOS and Linux.",
+      "reteach_analogy": "Like floor VIP badges: badge 5 cuts in front of badge 2 every time it needs the room.",
+      "trap_note": "Do not confuse FreeRTOS priorities with Linux `nice` values (where lower means higher urgency).",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_01_2",
+      "chapter_slug": "rob_ch03_l01",
+      "skill_id": "rob_03_01",
+      "question": "Why does a 100 Hz control task prefer `vTaskDelayUntil()` over `vTaskDelay(10)`?",
+      "options": [
+        "vTaskDelayUntil suspends tick interrupts until the task finishes math",
+        "vTaskDelayUntil reduces RTOS tick frequency dynamically to save battery",
+        "vTaskDelayUntil pins the calling task onto a dedicated secondary CPU core",
+        "vTaskDelayUntil anchors wakes to a fixed grid so execution time adds no drift"
+      ],
+      "correct_index": 3,
+      "explanation": "`vTaskDelay(10)` adds a full 10 ms sleep after work finishes, drifting to 12+ ms periods. `vTaskDelayUntil()` keeps exact 10 ms spacing.",
+      "reteach_analogy": "Train departures fixed on the wall clock (10:00, 10:10, 10:20) beat saying 'leave 10 minutes after boarding finishes'.",
+      "trap_note": "Drifting odometry/PID loop dt quietly ruins integration accuracy over time.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_01_3",
+      "chapter_slug": "rob_ch03_l01",
+      "skill_id": "rob_03_01",
+      "question": "What does `uxTaskGetStackHighWaterMark()` help you prevent in FreeRTOS?",
+      "options": [
+        "Silent stack overflow by reporting minimum free stack headroom seen",
+        "Heap fragmentation caused by repeated variable-sized JSON allocations",
+        "Priority inversion delays across two tasks sharing a slow I2C driver",
+        "Interrupt watchdog trips caused by heavy logging inside GPIO handlers"
+      ],
+      "correct_index": 0,
+      "explanation": "High-water mark reports the smallest amount of unused stack seen since task start. Keep comfortable headroom (typically >= 25 percent).",
+      "reteach_analogy": "Checking the lowest tide mark inside a water tank shows how close it ever came to running dry.",
+      "trap_note": "Run stress paths (printf, JSON, Wi-Fi reconnect) before trusting high-water mark numbers.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_02_1",
+      "chapter_slug": "rob_ch03_l02",
+      "skill_id": "rob_03_02",
+      "question": "Which synchronization primitive prevents classic priority inversion by temporarily boosting the lock holder's priority?",
+      "options": [
+        "A counting semaphore sized to the total number of competing RTOS tasks",
+        "A binary semaphore created without ownership tracking or inheritance",
+        "A global volatile flag polled inside a tight high-priority spin loop",
+        "A mutex implementing ownership and priority inheritance"
+      ],
+      "correct_index": 3,
+      "explanation": "When a high-priority task blocks on a FreeRTOS mutex held by a low-priority task, priority inheritance lifts the holder so medium tasks cannot preempt and starve it.",
+      "reteach_analogy": "Handing a VIP pass temporarily to the dishwasher carrying the only pantry key lets them finish past chatting interns.",
+      "trap_note": "Binary semaphores are for signaling events, NOT protecting shared resources.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_02_2",
+      "chapter_slug": "rob_ch03_l02",
+      "skill_id": "rob_03_02",
+      "question": "Why should an IMU-to-logger pipeline use a bounded static ring buffer with a `dropped` counter instead of calling `malloc()` indefinitely?",
+      "options": [
+        "Static RAM bounds memory use and exposes overload via the drop counter",
+        "Standard C11 forbids placing struct types inside heap-allocated arrays",
+        "Static buffers automatically disable cache misses on external SPI RAM",
+        "FreeRTOS queues drop messages silently unless backed by dynamic malloc()"
+      ],
+      "correct_index": 0,
+      "explanation": "On embedded MCUs, unbounded heap growth triggers fragmentation and sudden out-of-memory crashes under load spikes.",
+      "reteach_analogy": "A steel 8-slot ticket rack never collapses onto the kitchen floor during dinner rush.",
+      "trap_note": "Always expose `dropped` count in health telemetry so silent data loss cannot hide.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_02_3",
+      "chapter_slug": "rob_ch03_l02",
+      "skill_id": "rob_03_02",
+      "question": "In a bounded FIFO ring buffer of capacity 8, if 12 items arrive while the consumer is stalled under a drop-newest policy, what is the state?",
+      "options": [
+        "All 12 items fit after the ring buffer automatically resizes capacity",
+        "Oldest 8 items stay intact; 4 newest are rejected (dropped == 4)",
+        "Newest 8 items overwrite slots 0 through 7; 4 oldest are discarded",
+        "Items 1 through 4 remain while items 5 through 12 trigger a soft reset"
+      ],
+      "correct_index": 1,
+      "explanation": "Drop-newest preserves the oldest 8 unread items intact and rejects items 9 through 12 while incrementing the drop counter to 4.",
+      "reteach_analogy": "Once all 8 tray slots are full, new tickets go into the 'missed' count until a slot opens.",
+      "trap_note": "Verify whether your stream wants drop-newest (audit logs) or overwrite-oldest (live sensor view).",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_03_1",
+      "chapter_slug": "rob_ch03_l03",
+      "skill_id": "rob_03_03",
+      "question": "Why is feeding the hardware watchdog inside an independent periodic timer ISR a serious anti-pattern?",
+      "options": [
+        "Hardware timer ISRs run too slowly to reset the watchdog before expiry",
+        "Resetting inside an ISR permanently disables the brownout detector circuit",
+        "It keeps feeding the watchdog even while the main control task is deadlocked",
+        "The watchdog counter can only be refreshed from priority-0 Idle tasks"
+      ],
+      "correct_index": 2,
+      "explanation": "Kicking unconditionally in a timer ISR masks real firmware freezes and prevents safe watchdog recovery.",
+      "reteach_analogy": "An automatic feeder keeps petting the guard dog while the warehouse is frozen solid.",
+      "trap_note": "Feed the watchdog strictly after verifying health bits from all critical tasks.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_03_2",
+      "chapter_slug": "rob_ch03_l03",
+      "skill_id": "rob_03_03",
+      "question": "What should happen immediately when a critical robot safety fault (such as over-current or sensor timeout) triggers `FAULT_LATCHED`?",
+      "options": [
+        "Increase PWM carrier frequency to stabilize the motor during recovery",
+        "Zero actuators briefly and auto-resume once one clean sample arrives",
+        "Hold the last valid velocity command while publishing a warning telemetry",
+        "Zero actuators immediately and latch until fault clears and reset occurs"
+      ],
+      "correct_index": 3,
+      "explanation": "Latching faults prevent dangerous cycling/chattering when a loose wire or jam intermittently clears.",
+      "reteach_analogy": "A kitchen breaker stays tripped OFF until someone inspects the toaster and flips the lever back intentionally.",
+      "trap_note": "Also verify software refuses to unlatch while the fault input is still active.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_03_3",
+      "chapter_slug": "rob_ch03_l03",
+      "skill_id": "rob_03_03",
+      "question": "What hardware circuit holds the microcontroller safely in reset if a sagging battery pulls the 3.3 V rail below safe operating voltage?",
+      "options": [
+        "External 10 kOhm pull-up resistor",
+        "100 nF ceramic decoupling capacitor",
+        "Brownout detector (BOD) supervisor",
+        "Reverse-parallel flyback diode"
+      ],
+      "correct_index": 2,
+      "explanation": "A brownout detector catches under-voltage dips before erratic CPU execution can toggle pins randomly or corrupt flash.",
+      "reteach_analogy": "Shutting the office computers cleanly when voltage browns out instead of letting them scramble spreadsheets.",
+      "trap_note": "Log `esp_reset_reason()` at boot so brownouts never get mistaken for software bugs.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_04_1",
+      "chapter_slug": "rob_ch03_l04",
+      "skill_id": "rob_03_04",
+      "question": "With power completely OFF, roughly what resistance should you measure between CAN_H and CAN_L on a properly terminated bus?",
+      "options": [
+        "0 ohm (direct short)",
+        "60 ohm (two 120 ohm parallel)",
+        "240 ohm (two 120 ohm series)",
+        "10,000 ohm (weak bias)"
+      ],
+      "correct_index": 1,
+      "explanation": "CAN places one 120 ohm resistor at each physical end of the trunk cable. In parallel, 120 || 120 equals 60 ohm.",
+      "reteach_analogy": "Two identical end bumpers share the load in parallel, cutting measured resistance cleanly in half.",
+      "trap_note": "Reading ~120 ohm means one terminator is missing; reading ~40 ohm means three terminators are installed.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_04_2",
+      "chapter_slug": "rob_ch03_l04",
+      "skill_id": "rob_03_04",
+      "question": "Why do CAN and RS-485 resist motor noise over long cables far better than plain TTL UART?",
+      "options": [
+        "Differential buses raise signal swing above 24 V to overpower motor spikes",
+        "Differential buses require no common ground reference across any distance",
+        "Hardware framing replaces every data bit with redundant Hamming parity",
+        "Twisted-pair differential lines cancel common-mode noise at the receiver"
+      ],
+      "correct_index": 3,
+      "explanation": "Both twisted wires pick up nearly identical interference; subtracting them at the receiver cancels the noise while doubling the signal swing.",
+      "reteach_analogy": "Two runners carrying a pole feel the exact same wind gust, so the height difference between them stays steady.",
+      "trap_note": "Still keep wire polarity straight (CAN_H to CAN_H, RS-485 A to A).",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_04_3",
+      "chapter_slug": "rob_ch03_l04",
+      "skill_id": "rob_03_04",
+      "question": "In Modbus RTU (`CRC-16`, reflected poly `0xA001`), how is the 16-bit CRC placed at the end of a frame?",
+      "options": [
+        "Low byte first (little-endian), high byte second",
+        "High byte first (big-endian), low byte second",
+        "Interleaved bit-by-bit across the trailing parity byte",
+        "ASCII hex characters terminated by carriage return and newline"
+      ],
+      "correct_index": 0,
+      "explanation": "Standard Modbus RTU appends CRC-16 LSB first, then MSB (for example `0x0BC4` goes on the wire as `0xC4, 0x0B`).",
+      "reteach_analogy": "Always verify stamp order on the envelope; swapping the last two bytes causes every healthy frame to be rejected.",
+      "trap_note": "Byte-order mismatch is the #1 bug when implementing Modbus CRC-16 from scratch.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_05_1",
+      "chapter_slug": "rob_ch03_l05",
+      "skill_id": "rob_03_05",
+      "question": "What minimum sampling rate is a sensible rule of thumb on a logic analyzer decoding a 400 kHz I2C bus?",
+      "options": [
+        "200 kHz (half of the I2C bus clock rate)",
+        "400 kHz (exactly matching the bus clock rate)",
+        "1.6 MHz to 4 MHz (4x to 10x fastest bus clock)",
+        "800 kHz (strictly 2x Nyquist limit for clean edges)"
+      ],
+      "correct_index": 2,
+      "explanation": "Sampling 4x to 10x faster than the clock reliably captures edge order, start/stop conditions, and glitches without aliasing.",
+      "reteach_analogy": "Filming a fast pendulum needs far more camera frames per second than one snapshot per swing.",
+      "trap_note": "Always clip the logic analyzer ground lead securely to board GND first.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_05_2",
+      "chapter_slug": "rob_ch03_l05",
+      "skill_id": "rob_03_05",
+      "question": "Which debugging tool catches an exact line of firmware that randomly corrupts a global variable in RAM without adding `printf()` timing drift?",
+      "options": [
+        "A hardware data watchpoint via SWD/JTAG (OpenOCD + GDB)",
+        "Enabling verbose ESP_LOGD timestamps inside every ISR callback",
+        "Lowering UART baud rate to prevent buffer drops during heap dumps",
+        "Compiling release firmware with -O0 optimization and extra assertions"
+      ],
+      "correct_index": 0,
+      "explanation": "A hardware watchpoint halts the CPU the instant any instruction writes that exact memory address, giving an immediate stack trace.",
+      "reteach_analogy": "Putting a silent motion camera directly on the cookie jar instead of asking everyone who walked past.",
+      "trap_note": "Heavy serial logging slows tight real-time loops and often hides race conditions.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_05_3",
+      "chapter_slug": "rob_ch03_l05",
+      "skill_id": "rob_03_05",
+      "question": "What major limitation does a digital logic analyzer have compared to an oscilloscope?",
+      "options": [
+        "It cannot decode multi-wire synchronous buses like SPI or I2C traffic",
+        "It sees only digital thresholds and hides analog ringing and rise times",
+        "It requires 120 ohm differential termination on every probe channel",
+        "It cannot sample PWM signals faster than 20 kHz reliably on 3.3 V rails"
+      ],
+      "correct_index": 1,
+      "explanation": "Logic analyzers excel at multi-channel protocol decoding, while oscilloscopes show real analog shapes, overshoot, and rail droop.",
+      "reteach_analogy": "A black-and-white scanner confirms text words cleanly, while a color camera reveals coffee stains and dim ink.",
+      "trap_note": "If I2C pull-ups are too weak, a scope reveals rounded shark-fin edges instantly.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_06_1",
+      "chapter_slug": "rob_ch03_l06",
+      "skill_id": "rob_03_06",
+      "question": "In dual-slot A/B OTA updates on ESP32, WHEN should new firmware call `esp_ota_mark_app_valid_cancel_rollback()`?",
+      "options": [
+        "Immediately after verifying the SHA-256 hash prior to rebooting",
+        "At the start of app_main() before peripheral drivers finish probing",
+        "Only after post-boot self-tests verify sensors and comms work",
+        "Inside the bootloader stub before jumping into the new ota_1 slot"
+      ],
+      "correct_index": 2,
+      "explanation": "Marking valid only after real connectivity and peripheral health checks ensures bad images automatically roll back to the previous working slot.",
+      "reteach_analogy": "Wait until the test pilot completes a safe circle and checks radio contact before demolishing the old runway.",
+      "trap_note": "Marking valid blindly on line 1 can brick an entire remote fleet.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_03_06_2",
+      "chapter_slug": "rob_ch03_l06",
+      "skill_id": "rob_03_06",
+      "question": "Which compiler flags give strict, high-signal checks on pure C unit tests inside CI?",
+      "options": [
+        "-O0 -w to disable noisy warnings during fast host iterations",
+        "-Os -fno-strict-aliasing without extra warning diagnostics enabled",
+        "-Wall -Wextra -Werror (plus optional ASan/UBSan sanitizers)",
+        "-nostdlib -fno-builtin to match bare-metal startup object layouts"
+      ],
+      "correct_index": 2,
+      "explanation": "Treating warnings as errors stops subtle signedness, uninitialized variable, and missing-return bugs before firmware hits hardware.",
+      "reteach_analogy": "A strict spellcheck that refuses to mail a contract containing typos.",
+      "trap_note": "Host CI catches pure-logic bugs in seconds, long before hardware HIL runs.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_03_06_3",
+      "chapter_slug": "rob_ch03_l06",
+      "skill_id": "rob_03_06",
+      "question": "Why should firmware embed a Semantic Version (`MAJOR.MINOR.PATCH`) and Git commit SHA in its boot banner?",
+      "options": [
+        "To map every field log directly to exact source code and API level",
+        "To allow the bootloader to bypass SHA-256 checks on patch releases",
+        "To ensure compiler optimizations preserve unused debug symbol tables",
+        "To comply with Semantic Versioning requirements enforced by ESP-IDF"
+      ],
+      "correct_index": 0,
+      "explanation": "Exact version plus SHA eliminates guesswork when diagnosing a robot running weeks-old field firmware.",
+      "reteach_analogy": "Printing a batch number on every medicine bottle lets you trace recalls immediately.",
+      "trap_note": "Avoid unversioned binary names like `robot_final_v2.bin`.",
+      "difficulty": 1
+    }
+  ]
+}

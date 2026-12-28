@@ -1,0 +1,674 @@
+{
+  "part_num": 9,
+  "part_title": "Part 9: Computer Vision and Edge AI",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch09_l01",
+      "chapter_num": 47,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_01",
+      "lesson_code": "9.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 37-41",
+      "title": "Camera Models, Image Processing, and OpenCV Calibration",
+      "subtitle": "How a 3D room flattens onto pixels, why cheap lenses bend straight doorframes, and how a checkerboard fixes the math.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "A Cardboard Pinhole Box Camera With a Bent Glass Marble",
+      "analogy_body": "Picture a shoebox with a tiny pinhole punched on the front and tracing paper taped at the back. Light from the top of a standing person passes straight through the pinhole and lands upside-down on the paper. A real webcam replaces that pinhole with a curved glass lens to pull in more light, but cheap wide-angle glass bends straight wall edges into bulging barrel curves. Calibration holds up a known black-and-white checkerboard so OpenCV can measure both the box geometry and the marble bend.",
+      "body_markdown": "Every robotics camera behaves like the pinhole model described by a 3 by 3 intrinsic matrix called `K`. It holds four core numbers: focal lengths `fx` and `fy` measured in pixels, and the optical center `(cx, cy)` where the straight lens axis hits the sensor. On a `640x480` webcam with a 60-degree horizontal field of view, `fx` is roughly `554 px`, `cx` sits near `320 px`, and `cy` sits near `240 px`.\n\nReal lenses never match an ideal pinhole. Wide-angle robotics lenses introduce radial distortion (`k1`, `k2`, `k3`) that makes straight tile lines bow outward like a barrel near the image corners. Mounting skew adds tangential distortion (`p1`, `p2`). If you measure a box width near the image edge without undistorting first, a 200 mm crate can easily read as 175 mm or 225 mm.\n\nBefore touching deep learning, master classical image processing because it runs in under 2 ms on CPU and debugs lighting failures instantly. Convert BGR frames to grayscale for edge detection (`Canny`), or to HSV when separating colored markers under uneven tube lights. Use Gaussian blur (`5x5`) to knock down sensor grain before Otsu or adaptive thresholding.\n\nTo calibrate with OpenCV, print a flat rigid checkerboard with known square size, for example `25.0 mm` per square and `9x6` inner corners. Capture 20 to 30 frames covering the center, all four corners, and tilted angles up to 45 degrees. Pass those pixel corners to `cv2.calibrateCamera` and inspect the RMS reprojection error. Good calibration lands below `0.5 px`; anything above `1.0 px` usually means the paper warped, autofocus hunted, or motion blur smeared the corners.\n\nLock camera exposure, white balance, and focus off (`auto_exposure=1`, `focus_auto=0`) before calibrating. If the lens refocuses mid-mission, `fx` shifts silently and every distance calculation downstream drifts out of spec.",
+      "production_failure": "A warehouse robot team calibrated a USB camera once using a sagging A4 printout taped to cardboard with autofocus left on. RMS error looked borderline at `1.1 px`, and near the top corners the distorted barcode reader misjudged pallet slot positions by 42 mm, causing repeated aborted approaches.",
+      "worked_example": "A `1280x720` camera calibrated on 24 sharp checkerboard images (`25.0 mm` squares) returns `fx = 924.3 px`, `fy = 925.1 px`, `cx = 638.4 px`, `cy = 361.2 px`, `k1 = -0.28`, and RMS error `0.34 px`. A corner point originally displaced by `18 px` from barrel distortion snaps back within `0.4 px` of the true straight wall line after `cv2.undistort`.",
+      "interview_angles": [
+        "Explain the difference between intrinsic parameters (`K` and distortion coefficients) and extrinsic parameters (camera rotation and translation in the robot frame).",
+        "State why you must disable autofocus and capture tilted corners across the entire frame to avoid degenerate calibration solutions.",
+        "Describe what reprojection error in pixels actually measures and what threshold (typically under `0.5 px`) you treat as trustworthy."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Pinhole Model",
+        "Intrinsic Matrix",
+        "Barrel Distortion",
+        "Reprojection Error",
+        "HSV Color Space"
+      ],
+      "safety_note": "Office-safe software lesson. Do not stare directly into high-power IR illuminators or laser projection modules when testing cameras later.",
+      "build_assignment": "Write a standalone Python script using OpenCV to capture or load 20 checkerboard images (`9x6` inner corners, `25 mm` squares), calibrate `K` and distortion coefficients, save them to `camera_calib.yaml`, and generate a side-by-side raw vs undistorted image comparison plus grayscale Canny edge overlay.",
+      "acceptance_tests": [
+        "Calibration loads at least 20 sharp checkerboard images covering center, corners, and tilted angles with fixed focus.",
+        "Saved `camera_calib.yaml` records image size, `K`, distortion coefficients, and RMS reprojection error below `0.5 px`.",
+        "Side-by-side raw vs undistorted comparison visibly straightens curved wall or checkerboard edges near frame corners.",
+        "Script runs cleanly offline on recorded images with documented square size in millimetres."
+      ],
+      "portfolio_items": [
+        "README explaining checkerboard specs, capture distance, and locked camera settings",
+        "Diagram showing pinhole projection, optical center, and barrel distortion correction",
+        "Source code (`calibrate_cam.py`) and reproducible OpenCV install/build steps",
+        "Test results table showing RMS error, `K` matrix values, and raw vs undistorted images",
+        "Limitations and lessons learned (lighting glare, warped paper, rolling shutter blur)"
+      ],
+      "tool_links": [
+        {
+          "label": "OpenCV Camera Calibration Guide",
+          "url": "https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html"
+        },
+        {
+          "label": "OpenCV Image Processing Tutorials",
+          "url": "https://docs.opencv.org/4.x/d2/d96/tutorial_py_table_of_contents_imgproc.html"
+        }
+      ],
+      "tradeoffs_note": "Standard Brown-Conrady 5-parameter radial/tangential distortion handles normal lenses up to about 100 degrees FOV well. Ultra-wide 160-degree fisheye lenses need OpenCV's dedicated `cv2.fisheye` model instead, and running full `cv2.undistort` per frame wastes CPU compared to precomputing `initUndistortRectifyMap` plus `remap` once at startup."
+    },
+    {
+      "chapter_slug": "rob_ch09_l02",
+      "chapter_num": 48,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_02",
+      "lesson_code": "9.2",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 37-41",
+      "title": "Object Detection, Datasets, and Precision/Recall Evaluation",
+      "subtitle": "Why accuracy hides missed obstacles, how dataset splits leak secretly, and how IoU thresholds shape robot safety.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "A Traffic Inspector Checking Helmets With a Strict Net",
+      "analogy_body": "Imagine a traffic inspector standing at a junction checking 100 riders for missing helmets. Precision asks: out of every challan the inspector writes, how many were genuinely wrong? Recall asks: out of every rider actually skipping a helmet, how many did the inspector catch? Lowering your confidence gate catches more violators (higher recall) but starts wrongly flagging turbans and caps (lower precision). A robot picking parts or dodging humans must pick that dial consciously.",
+      "body_markdown": "Modern 2D object detectors predict bounding boxes, class labels, and confidence scores in a single forward pass. Before blaming the neural network for bad detections, inspect your dataset. Most robotics CV failures come from biased frames, blurry labels, or leaking video frames across train and validation splits.\n\nIf you record a 60-second video at 30 fps (`1,800` frames) and randomly shuffle frames into 80 percent train and 20 percent validation, adjacent frames taken `33 ms` apart appear in both sets. The model memorizes the exact room wallpaper and reports 98 percent validation `mAP@50`, then collapses to 52 percent in a slightly dimmer corridor. Always split by session, day, lighting condition, or camera rig.\n\nLearn the four core metrics by heart. Intersection over Union (`IoU`) divides the overlapping box area by the combined box area; a predicted box counts as a True Positive (`TP`) only if `IoU >= 0.50` (or stricter `0.75` for tight grasping). Precision is `TP / (TP + FP)`. Recall is `TP / (TP + FN)`. Average Precision integrates that precision-recall curve across confidence thresholds, and `mAP@50-95` averages across IoU thresholds from `0.50` to `0.95` in steps of `0.05`.\n\nDifferent robot jobs need different thresholds. A safety obstacle detector prefers high recall (say `0.96` recall, `0.78` precision) because stopping briefly for a shadow costs 2 seconds, whereas missing a cable reel breaks the robot. A precision gripper prefers higher precision (say `0.95` precision) so it does not smash into an empty table slot.\n\nAlways save a confusion matrix and visually review 20 worst false positives and 20 false negatives after every training run. Add hard negative images (glare, floor reflections, people walking past, empty trays) deliberately so the detector learns what to ignore.",
+      "production_failure": "An inspection team randomly shuffled frames from 4 factory aisles into train and test folders and celebrated `mAP@50 = 0.94`. On deployment day in aisle 5 under warm yellow sodium lamps, recall for loose safety caps dropped to `0.41` because the model had memorized aisle-specific tile glare instead of cap shape.",
+      "worked_example": "On 200 held-out test frames containing 250 real defects, confidence threshold `0.25` gives `TP = 240`, `FP = 60`, `FN = 10` (`precision = 0.80`, `recall = 0.96`). Raising the threshold to `0.65` gives `TP = 205`, `FP = 12`, `FN = 45` (`precision = 0.945`, `recall = 0.82`). For an alert-only inspection bot reviewed by a technician, `0.25` misses far fewer defects; for an automated reject arm, `0.65` avoids tossing good parts.",
+      "interview_angles": [
+        "Explain why randomly splitting sequential video frames causes data leakage and inflates validation mAP.",
+        "Walk through the concrete precision-versus-recall trade-off for a mobile obstacle detector versus a robotic reject sorter.",
+        "Differentiate `mAP@50` from `mAP@50-95` and explain why tight box alignment matters more for grasping than for presence counting."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Intersection over Union",
+        "Precision",
+        "Recall",
+        "mAP@50-95",
+        "Data Leakage"
+      ],
+      "safety_note": "Office-safe dataset and evaluation lesson. Do not deploy any learned detector as the sole human-safety stop without independent hardware bumpers or rated safety scanners.",
+      "build_assignment": "Build a clean labeled dataset (at least 150 images across 2+ lighting conditions) for 2 to 3 target objects, split strictly by recording session (not random frames), evaluate a baseline detector, plot precision/recall at 3 confidence thresholds, and export the top 10 failure overlays.",
+      "acceptance_tests": [
+        "Dataset split separates recording sessions so zero consecutive video frames cross between train and test.",
+        "Evaluation script reports `TP`, `FP`, `FN`, precision, recall, and `mAP@50` on the held-out session.",
+        "Threshold sweep table compares at least 3 confidence cutoffs (`0.25`, `0.50`, `0.75`) with a justified operating point.",
+        "Failure gallery saves at least 10 annotated false-positive and false-negative examples with root-cause notes."
+      ],
+      "portfolio_items": [
+        "README documenting object classes, lighting diversity, and session-based split rules",
+        "Dataset folder layout and label-check diagram (including negative background samples)",
+        "Source code for evaluation script and reproducible training/eval commands",
+        "Test results showing precision-recall curve, threshold sweep table, and failure overlays",
+        "Limitations and lessons learned (occlusion, small objects, domain shift under glare)"
+      ],
+      "tool_links": [
+        {
+          "label": "OpenCV DNN Module Docs",
+          "url": "https://docs.opencv.org/4.x/d2/d58/tutorial_table_of_content_dnn.html"
+        },
+        {
+          "label": "ONNX Runtime Model Evaluation Guide",
+          "url": "https://onnxruntime.ai/docs/"
+        }
+      ],
+      "tradeoffs_note": "Heavy detectors boost `mAP@50-95` by a few points on cluttered scenes but can drop frame rate from 30 fps to 4 fps on edge CPUs, making moving targets jump far between detections. Often a lighter model trained on sharper, domain-matched images beats a giant pretrained backbone fed noisy labels."
+    },
+    {
+      "chapter_slug": "rob_ch09_l03",
+      "chapter_num": 49,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_03",
+      "lesson_code": "9.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 37-41",
+      "title": "Depth, Geometry, and 3D Object Position Estimation",
+      "subtitle": "Turning a flat pixel `(u, v)` plus depth `Z` into accurate 3D metres `(X, Y, Z)` that a robot arm or nav stack can actually use.",
+      "estimated_min": 32,
+      "difficulty": 3,
+      "analogy_title": "Twin Eyes and a Ruler Triangle Measuring a Distant Chai Cup",
+      "analogy_body": "Hold one thumb in front of your nose and blink left then right: the thumb jumps sideways by a lot. Look at a distant streetlight and blink left then right: it barely moves. That sideways jump is disparity. Once you know the gap between your eyes (baseline) and how far away the object sits (`Z`), similar triangles let you convert any flat pixel `(u, v)` on the photo straight into real-world centimetres left, right, up, and forward.",
+      "body_markdown": "A 2D bounding box tells you where an object sits on a flat screen, not whether it is a small toy 30 cm away or a real crate 3 m away. To hand coordinates to Nav2 or MoveIt 2, you must back-project pixel `(u, v)` using depth `Z` and the calibrated intrinsic matrix `K`.\n\nThe pinhole projection equations map a 3D camera-frame point `(X, Y, Z)` (with `Z > 0` straight forward out of the lens) to pixel coordinates: `u = fx * (X / Z) + cx` and `v = fy * (Y / Z) + cy`. Inverting them gives exact back-projection: `X = (u - cx) * Z / fx` and `Y = (v - cy) * Z / fy`. Notice that every horizontal error in pixels scales linearly with depth `Z`. A `4 px` bounding-box jitter at `fx = 600 px` equals only `3.3 mm` error at `0.5 m`, but grows to `26.7 mm` at `4.0 m`.\n\nFor stereo cameras with baseline `B` (distance between left and right optical centers), depth comes from disparity `d = u_left - u_right`: `Z = (fx * B) / d`. Here is the brutal quadratic catch: depth error grows with `Z` squared. Specifically, `delta_Z` is approximately `(Z^2 / (fx * B)) * delta_d`. Doubling range from `1 m` to `2 m` quadruples your depth noise, which is why cheap `60 mm` baseline stereo rigs shine on tabletops (`0.4 m` to `1.5 m`) and turn fuzzy past `5 m`.\n\nNever read a single center pixel from a depth image! Reflective metals, glass, and object edges produce holes (`Z = 0` or `NaN`). Instead, crop the inner 40 percent of the bounding box, filter out invalid/out-of-range values, and take the median depth. Finally, measure reprojection RMSE across known 3D reference targets to verify your pipeline end to end.",
+      "production_failure": "A tabletop pick robot read the single center pixel of a glossy metal screw box from an RGB-D camera. Glare returned `Z = 0`, which back-projected to `(0, 0, 0)` right inside the lens, sending the arm planning stack straight toward the camera mast until joint limits stopped it.",
+      "worked_example": "With `fx = 600 px`, `fy = 600 px`, `cx = 320 px`, `cy = 240 px`, a target center lands at `(u = 440, v = 180)` with median depth `Z = 1.20 m`. Back-projection yields `X = (440 - 320) * 1.20 / 600 = +0.24 m` (24 cm right) and `Y = (180 - 240) * 1.20 / 600 = -0.12 m` (12 cm above optical axis). Re-projecting `(0.24, -0.12, 1.20)` recovers `(440.0, 180.0)` with `0.0 px` error. With stereo baseline `B = 0.06 m` and `0.5 px` disparity noise at `Z = 2.0 m`, depth uncertainty is `(4.0 / 36.0) * 0.5 = 0.056 m` (5.6 cm).",
+      "interview_angles": [
+        "Write out pinhole projection and back-projection from memory and state the sign convention for `(X, Y, Z)` in the optical frame.",
+        "Explain why stereo depth error grows quadratically with distance `Z^2` and how increasing baseline `B` helps.",
+        "Describe how you handle `Z = 0`, `NaN`, and background bleed when estimating object depth from a 2D bounding box."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r15_camera_pinhole_depth",
+      "jargon_terms": [
+        "Back-Projection",
+        "Disparity",
+        "Stereo Baseline",
+        "Optical Frame",
+        "Median Depth Filtering"
+      ],
+      "safety_note": "Office-safe math and Python lab lesson. Always validate `Z > min_depth` and `Z < max_depth` and reject `NaN` or zero depth before sending any 3D pose to motion planners.",
+      "build_assignment": "Complete coding lab `r15_camera_pinhole_depth` implementing pinhole forward projection `(X, Y, Z) -> (u, v)`, depth back-projection `(u, v, Z) -> (X, Y, Z)`, and RMSE reprojection error, including strict rejection of `Z <= 0` and non-finite inputs.",
+      "acceptance_tests": [
+        "Forward projection `(X, Y, Z) -> (u, v)` matches reference outputs within `1e-6 px` and rejects `Z <= 0`.",
+        "Back-projection round-trip recovers original `(X, Y, Z)` to sub-millimetre accuracy on all valid test points.",
+        "Reprojection RMSE computes accurately across batch correspondences and flags miscalibrated points.",
+        "Coding lab `r15_camera_pinhole_depth` passes `100%` of automated tests."
+      ],
+      "portfolio_items": [
+        "README deriving projection, back-projection, and stereo depth uncertainty formulas",
+        "Optical frame axes diagram showing camera `(X right, Y down, Z forward)` vs robot `base_link`",
+        "Source code for `r15_camera_pinhole_depth` plus median-box depth sampling helper",
+        "Test results showing `100%` lab pass and error-vs-range table (`0.5 m` to `4.0 m`)",
+        "Limitations and lessons learned (glass/metal holes, baseline trade-off, occlusion)"
+      ],
+      "tool_links": [
+        {
+          "label": "OpenCV Camera Calibration & 3D Reconstruction",
+          "url": "https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html"
+        },
+        {
+          "label": "ROS 2 REP-103 Optical Frame Conventions",
+          "url": "https://docs.ros.org/en/jazzy/index.html"
+        }
+      ],
+      "tradeoffs_note": "Active IR RGB-D sensors work in flat textureless walls where passive stereo struggles, but wash out badly in bright outdoor sunlight. Stereo works outdoors in full sun and improves at long range with wider baselines, at the cost of extra calibration sensitivity and zero depth on blank white surfaces."
+    },
+    {
+      "chapter_slug": "rob_ch09_l04",
+      "chapter_num": 50,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_04",
+      "lesson_code": "9.4",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 37-41",
+      "title": "ONNX Runtime Optimization and INT8 Quantization on Edge",
+      "subtitle": "Shrinking a bulky FP32 vision model so it runs fast, cool, and predictable on small robot CPUs and edge NPUs.",
+      "estimated_min": 30,
+      "difficulty": 3,
+      "analogy_title": "Packing a Weekend Suitcase Instead of Shipping Four Steel Trunks",
+      "analogy_body": "Full FP32 weights store every single number to 7 decimal places, like wrapping each pair of socks inside a heavy padded steel trunk. Most vision networks do not need that precision to spot a box or a person. INT8 quantization folds the clothes neatly into compact integer pouches (`-128` to `+127`), cutting suitcase weight to one quarter so the edge processor carries four times more frames per second without overheating.",
+      "body_markdown": "Training usually happens in PyTorch with FP32 weights on a desktop GPU. A field robot rarely has that power budget. Exporting to ONNX decouples the trained model graph from PyTorch so ONNX Runtime can fuse operators (`Conv + BatchNorm + ReLU`), eliminate dead nodes, and target CPU, GPU, or NPU execution providers cleanly.\n\nDynamic range matters when shrinking weights from 32-bit floats (`4 bytes`) to 8-bit integers (`1 byte`). Memory footprint drops roughly 4x, e.g. a `44 MB` detector shrinks to `11.5 MB`, and cache misses plummet on ARM CPUs. Latency typically speeds up `2.0x` to `3.5x` on CPUs with vector integer instructions (AVX-512, NEON, or VNNI).\n\nStatic INT8 quantization needs a calibration dataset of 100 to 500 representative images from the actual robot camera (never random noise!). That calibration pass records minimum and maximum activation ranges so each float tensor maps cleanly via `q = round(x / scale) + zero_point`. If you calibrate only on bright noon images and run inside a dark corridor, activations clip heavily and accuracy drops sharply.\n\nAlways measure both speed and accuracy side by side before shipping an INT8 build. Track p50 and p95 inference latency (not just average!), peak RAM usage, CPU temperature over 10 minutes (thermal throttling!), and held-out `mAP@50-95`. If a tiny detection head loses more than `2.0` mAP points under INT8, keep the final regression box head in FP16 or FP32 (mixed precision) while keeping the heavy backbone in INT8.",
+      "production_failure": "An edge drone team quantized their entire detector to INT8 using 50 stock internet photos instead of overhead field frames. Model size dropped nicely from `28 MB` to `7.4 MB`, latency fell from `82 ms` to `29 ms`, yet small pylon recall collapsed by `19%` due to activation clipping on dark asphalt shadows.",
+      "worked_example": "A `640x640` detector benchmarked on a 4-core ARM CPU (100 warmup + 200 timed frames) gives FP32: `44.2 MB`, `p50 = 148 ms`, `p95 = 162 ms`, `mAP@50 = 0.842`. After ONNX graph optimization + static INT8 calibration on 250 field images: `11.6 MB` (`3.8x` smaller), `p50 = 46 ms` (`3.2x` faster, ~21.7 fps), `p95 = 53 ms`, `mAP@50 = 0.831` (`-0.011` drop, acceptable for the real-time deadline).",
+      "interview_angles": [
+        "Explain the difference between dynamic and static INT8 quantization and why static needs representative robot calibration images.",
+        "Explain why robotics benchmarks must report p95 latency and thermal steady-state speed rather than a single cold-run average.",
+        "Describe how mixed precision (INT8 backbone, FP16/FP32 output head) recovers accuracy when full INT8 degrades small-box regression."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "ONNX Runtime",
+        "INT8 Quantization",
+        "Scale and Zero-Point",
+        "Operator Fusion",
+        "Thermal Throttling"
+      ],
+      "safety_note": "Office-safe benchmarking lesson. Watch device surface temperature during prolonged edge CPU/NPU stress tests so enclosures do not soften or burn skin.",
+      "build_assignment": "Export a small vision model to ONNX, run graph optimization plus static INT8 quantization with a realistic calibration folder (100+ images), and produce a side-by-side FP32 vs INT8 benchmark table covering file size, p50/p95 latency, peak RAM, and held-out accuracy delta.",
+      "acceptance_tests": [
+        "Benchmark script warms up at least 20 runs and measures 200 timed frames reporting `p50`, `p95`, and throughput (fps).",
+        "Static INT8 quantization uses at least 100 representative domain images, not synthetic random tensors.",
+        "Comparison report records model size (MB), latency speedup ratio, and held-out accuracy drop (`delta mAP` or top-1/F1).",
+        "Output numerical check confirms exported ONNX FP32 matches original PyTorch output within `1e-4` max absolute error."
+      ],
+      "portfolio_items": [
+        "README documenting hardware CPU/RAM, ONNX Runtime version, and execution provider",
+        "Pipeline diagram showing PyTorch -> ONNX -> graph fusion -> static INT8 calibration",
+        "Source code for export, quantize, and benchmark scripts",
+        "Test results table comparing FP32 vs FP16/INT8 across size, p50/p95 latency, and accuracy",
+        "Limitations and lessons learned (calibration drift, unsupported ops, thermal throttling)"
+      ],
+      "tool_links": [
+        {
+          "label": "ONNX Runtime Quantization Docs",
+          "url": "https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html"
+        },
+        {
+          "label": "ONNX Runtime Performance Tuning",
+          "url": "https://onnxruntime.ai/docs/performance/tune-performance/index.html"
+        }
+      ],
+      "tradeoffs_note": "INT8 is fast and compact on x86/ARM CPUs with integer SIMD or edge NPUs, yet some older GPUs run FP16 faster than INT8 with zero calibration effort. Keep the pipeline reproducible so you can switch precision cleanly per target board."
+    },
+    {
+      "chapter_slug": "rob_ch09_l05",
+      "chapter_num": 51,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_05",
+      "lesson_code": "9.5",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 37-41",
+      "title": "ROS 2 Perception Integration, Timestamps, and Stale Rejection",
+      "subtitle": "Why a brilliant detector running 800 ms late makes a moving robot steer straight into yesterday's obstacle.",
+      "estimated_min": 28,
+      "difficulty": 3,
+      "analogy_title": "A Courier Delivering a Cold Samosa From Three Hours Ago",
+      "analogy_body": "Imagine ordering snacks and reading a note stamped 'hot right now' without checking when it was written. If the rider sat in traffic for 3 hours, the note is useless even if the restaurant cooked it perfectly. A perception message behaves the exact same way: always stamp the moment the camera shutter clicked, carry that exact timestamp through inference, and drop any detection older than your freshness budget.",
+      "body_markdown": "In ROS 2, every `sensor_msgs/Image` and `vision_msgs/Detection2DArray` carries a `Header` with `stamp` (capture time) and `frame_id` (optical frame name). The single most common integration bug is overwriting `header.stamp` with `now()` right after neural inference finishes. Doing that erases `120 ms` of inference delay and tricks TF2 into transforming an old photo using the robot's new pose.\n\nCompute how far a robot travels during perception lag. At `1.0 m/s` forward speed and `1.5 rad/s` turn rate, a `250 ms` stale detection places a wall `25 cm` behind its true position and rotated by `21.5 degrees`. Combine that with a `depth` frame lagging behind `rgb` by `60 ms` and your projected 3D box splits cleanly off the real object.\n\nUse three disciplined ROS 2 patterns. First, choose `BEST_EFFORT` QoS with `KEEP_LAST` depth `1` on live camera image subscribers so slow inference drops old frames instead of stacking a 5-second backlog queue. Second, pair RGB and depth using `message_filters.ApproximateTimeSynchronizer` with a tight slop window (typically `30 ms` to `50 ms`). Third, validate age inside every downstream consumer: if `now - msg.header.stamp > max_age_ms` (e.g. `200 ms`), reject the message, increment a stale-drop counter, and emit a diagnostic warning.\n\nExpose per-stage timing metrics on `/diagnostics`: capture-to-callback queue lag, inference duration, sync drop count, and stale rejection count. When a robot slows down unexpectedly, those four numbers pinpoint the bottleneck in 10 seconds.",
+      "production_failure": "An indoor delivery robot used `RELIABLE` QoS with `depth=30` on its camera topic. Whenever Wi-Fi logging spiked CPU for 1.5 seconds, 30 frames queued up and the detector calmly published 'path clear' from `2.4 seconds` earlier, causing the robot to nudge a rolling cart that had already stopped in front of it.",
+      "worked_example": "A robot moving at `0.8 m/s` runs a `65 ms` detector on a `15 fps` stream (`66.7 ms` period). Setting subscriber QoS to `BEST_EFFORT`, `depth=1`, sync slop `0.04 s`, and `max_age_ms = 200` keeps end-to-end age around `95 ms` (`7.6 cm` travel). When a background job stalls CPU for `450 ms`, the consumer cleanly drops 6 stale messages, holds velocity at `0.0 m/s`, and resumes smoothly once fresh `90 ms` detections return.",
+      "interview_angles": [
+        "Explain why stamping detections with `now()` after inference corrupts TF2 transforms on a moving robot.",
+        "Justify `BEST_EFFORT` and `KEEP_LAST depth=1` over `RELIABLE depth=30` for real-time camera perception streams.",
+        "Describe how you handle mismatched RGB and depth capture rates using `ApproximateTimeSynchronizer` and a downstream freshness gate."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Header Timestamp",
+        "QoS Depth 1",
+        "ApproximateTimeSynchronizer",
+        "Stale Rejection",
+        "TF2 Time Lookup"
+      ],
+      "safety_note": "Office-safe ROS 2 simulation and rosbag lesson. Always test stale-message rejection and sensor blackout behavior in simulation before running any robot chassis.",
+      "build_assignment": "Write a ROS 2 perception wrapper node that preserves the incoming `Image.header.stamp` and `frame_id`, subscribes with `BEST_EFFORT` (`depth=1`), synchronizes RGB and depth within `40 ms` slop, rejects stale detections older than `200 ms`, and publishes drop/age stats to `/diagnostics`.",
+      "acceptance_tests": [
+        "Output `Detection2DArray` preserves exact input `header.stamp` and `frame_id` without overwriting with post-inference `now()`.",
+        "Injecting a `400 ms` simulated delay triggers stale rejection counter increment and zero downstream motion commands.",
+        "QoS profile uses `BEST_EFFORT` and `KEEP_LAST(1)` so CPU stalls never build multi-second frame queues.",
+        "Verified against a recorded rosbag replay including both normal frames and deliberate sensor drop gaps."
+      ],
+      "portfolio_items": [
+        "README explaining QoS settings, freshness budget math, and timestamp preservation rules",
+        "ROS 2 node graph diagram showing image sync, inference, TF2 lookup, and stale gate",
+        "Source code (`perception_node.py` or C++) and launch configuration",
+        "Test results comparing backlog lag (`depth=30` vs `depth=1`) and injected `400 ms` stall logs",
+        "Limitations and lessons learned (clock skew across hosts, NTP/PTP sync requirements)"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 QoS Policies Documentation",
+          "url": "https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html"
+        },
+        {
+          "label": "ROS 2 TF2 Time Travel Concepts",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Learning-About-Tf2-And-Time-Cpp.html"
+        }
+      ],
+      "tradeoffs_note": "A tight `max_age_ms` gate (`150 ms`) guarantees fresh reactions but causes frequent pauses on jittery CPUs or Wi-Fi cameras. Moving cameras onto direct USB3/CSI buses and pinning inference threads buys real stability without relaxing safety limits."
+    },
+    {
+      "chapter_slug": "rob_ch09_l06",
+      "chapter_num": 52,
+      "part_num": 9,
+      "part_title": "Part 9: Computer Vision and Edge AI",
+      "skill_id": "rob_09_06",
+      "lesson_code": "9.6",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 37-41",
+      "title": "Autonomous Inspection Mission and Structured Report",
+      "subtitle": "Closing the Part 9 loop: drive to waypoints, inspect targets cleanly, deduplicate sightings, and emit an auditable report.",
+      "estimated_min": 35,
+      "difficulty": 3,
+      "analogy_title": "A Night Watchman Carrying a Rounds Clipboard and Instant Camera",
+      "analogy_body": "A good night watchman does not just wander hallways taking 500 blurry photos of the same closed door. He walks to checkpoint 1, pauses to steady his flashlight, snaps one clear shot, ticks 'door locked' on a numbered clipboard, notes anything unusual, and walks straight back to the desk with a tidy shift report. Your inspection robot follows that exact rhythm: navigate, settle, capture, verify, deduplicate, and log.",
+      "body_markdown": "Individual vision nodes are demos; an autonomous inspection mission is a product. A clean inspection pipeline sequences five explicit states at every waypoint: `NAVIGATE`, `SETTLE` (stop moving for `500 ms` to cut motion blur), `CAPTURE_AND_DETECT` (burst 5 frames and require agreement in at least 3 of 5 frames), `RECORD_EVENT` (save annotated image, world pose, timestamp, confidence, and SHA-256 hash), and `RETURN_HOME`.\n\nWithout deduplication, hovering near waypoint 2 logs the same tilted fire extinguisher 45 times in 3 seconds, drowning the operator in duplicate alerts. Combine spatial gating (ignore repeat detections of the same class within `0.40 m` in `map` frame) with temporal cooldown (`10 s`) or a persistent target ID table keyed by waypoint.\n\nDesign the final report for humans and downstream software together. Emit one structured JSON summary (`mission_id`, `start_time`, `waypoints_visited`, `detections[]`, `skipped_waypoints[]`, `battery_pct_end`, `stale_drops`) alongside a clean Markdown/HTML sheet linking annotated snapshots. When a waypoint cannot be reached due to a blocked aisle, mark it `SKIPPED_OBSTACLE` instead of pretending everything passed cleanly.\n\nTrack mission-level KPIs across 5 repeat runs: waypoint completion rate, false-alarm count per run, repeat-detection duplication rate, average battery drain per lap, and total runtime. Only declare the mission bench-ready when all 5 runs finish gracefully with zero silent crashes.",
+      "production_failure": "A solar-farm inspection bot saved detections straight from every frame while rolling past panels at `0.5 m/s`. Motion blur caused blurry false positives, missing timestamps made defect matching impossible, and one cracked panel produced 38 duplicate entries in the final CSV.",
+      "worked_example": "A 4-waypoint indoor room patrol (`12 m` total loop) pauses `0.6 s` at each station, captures 5 frames at `10 fps`, and uses a `3-of-5` majority vote plus `0.40 m` spatial dedup. Across 5 trials, it records 15/15 real marker defects, `1` false alarm total (`0.2` per lap), `0` duplicate entries, `3.1%` average battery use per lap, and cleanly reports `1` blocked waypoint as `SKIPPED_OBSTACLE` during the obstacle-injection test.",
+      "interview_angles": [
+        "Explain why pausing (`SETTLE`) and taking a `3-of-5` burst dramatically improves field precision compared to single-frame streaming detections.",
+        "Walk through how spatial deduplication in the `map` frame prevents duplicate defect spam across consecutive waypoints or re-visits.",
+        "Describe what fields belong in an auditable inspection mission report when a waypoint is blocked or a camera disconnects mid-run."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Majority Voting",
+        "Spatial Deduplication",
+        "Settle Time",
+        "Structured Mission Report",
+        "Graceful Degradation"
+      ],
+      "safety_note": "Home-bench mobile robot test. Clear floors of pets, kids, loose cables, and stair drop-offs; keep a physical E-stop within reach and stay under `0.3 m/s` indoors.",
+      "build_assignment": "Run a 4-waypoint inspection mission (in Gazebo/Nav2 or on your low-voltage indoor rover) implementing `SETTLE`, `3-of-5` burst verification, `0.40 m` spatial deduplication, and automated export of `report.json` + annotated snapshot PNGs + `summary.md`.",
+      "acceptance_tests": [
+        "Mission visits all 4 waypoints, pauses at least `500 ms` before capturing, and returns to home dock/start.",
+        "Deduplication merges repeated sightings of the same target within `0.40 m` into a single report entry.",
+        "Blocking 1 waypoint marks it `SKIPPED_OBSTACLE` in `report.json` without hanging or crashing the mission.",
+        "Final folder contains `report.json`, human-readable summary, and timestamped annotated snapshots across 3+ repeatable runs."
+      ],
+      "portfolio_items": [
+        "README covering mission state machine, waypoint list, and test environment",
+        "State-machine diagram (`NAVIGATE -> SETTLE -> CAPTURE -> DEDUP -> REPORT`)",
+        "Source code for mission runner, report generator, and launch file",
+        "Test results table across 3+ runs plus sample `report.json` and annotated snapshots",
+        "Limitations and lessons learned (lighting change, blocked paths, recovery timeouts)"
+      ],
+      "tool_links": [
+        {
+          "label": "Nav2 Documentation",
+          "url": "https://docs.nav2.org/"
+        },
+        {
+          "label": "ROS 2 Official Documentation",
+          "url": "https://docs.ros.org/en/jazzy/index.html"
+        }
+      ],
+      "tradeoffs_note": "Stopping at every waypoint takes 10 to 20 percent longer than drive-by capture, yet sharply cuts motion blur and duplicate alerts. Start with stop-and-snap until your shutter speed, illumination, and 3D multi-object tracker prove solid enough for continuous patrolling."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_09_01_1",
+      "chapter_slug": "rob_ch09_l01",
+      "skill_id": "rob_09_01",
+      "question": "Which four values sit inside the standard 3 by 3 pinhole camera intrinsic matrix `K`?",
+      "options": [
+        "Distortion coefficients `k1`, `k2`, `p1`, and `p2` for wide-angle lens bend",
+        "Focal lengths `fx`, `fy` and optical center `cx`, `cy`",
+        "Extrinsic camera rotation and translation relative to `base_link`",
+        "Exposure time, analog gain, shutter period, and white-balance scales"
+      ],
+      "correct_index": 1,
+      "explanation": "The intrinsic matrix `K` holds focal lengths `(fx, fy)` in pixels and optical principal point `(cx, cy)`. Lens distortion coefficients live separately, and robot mounting pose is extrinsic.",
+      "reteach_analogy": "Like a shoebox pinhole camera: `fx, fy` describe how deep the box is, while `cx, cy` mark where the center pin hits the tracing paper.",
+      "trap_note": "Do not confuse distortion coefficients (`k1, k2, p1, p2`) or extrinsic mounting pose with the `K` matrix.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_01_2",
+      "chapter_slug": "rob_ch09_l01",
+      "skill_id": "rob_09_01",
+      "question": "During OpenCV checkerboard calibration you get an RMS reprojection error of `1.35 px` with autofocus enabled. What is the best first fix?",
+      "options": [
+        "Switch from Brown-Conrady directly to `cv2.fisheye` even on a standard narrow 60-degree webcam lens",
+        "Convert calibration images from BGR to HSV before running Otsu thresholding",
+        "Keep only 4 sharp center views and drop corners to lower average reprojection",
+        "Disable autofocus, mount the board rigid and flat, and recapture tilted corner views"
+      ],
+      "correct_index": 3,
+      "explanation": "Values above `1.0 px` signal warped paper, blur, or changing focal length from autofocus. Locking focus and capturing 20+ sharp tilted views across corners normally drops error below `0.5 px`.",
+      "reteach_analogy": "You cannot calibrate a tailor's measuring tape if the tape stretches randomly while you measure a flapping bedsheet.",
+      "trap_note": "Using fewer images hides error mathematically while producing terrible undistortion near frame edges.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_01_3",
+      "chapter_slug": "rob_ch09_l01",
+      "skill_id": "rob_09_01",
+      "question": "Why does precomputing `initUndistortRectifyMap` plus `remap` beat calling `cv2.undistort` directly on every frame?",
+      "options": [
+        "It tracks focal-length shifts from autofocus hunting without recalibration",
+        "It upgrades Brown-Conrady parameters to a full fisheye distortion model",
+        "It precomputes the pixel lookup table once so each frame skips repeating lens-distortion math",
+        "It doubles sensor resolution via bicubic interpolation during calibration"
+      ],
+      "correct_index": 2,
+      "explanation": "Because `K` and lens distortion stay constant after calibration, computing the remap coordinates once at startup saves substantial CPU time on every subsequent frame.",
+      "reteach_analogy": "Print one reusable seating chart instead of recalculating every guest's chair from scratch before each meal.",
+      "trap_note": "Only precompute maps if resolution and lens focus stay fixed.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_02_1",
+      "chapter_slug": "rob_ch09_l02",
+      "skill_id": "rob_09_02",
+      "question": "Why does randomly splitting frames from one 30 fps video into 80% train and 20% validation mislead robotics engineers?",
+      "options": [
+        "Adjacent frames `33 ms` apart leak across both sets, inflating mAP without proving generalization",
+        "Random splits break class balance strictly because background frames always dominate object frames",
+        "Validation precision becomes undefined when consecutive frames share bounding-box scales",
+        "Shuffled frames strip motion-blur cues, causing detectors to underfit static walls"
+      ],
+      "correct_index": 0,
+      "explanation": "Consecutive video frames look nearly identical. The model memorizes background textures and glare, producing an inflated validation score that collapses on unseen sessions.",
+      "reteach_analogy": "Practicing odd-numbered lines of a poem and getting tested on the even-numbered lines does not test whether you can read a brand new book.",
+      "trap_note": "Always split by recording session, location, lighting, or camera rig.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_02_2",
+      "chapter_slug": "rob_ch09_l02",
+      "skill_id": "rob_09_02",
+      "question": "On a held-out test set, a detector reports `TP = 240`, `FP = 60`, `FN = 10`. What are its precision and recall?",
+      "options": [
+        "Precision `0.96`, Recall `0.80` (swapped FP and FN)",
+        "Precision `0.77`, Recall `0.77` (TP / all errors)",
+        "Precision `0.80`, Recall `0.96`",
+        "Precision `0.80`, Recall `0.77` (total-frame denom)"
+      ],
+      "correct_index": 2,
+      "explanation": "Precision = `TP / (TP + FP) = 240 / 300 = 0.80`. Recall = `TP / (TP + FN) = 240 / 250 = 0.96`.",
+      "reteach_analogy": "Out of 300 challans written, 240 were valid (80% precision). Out of 250 actual offenders, 240 got caught (96% recall).",
+      "trap_note": "Mixing up FP and FN swaps precision and recall.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_02_3",
+      "chapter_slug": "rob_ch09_l02",
+      "skill_id": "rob_09_02",
+      "question": "For a mobile warehouse robot scanning the floor for dropped cables, why do engineers usually tune for higher recall even if precision dips slightly?",
+      "options": [
+        "Higher recall halves latency by letting the detector skip non-maximum suppression",
+        "Missing a real cable risks damage, whereas pausing briefly for a false alarm is cheap",
+        "Higher recall boosts `mAP@50-95` in dim corridors without hard negative samples",
+        "False positives vanish automatically when lowering IoU threshold from `0.50` to `0.25`"
+      ],
+      "correct_index": 1,
+      "explanation": "Cost of errors is asymmetric. For hazard alerts, missing a genuine obstacle is far riskier than pausing briefly on an occasional shadow.",
+      "reteach_analogy": "A smoke alarm should beep slightly too early near burnt toast rather than staying silent during an actual fire.",
+      "trap_note": "Pair software hazard detection with physical bumpers or rated safety scanners; never rely solely on a neural net.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_03_1",
+      "chapter_slug": "rob_ch09_l03",
+      "skill_id": "rob_09_03",
+      "question": "A camera has `fx = 600 px`, `fy = 600 px`, `cx = 320 px`, `cy = 240 px`. Pixel `(u = 440, v = 180)` has valid depth `Z = 1.20 m`. What is `(X, Y)` in the optical frame?",
+      "options": [
+        "`X = +0.12 m, Y = -0.24 m` (swapped axes)",
+        "`X = -0.24 m, Y = +0.12 m` (flipped signs)",
+        "`X = +0.24 m, Y = +0.12 m` (`v` treated up)",
+        "`X = +0.24 m, Y = -0.12 m`"
+      ],
+      "correct_index": 3,
+      "explanation": "`X = (u - cx) * Z / fx = (440 - 320) * 1.20 / 600 = +0.24 m`. `Y = (v - cy) * Z / fy = (180 - 240) * 1.20 / 600 = -0.12 m`.",
+      "reteach_analogy": "Moving 120 px right of center at 1.2 m distance shifts right by 24 cm; moving 60 px above center puts the point 12 cm higher (`-Y` in optical frame).",
+      "trap_note": "Do not forget that image `v` grows downward, so points above `cy` yield negative `Y` in the optical frame.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_03_2",
+      "chapter_slug": "rob_ch09_l03",
+      "skill_id": "rob_09_03",
+      "question": "If you double the target distance `Z` from `1.0 m` to `2.0 m` on a fixed stereo camera, roughly how much larger does depth uncertainty become for the same disparity noise?",
+      "options": [
+        "2 times larger (scales linearly with `Z`)",
+        "Roughly constant if `delta_d < 0.5 px`",
+        "4 times larger (scales with `Z` squared)",
+        "8 times larger (scales cubically with `Z`)"
+      ],
+      "correct_index": 2,
+      "explanation": "Stereo depth error scales as `(Z^2 / (fx * B)) * delta_d`. Doubling `Z` quadruples the depth noise.",
+      "reteach_analogy": "Two nearby landmarks jump dramatically when you blink left and right, while distant hills barely shift, making tiny eye-angle errors produce huge distance mistakes.",
+      "trap_note": "Linear pixel error applies to `(X, Y)` for known `Z`, whereas stereo depth estimation error itself grows quadratically with `Z`.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_03_3",
+      "chapter_slug": "rob_ch09_l03",
+      "skill_id": "rob_09_03",
+      "question": "Why should you take the median depth over the inner crop of a bounding box instead of reading the single center pixel?",
+      "options": [
+        "Taking the arithmetic mean over the entire box rejects `Z = 0` glare holes just as reliably as median",
+        "Single pixels often return `0`/`NaN` on glare or hit background walls through gaps",
+        "Stereo matching returns valid calibrated disparity only along the center row",
+        "Inner-crop median doubles capture rate by skipping bilateral hole filling"
+      ],
+      "correct_index": 1,
+      "explanation": "Filtering invalid values and computing the median inside the inner 40% crop rejects glare dropouts and background bleed around object silhouettes.",
+      "reteach_analogy": "Measure a table's height at five spots near the middle and pick the middle reading instead of poking one spot that might be a screw hole.",
+      "trap_note": "Using the mean instead of median still gets dragged off by background wall spikes.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_04_1",
+      "chapter_slug": "rob_ch09_l04",
+      "skill_id": "rob_09_04",
+      "question": "What does static INT8 quantization require that dynamic quantization does not?",
+      "options": [
+        "A representative calibration dataset to measure real activation ranges",
+        "Retraining the backbone from scratch with integer weights and gradient clipping",
+        "Replacing residual skip connections with SIMD-friendly lookup tables",
+        "Converting RGB inputs to 8-bit grayscale for symmetric activation ranges"
+      ],
+      "correct_index": 0,
+      "explanation": "Static INT8 computes fixed `scale` and `zero_point` values for activations offline using real calibration frames, avoiding runtime range-finding overhead.",
+      "reteach_analogy": "Pack a suitcase sized to the clothes you actually wear on your trip instead of guessing bag size from strangers' luggage.",
+      "trap_note": "Calibrating on random noise or mismatched lighting causes severe activation clipping and accuracy drops.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_04_2",
+      "chapter_slug": "rob_ch09_l04",
+      "skill_id": "rob_09_04",
+      "question": "Moving a `44 MB` FP32 detector to INT8 cuts weight storage to roughly what size?",
+      "options": [
+        "About `22 MB` (halving storage while keeping FP16 shadow weights)",
+        "About `44 MB` (only compute latency drops)",
+        "About `1.1 MB` (entropy-pruned weights)",
+        "About `11 MB` to `12 MB` (roughly 4x smaller)"
+      ],
+      "correct_index": 3,
+      "explanation": "Replacing 4-byte FP32 values with 1-byte INT8 integers cuts model weight memory by about 4x, plus minor scale/zero-point metadata.",
+      "reteach_analogy": "Putting 4 slim pouches where 4 bulky trunks used to sit cuts total storage weight down to roughly a quarter.",
+      "trap_note": "Latency speedup varies by CPU/NPU SIMD support and may be 2x to 3.5x rather than a guaranteed 4x.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_04_3",
+      "chapter_slug": "rob_ch09_l04",
+      "skill_id": "rob_09_04",
+      "question": "Full INT8 runs fast on your edge board, but small bounding-box accuracy drops by `5` mAP points. What is the cleanest engineering compromise?",
+      "options": [
+        "Keep the heavy backbone in INT8 and leave sensitive output heads in FP16 or FP32",
+        "Keep full INT8 and re-calibrate with uniform random tensors spanning `[-1, 1]` across all layers",
+        "Disable ONNX operator fusion (`Conv + BatchNorm + ReLU`) to stop error buildup",
+        "Raise confidence threshold by `0.25` to compensate for clipped box activations"
+      ],
+      "correct_index": 0,
+      "explanation": "Most compute sits inside the backbone convolutions, while final box regression heads are tiny and sensitive to quantization rounding.",
+      "reteach_analogy": "Pack clothes tightly in soft pouches (INT8), but keep fragile glass spectacles in a padded hard case (FP16/FP32).",
+      "trap_note": "Never report cold-start or un-warmed benchmark averages; report steady-state p50 and p95 latency.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_05_1",
+      "chapter_slug": "rob_ch09_l05",
+      "skill_id": "rob_09_05",
+      "question": "Why must a ROS 2 perception node copy `Image.header.stamp` onto its output detections instead of stamping `get_clock().now()`?",
+      "options": [
+        "ROS 2 `message_filters` drops outputs stamped by a different node clock than the source camera",
+        "TF2 needs the capture stamp so detections project from the pose when the shutter fired",
+        "Stamping `now()` blocks the camera publisher inside the inference callback loop",
+        "Overwriting `header.stamp` breaks RViz image decoding without shifting 3D poses"
+      ],
+      "correct_index": 1,
+      "explanation": "Overwriting the stamp hides inference delay and tricks downstream TF2 lookups into projecting yesterday's image onto today's robot pose.",
+      "reteach_analogy": "A parcel cooked at 1 PM must carry a 1 PM label, not the time the courier finally knocks at 4 PM.",
+      "trap_note": "Always propagate both `header.stamp` and `header.frame_id` unchanged from the source camera message.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_05_2",
+      "chapter_slug": "rob_ch09_l05",
+      "skill_id": "rob_09_05",
+      "question": "At `1.0 m/s` forward speed, how far off is an obstacle position if the detection arrives `250 ms` stale with no timestamp compensation?",
+      "options": [
+        "`25 cm`",
+        "`2.5 cm` (10x unit error)",
+        "`2.5 m` (`250 ms` as `2.5 s`)",
+        "`40 cm` (with slip margin)"
+      ],
+      "correct_index": 0,
+      "explanation": "Distance = speed times delay = `1.0 m/s * 0.25 s = 0.25 m = 25 cm`.",
+      "reteach_analogy": "Blinking while jogging means every step you take while your eyes are shut shifts the world closer by a full foot.",
+      "trap_note": "Angular rotation lag compounds linear lag even further on wide-FOV cameras.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_05_3",
+      "chapter_slug": "rob_ch09_l05",
+      "skill_id": "rob_09_05",
+      "question": "Which ROS 2 subscriber QoS prevents a temporary CPU spike from stacking a multi-second backlog of old camera frames?",
+      "options": [
+        "`RELIABLE` with `KEEP_ALL` (never drop frames)",
+        "`TRANSIENT_LOCAL` with `depth = 100` (replay history)",
+        "`RELIABLE` with `KEEP_LAST` and `depth = 30`",
+        "`BEST_EFFORT` with `KEEP_LAST` and `depth = 1`"
+      ],
+      "correct_index": 3,
+      "explanation": "`BEST_EFFORT` with `KEEP_LAST(1)` ensures the perception node always processes the newest available frame and drops stale intermediate frames under load.",
+      "reteach_analogy": "When checking live CCTV traffic, you always want the latest picture now, not a replay tape from 30 seconds ago.",
+      "trap_note": "Check QoS compatibility with the camera driver publisher so subscriber and publisher actually match.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_06_1",
+      "chapter_slug": "rob_ch09_l06",
+      "skill_id": "rob_09_06",
+      "question": "Why does an autonomous inspection mission pause for `500 ms` (`SETTLE`) before grabbing its burst of inspection frames?",
+      "options": [
+        "To let the rolling local costmap clear stale pedestrian trails before advancing",
+        "To give Wi-Fi time to upload raw PNG frames before local detection runs",
+        "To let chassis vibration and motion stop, removing blur before capture",
+        "To let auto-exposure and autofocus settle while paused at each marker"
+      ],
+      "correct_index": 2,
+      "explanation": "Short stop-and-settle intervals remove wheel bounce and motion blur so even modest shutters capture crisp defects.",
+      "reteach_analogy": "Even a steady watchman pauses his footsteps for half a second before taking a clear flashlight photo of a padlock.",
+      "trap_note": "Skipping settle time on cheap rolling-shutter cameras silently ruins defect recall.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_09_06_2",
+      "chapter_slug": "rob_ch09_l06",
+      "skill_id": "rob_09_06",
+      "question": "Which technique prevents an inspection robot from logging the same defective valve 40 times in one mission report?",
+      "options": [
+        "Apply spatial gating in `map` frame (e.g. `0.40 m`) with class/waypoint ID or cooldown",
+        "Filter repeat boxes strictly by pixel `(u, v)` coordinates across turns",
+        "Subsample the camera to `1 fps` while disabling multi-frame majority voting",
+        "Lower the confidence cutoff on revisits and keep only the highest-scoring frame"
+      ],
+      "correct_index": 0,
+      "explanation": "Spatial deduplication compares each new world-frame `(X, Y)` coordinate and class against already logged findings to merge repeat sightings.",
+      "reteach_analogy": "On a rounds clipboard, you tick 'Door 2 unlocked' once instead of writing the same line forty times while standing in front of it.",
+      "trap_note": "Deduplicate in the global `map` frame rather than pixel coordinates, because pixel position shifts whenever the robot turns slightly.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_09_06_3",
+      "chapter_slug": "rob_ch09_l06",
+      "skill_id": "rob_09_06",
+      "question": "Waypoint 3 of 4 is physically blocked by a pallet during an autonomous inspection run. What should the mission report record?",
+      "options": [
+        "Pause indefinitely retrying Nav2 recoveries until an operator clears the pallet",
+        "Mark Waypoint 3 `PASS` with empty detections so uptime stays green",
+        "Omit Waypoint 3 from `report.json` and recompute percent over 3 stations",
+        "Record Waypoint 3 as `SKIPPED_OBSTACLE` with timestamp and reason, then continue or return home"
+      ],
+      "correct_index": 3,
+      "explanation": "Auditable field robots fail explicitly: uninspected checkpoints must never be hidden or silently marked healthy.",
+      "reteach_analogy": "A watchman writes 'Back gate blocked by delivery truck, could not inspect' instead of ticking 'All clear'.",
+      "trap_note": "Silent skips create massive blind spots in industrial safety and QA audits.",
+      "difficulty": 1
+    }
+  ]
+}

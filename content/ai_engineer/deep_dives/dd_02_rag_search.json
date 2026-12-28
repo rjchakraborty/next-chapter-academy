@@ -1,0 +1,774 @@
+{
+  "deep_dives": [
+    {
+      "slug": "chunking",
+      "term": "Chunking",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Splitting large documents into bounded, context-preserving pieces before embedding and indexing so search matches focused ideas instead of blurred whole files.",
+      "how_it_works_md": "### Why Chunking Decides RAG Quality\n\nEmbedding models compress an entire input string into one fixed-size vector (for example, 1,536 floats). If you feed a 40-page PDF into one vector, topics like billing, leave policy, and API rate limits average together into semantic mush. On the other hand, if you chop text every 30 words blindly, a sentence like `24 days paid leave` separates from `only after 6 months of probation`.\n\n### Core Splitting Strategies\n\n1. Fixed-token sliding window: slices every `chunk_size` tokens (a practical baseline is 250 to 500 tokens) with a small `chunk_overlap` (10 to 15 percent). Always count tokens using the target model's tokenizer (`tiktoken` or model tokenizer), not raw character counts.\n2. Recursive character / structure-aware splitting: tries natural boundaries in priority order (`\\n## `, `\\n### `, `\\n\\n`, `\\n`, `. `, ` `) before falling back to hard splits. This keeps headings, paragraphs, and Markdown table rows together.\n3. Contextual header injection: before embedding a chunk, prepend lightweight breadcrumb metadata such as `[Doc: HR Policy 2026 | Section: Leave Rules | Page 4]` so every isolated chunk remembers where it came from.\n\n### PDF & Table Reality Check\n\nStandard `pypdf` text extraction reads straight across multi-column PDFs and flattens tables into unreadable digit streams. In production, route native PDFs through layout-aware parsers (such as PyMuPDF blocks, Docling, or Unstructured) that preserve Markdown tables and repeat column headers when a table spans multiple chunks, and route scanned PDFs through OCR or a vision model.",
+      "worked_example_md": "Suppose a 120-token section is split with `chunk_size = 50` tokens and `overlap = 10` tokens.\n\n- Step size is `step = chunk_size - overlap = 50 - 10 = 40` tokens.\n- Window 1 covers tokens `[0:50]`.\n- Window 2 covers tokens `[40:90]` (sharing tokens `40..50` with Window 1).\n- Window 3 covers tokens `[80:120]`.\n\nIf a caller misconfigures `overlap = 50` with `chunk_size = 50`, `step` becomes `0` and a naive `while start < len(tokens)` loop hangs forever in production unless guarded with `if overlap >= chunk_size: raise ValueError(...)`.",
+      "on_the_job": [
+        "Always validate `0 <= overlap < chunk_size` in code and unit tests to prevent infinite-loop worker hangs.",
+        "Version documents by `doc_id` and `content_hash`: delete or tombstone old chunks idempotently whenever a Confluence page or PDF updates, otherwise stale rules keep ranking.",
+        "Inspect the actual parsed Markdown text in logs before tuning vector search; 80 percent of weak RAG hits trace back to mangled tables or headers.",
+        "Avoid embedding gigantic 2,000-token chunks purely to save rows; keep embeddings sharp and expand context at read time via parent-child links."
+      ],
+      "followups": [
+        {
+          "question": "If frontier LLMs now accept 128k to 1M token context windows, why do we still bother chunking?",
+          "strong_answer": "Stuffing 40 PDFs into one prompt hurts latency (prefill scales superlinearly on long prompts), drives up per-query token bills 10x to 50x, and suffers from Lost in the Middle recall drops. Targeted chunking plus reranking keeps prompts small, cheap, fast, and verifiable with exact page citations.",
+          "trap": "Claiming long-context models make chunking and RAG obsolete in production."
+        },
+        {
+          "question": "How do you chunk a 200-row financial table inside a PDF without breaking row-to-column meaning?",
+          "strong_answer": "Parse the table into structured Markdown or row JSON first, never split mid-row, and prepend the table title plus column header line to every sub-chunk of N rows (for example 15 rows per chunk).",
+          "trap": "Saying you just increase `chunk_size` to 2,000 characters and let recursive splitting cut wherever it lands."
+        }
+      ],
+      "related_terms": [
+        "RAG",
+        "Chunk Overlap",
+        "Parent-Child Chunking",
+        "Embedding",
+        "Recall@K"
+      ],
+      "visual_key": "chunking",
+      "chapter_slug": "ch04_chunking_ingestion"
+    },
+    {
+      "slug": "parent_child_chunking",
+      "term": "Parent-Child Chunking",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "A two-tier indexing pattern that embeds small, focused child chunks for sharp retrieval precision, then fetches their larger linked parent sections so the LLM receives complete context.",
+      "how_it_works_md": "### Resolving the Chunk Size Paradox\n\nRetrieval and generation want opposite chunk sizes. Search retrieval loves small chunks (120 to 250 tokens) because one focused paragraph produces a clean, high-signal embedding vector with zero topic dilution. Generation loves large chunks (800 to 1,500 tokens) because the LLM needs surrounding definitions, caveats, footnotes, and full tables to avoid half-baked answers.\n\n### How the Two-Tier Index Works\n\n1. Split each document into large Parent sections (for example by `H2` section or 1,200 tokens) and store them in a fast key-value store, Postgres table, or object store keyed by `parent_id`.\n2. Split each Parent into small Child chunks (150 to 250 tokens), storing `{child_id, parent_id, doc_id, text}` in your vector/BM25 index.\n3. At query time, run hybrid search (and optional reranking) over the Child chunks to get top candidates.\n4. Map the winning Child hits to their unique `parent_id` values, deduplicate so two sibling children do not send the same parent twice, and hand the intact Parent sections to the LLM.\n\n### Sibling Window Expansion Alternative\n\nIf a document lacks clean section headings, sentence-window retrieval achieves a similar effect: index single sentences or 120-token windows, and on match fetch `[i-2 : i+3]` neighboring chunks from SQL using `doc_id` and `chunk_index`.",
+      "worked_example_md": "Consider an enterprise SaaS pricing PDF:\n\n- Parent Section `p_14` (950 tokens): Heading `Enterprise Refund & SLA Rules`, containing pricing tiers, standard 30-day rule, and the final footnote `Custom MSA addendums override standard 30-day windows`.\n- Child `c_14_1` (160 tokens): covers pricing tiers.\n- Child `c_14_3` (140 tokens): covers `standard 30-day refund window`.\n\nUser asks: `What is our refund policy on Enterprise plans?`\nVector search nails `c_14_3` with cosine `0.89`, follows `parent_id = p_14`, and passes the full 950-token section to the LLM so it includes the critical MSA addendum exception.",
+      "on_the_job": [
+        "Deduplicate `parent_id` matches after ranking, otherwise 3 matching children from one page waste 3x prompt tokens on duplicate text.",
+        "Preserve the best child rank score per `parent_id` (max-score pooling) so reranking order stays faithful when deduplicating.",
+        "Set an upper token cap on Parent chunks (for example 1,500 tokens) so a single 40-page chapter lacking headings never blows up your prompt budget.",
+        "Store child-to-parent mapping inside PostgreSQL when using `pgvector` so fetching parent rows takes one indexed `WHERE parent_id = ANY(...)` query."
+      ],
+      "followups": [
+        {
+          "question": "Why not just embed the 1,200-token parent section directly and skip maintaining two layers?",
+          "strong_answer": "A 1,200-token section often blends 4 to 6 subtopics into one averaged embedding vector, causing specific detail queries to drop below top-K threshold. Indexing 150-token children preserves crisp vector specificity while still delivering rich context at generation time.",
+          "trap": "Saying parent-child reduces vector database storage (it actually stores slightly more child vectors plus parent text)."
+        },
+        {
+          "question": "What happens if 4 out of 5 top child matches all belong to the exact same `parent_id`?",
+          "strong_answer": "Without parent deduplication, you either send the same 1,200-token parent 4 times or end up with only 2 unique sources in your context. Deduplicate by `parent_id` and keep pulling next-best unique parents until you reach K distinct parents (for example K=5).",
+          "trap": "Forgetting deduplication or capping results before deduplicating."
+        }
+      ],
+      "related_terms": [
+        "Chunking",
+        "Chunk Overlap",
+        "RAG",
+        "Cross-Encoder Reranker",
+        "Recall@K"
+      ],
+      "visual_key": "parent_child_chunking",
+      "chapter_slug": "ch04_chunking_ingestion"
+    },
+    {
+      "slug": "embedding",
+      "term": "Embedding",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "A fixed-length list of floating-point numbers representing the semantic meaning of text or media so conceptually similar items sit close together in geometric space.",
+      "how_it_works_md": "### Turning Meaning Into Coordinates\n\nKeyword search fails when users type `forgot my login` and the help article is titled `Password Reset Guide`. An embedding model (such as `text-embedding-3-small`, `bge-large`, or Cohere `embed-v3`) runs text through a transformer encoder and pools the token states into one fixed-length vector, commonly 384, 768, 1,024, or 1,536 floats.\n\nDuring contrastive training on millions of query-passage pairs, the model learns to place matching pairs near each other and unrelated pairs far apart. Similarity between two strings becomes fast dot-product or cosine arithmetic instead of expensive language generation.\n\n### Memory Math & Quantization\n\nEvery `float32` number takes 4 bytes. Memory scales linearly with `N x D x 4` bytes:\n- 1 million chunks x 1,536 dims x 4 bytes = ~6.14 GB purely for raw vectors.\n- 10 million chunks x 1,536 dims x 4 bytes = ~61.4 GB before HNSW graph edges (which often add 1.5x to 2x overhead).\n\nTechniques like Matryoshka Representation Learning (truncating 1,536 dims down to 512 dims) or scalar/binary quantization (`int8` or `1-bit`) slash RAM 4x to 32x with minor recall tradeoffs.\n\n### The Model-Mismatch Rule\n\nVector coordinates from two different models (or even `v1` vs `v2` of the same vendor) live in completely unrelated spaces. Never compare a query embedded with Model B against documents stored with Model A.",
+      "worked_example_md": "Compute raw RAM for a mid-size B2B SaaS knowledge base of 2.5 million chunks using 1,024-dimensional `float32` embeddings:\n\n- Raw vector bytes = `2,500,000 x 1,024 x 4 bytes = 10,240,000,000 bytes` (~9.54 GiB / 10.24 GB).\n- With HNSW graph metadata (`M=16`, roughly `1.6x` overhead), total memory sits around `16 GB` RAM.\n- Switching to `int8` scalar quantization shrinks raw vectors to `2.56 GB`, comfortably fitting inside a smaller node.",
+      "on_the_job": [
+        "Store `embedding_model` and `embedding_dim` metadata on every index/table and assert equality at startup so silent model upgrades never corrupt search.",
+        "Run blue/green dual indexing when changing embedding models: build index `v2`, backfill async, evaluate Recall@K offline, then flip the feature flag.",
+        "Batch embedding API calls (for example 64 to 256 chunks per request) with exponential backoff on HTTP 429 rate limits during ingestion.",
+        "Normalize unit vectors once at ingestion if your vector store uses inner product (`<#>`) for faster scoring."
+      ],
+      "followups": [
+        {
+          "question": "Why does dense embedding search struggle when users search exact error codes like `ERR_SSL_904` or SKU `PX-4410`?",
+          "strong_answer": "Dense encoders map rare alphanumeric codes into generic regions near `error` or `product ID` because those exact strings lacked rich co-occurrence during pretraining. That is why production RAG pairs dense embeddings with sparse BM25 lexical search.",
+          "trap": "Claiming a bigger embedding dimension (like 3,072 instead of 1,536) automatically fixes exact SKU lookups."
+        },
+        {
+          "question": "How do you safely migrate 5 million existing chunks to a new embedding model without downtime?",
+          "strong_answer": "Create a new collection or shadow column (`embedding_v2`), dual-write new incoming documents to both `v1` and `v2`, backfill historical rows in throttled batches, verify Recall@K on your golden dataset, flip read traffic to `v2`, and drop `v1` after a bake window.",
+          "trap": "Overwriting vectors in place inside the active production column while live queries run."
+        }
+      ],
+      "related_terms": [
+        "Cosine Similarity",
+        "Vector Database",
+        "HNSW",
+        "BM25",
+        "Hybrid Search"
+      ],
+      "visual_key": "embedding",
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "hnsw",
+      "term": "HNSW",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Hierarchical Navigable Small World: a multi-layer graph index that finds approximate nearest neighbors in milliseconds by routing from sparse upper express layers down to dense local neighborhoods.",
+      "how_it_works_md": "### Why Brute Force Breaks at Scale\n\nComparing a 1,536-dim query vector against 10 million stored vectors requires 15.36 billion multiply-adds per single query, burning hundreds of milliseconds of CPU. Approximate Nearest Neighbor (ANN) algorithms trade 1 to 3 percent of exact recall for 100x faster millisecond latency.\n\n### Multi-Layer Express Navigation\n\nHNSW organizes vectors into stacked graph layers:\n- Layer 2 (top, very sparse): only a tiny fraction of nodes appear here, connected by long-range express links across the whole space (like international airports).\n- Layer 1 (middle): medium-range links bridging regional clusters (like highways).\n- Layer 0 (bottom, dense): every single vector lives here, connected to its closest local neighbors (like neighborhood streets).\n\nSearch starts from a fixed entry point on the top layer, greedily hops to whichever neighbor is closer to the query until reaching a local minimum, then drops down one layer from that exact node and repeats. On Layer 0, it maintains a candidate beam of size `ef_search` to return the top K hits in `O(log N)` hops.\n\n### The Three Knobs You Tune\n\n1. `M` (default 16 to 32): max edges per node. Higher `M` improves recall on dense clusters but increases RAM and build time.\n2. `ef_construction` (default 100 to 200): search width during index build. Higher gives cleaner graph quality at slower ingest.\n3. `ef_search` (default 40 to 128): runtime search beam width. Raising `ef_search` boosts recall (especially with filters) at slight query latency cost.",
+      "worked_example_md": "Searching 10,000,000 vectors (`1,536` dims) with `M = 16`, `ef_search = 64`:\n\n- Layer 2 has ~2,500 nodes: 3 greedy hops narrow the search across the globe.\n- Layer 1 has ~150,000 nodes: 4 hops reach the right cluster.\n- Layer 0 has all 10,000,000 nodes: exploring ~64 candidates finishes in ~5 ms total instead of ~850 ms brute force.\n- Memory cost: ~61.4 GB raw `float32` + ~30 GB graph adjacency links = ~91 GB RAM.",
+      "on_the_job": [
+        "Set `ef_search` at query time higher (`SET hnsw.ef_search = 100` in pgvector) when metadata pre-filters narrow down the valid subset, or use iterative scan in pgvector 0.8+.",
+        "Watch RAM carefully: HNSW degrades dramatically once the graph spills from RAM to disk swap.",
+        "Consider DiskANN or IVF with PQ/SQ quantization when corpus size exceeds available memory budget and 15 to 30 ms latency is acceptable.",
+        "Remember deletions in HNSW often mark nodes as tombstones until vacuum/re-index; heavy churn workloads need periodic compaction."
+      ],
+      "followups": [
+        {
+          "question": "When would you pick IVF over HNSW in production?",
+          "strong_answer": "Pick IVF (especially with scalar or product quantization) when RAM is tightly constrained on huge multi-million-row datasets and slightly higher query latency or rebuilding clusters on data drift is acceptable. Pick HNSW when low-millisecond latency, high recall, and dynamic incremental inserts matter most.",
+          "trap": "Saying HNSW is always better regardless of memory budget."
+        },
+        {
+          "question": "Why can HNSW return fewer than K results when combined with a strict `WHERE tenant_id = 42` filter?",
+          "strong_answer": "If Tenant 42 owns only 1 percent of rows, graph traversal inside a shared HNSW index can hit dead ends after inspecting `ef_search` global neighbors. Fixing this requires per-tenant namespaces/partial indexes, iterative index scanning (`hnsw.iterative_scan`), or higher `ef_search`.",
+          "trap": "Assuming HNSW automatically falls back to brute force without checking database settings."
+        }
+      ],
+      "related_terms": [
+        "Embedding",
+        "IVF",
+        "Vector Database",
+        "pgvector",
+        "Pre-Filtering"
+      ],
+      "visual_key": "hnsw",
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "bm25",
+      "term": "BM25",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Best Matching 25: a probabilistic lexical ranking formula that rewards rare exact keyword matches while saturating term frequency and normalizing for document length.",
+      "how_it_works_md": "### Why Exact Keywords Still Matter\n\nDense embeddings capture paraphrased meaning, yet routinely blur exact identifiers like `AUTH-1003`, `Section 194C`, or drug codes. BM25 (used under the hood in Elasticsearch, OpenSearch, Tantivy, and Postgres `pg_search`) operates on exact tokenized words and inverted indexes.\n\n### Three Ideas Inside the BM25 Score\n\nFor each query term `q` appearing in document `D`:\n\n1. Inverse Document Frequency (IDF): words appearing in 90 percent of docs (`the`, `error`) earn near-zero weight, while rare terms appearing in only 3 docs (`AUTH-1003`) earn huge weight.\n2. Term Frequency Saturation (`k1`, typically `1.2` to `1.5`): raw word counts cheat easily. Repeating `refund` 50 times does not make a doc 50x better than repeating it 3 times. BM25 computes `(tf * (k1 + 1)) / (tf + k1 * norm)`, which flattens asymptotically toward `k1 + 1`.\n3. Document Length Normalization (`b`, typically `0.75`): a 5,000-word manual naturally mentions words more often than a crisp 80-word FAQ. Dividing by normalized length prevents verbose documents from unfairly dominating short exact answers.",
+      "worked_example_md": "Assume average document length matches current doc (`norm = 1.0`), `k1 = 1.2`, and term `AUTH-1003` has `IDF = 8.0`:\n\n- 1 mention (`tf = 1`): score = `8.0 x (1 x 2.2) / (1 + 1.2) = 8.0`.\n- 3 mentions (`tf = 3`): score = `8.0 x (3 x 2.2) / (3 + 1.2) = 12.57` (up 57 percent, not 3x).\n- 50 mentions (`tf = 50`): score = `8.0 x (50 x 2.2) / (50 + 1.2) = 17.19` (hits saturation ceiling near `8.0 x 2.2 = 17.6`).\n\nCompare that to common word `policy` (`IDF = 0.4`), which maxes out under `0.88` even if repeated 50 times.",
+      "on_the_job": [
+        "Check analyzer tokenization carefully: standard lowercase/punctuation tokenizers often split `AUTH-1003` into `auth` and `1003`, hurting exact code precision unless you preserve hyphenated tokens or add character n-grams.",
+        "Never add raw BM25 scores (`0..30+`) directly to cosine similarity (`0..1`); fuse rankings with Reciprocal Rank Fusion (RRF).",
+        "Remember BM25 has zero synonym understanding: `car` will not match `automobile` without dense vectors or query expansion.",
+        "In PostgreSQL, basic `ts_rank` lacks true IDF and saturation; use `pg_search` (ParadeDB) or dedicated BM25 engines when lexical ranking quality matters."
+      ],
+      "followups": [
+        {
+          "question": "How does BM25 improve on naive TF-IDF?",
+          "strong_answer": "Naive TF-IDF grows linearly (or sublinearly) without a tight upper bound on term frequency and lacks explicit document-length normalization. BM25 introduces `k1` saturation so keyword stuffing plateaus quickly and `b` length normalization so short, dense answers compete fairly against long manuals.",
+          "trap": "Saying BM25 uses neural embeddings or semantic similarity."
+        },
+        {
+          "question": "When can BM25 fail even on exact words?",
+          "strong_answer": "When typos occur, when two texts use synonyms (`cancel subscription` vs `terminate membership`), or when the search analyzer strips critical symbols from identifiers like `C++`, `v2.1.0`, or underscores.",
+          "trap": "Assuming BM25 automatically matches morphological variations or code symbols without checking tokenizer rules."
+        }
+      ],
+      "related_terms": [
+        "Hybrid Search",
+        "RRF",
+        "Embedding",
+        "Cross-Encoder Reranker"
+      ],
+      "visual_key": "bm25",
+      "chapter_slug": "ch06_hybrid_rrf_rerank"
+    },
+    {
+      "slug": "rrf",
+      "term": "RRF",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Reciprocal Rank Fusion: a simple, parameter-light formula that merges ranked lists from incompatible retrievers using 1 divided by (k plus rank) instead of mixing raw scores.",
+      "how_it_works_md": "### Why Raw Score Addition Fails\n\nIn hybrid search, dense vector search outputs cosine scores tightly clustered around `0.72` to `0.89`, whereas BM25 outputs unbounded scores like `4.2` to `26.5`. If you compute `0.5 * dense + 0.5 * bm25`, BM25's huge magnitude dominates almost every tie and silently disables your semantic retriever.\n\n### The RRF Formula\n\nReciprocal Rank Fusion throws away raw scores completely and looks only at finishing positions (`rank = 1, 2, 3, ...` within each list):\n\n`RRF(d) = sum over lists i of 1 / (k + rank_i(d))`\n\nStandard `k = 60` acts as a smoothing cushion:\n- Documents appearing high in BOTH dense and BM25 lists earn two contributions and jump straight to the top.\n- A document missing from one list contributes `0` from that list rather than needing score imputation.\n- Because `k = 60` smooths the top ranks (`1/61 = 0.01639`, `1/62 = 0.01613`), a runaway outlier rank 1 in one list cannot single-handedly beat a strong consensus rank 2 + rank 2 (`0.03226`) across both lists.",
+      "worked_example_md": "Using `k = 60` across Dense List and BM25 List:\n\n- `Doc A`: Rank 1 in Dense (`1/61 = 0.01639`) + Rank 2 in BM25 (`1/62 = 0.01613`) = `0.03252` (Winner!).\n- `Doc B`: Not in Dense (`0`) + Rank 1 in BM25 (`1/61 = 0.01639`) = `0.01639` (2nd place).\n- `Doc C`: Rank 2 in Dense (`1/62 = 0.01613`) + Not in BM25 (`0`) = `0.01613` (3rd place).\n\nNotice what happens if you naively added raw scores instead: if `Doc B` had BM25 `18.7` + Dense `0.20 = 18.90` while `Doc A` had BM25 `15.1` + Dense `0.89 = 15.99`, the raw sum would crown `Doc B` even though `Doc A` was strong on both!",
+      "on_the_job": [
+        "Use 1-based ranking (`rank = 1` for the first item), not 0-based Python list indexes, though with `k = 60` keep your convention consistent across tests.",
+        "Fetch generous candidate pools (`top_n = 30 to 50`) from each retriever before running RRF; fusing only top 3 misses consensus hits sitting at rank 6.",
+        "When implementing weighted RRF (for example favoring semantic over noisy keyword matches), multiply each list's `1 / (k + rank)` by a calibrated weight `w_i` tuned on your golden dataset.",
+        "Keep RRF as the fast Stage 1 merger, then pass the top 25 to 50 fused docs into a Cross-Encoder Reranker for Stage 2 precision."
+      ],
+      "followups": [
+        {
+          "question": "What does changing the constant `k` in RRF (say `k = 1` vs `k = 60`) actually change?",
+          "strong_answer": "Small `k` (like `1`) makes rank 1 worth `0.50` and rank 2 worth `0.33`, heavily rewarding #1 spikes in a single retriever. Larger `k` (like `60`) flattens the gap between adjacent ranks (`0.01639` vs `0.01613`), strongly favoring documents that appear near the top across multiple retrievers.",
+          "trap": "Saying `k` is the number of final documents returned (that is `top_K`, a completely different parameter)."
+        },
+        {
+          "question": "Can you normalize scores with Min-Max instead of using RRF?",
+          "strong_answer": "Min-Max normalization within one query fails when all top-10 BM25 hits are weak noise: the worst noisy hit maps to `0.0` and the slightly-less-noisy hit maps to `1.0`, artificially inflating junk. RRF avoids min-max distortion, though calibrated convex combination (CC) with corpus-level bounds or reranking can also work well.",
+          "trap": "Claiming per-query min-max normalization has zero edge cases."
+        }
+      ],
+      "related_terms": [
+        "Hybrid Search",
+        "BM25",
+        "Cross-Encoder Reranker",
+        "Embedding",
+        "MRR"
+      ],
+      "visual_key": "rrf",
+      "chapter_slug": "ch06_hybrid_rrf_rerank"
+    },
+    {
+      "slug": "cross_encoder_reranker",
+      "term": "Cross-Encoder Reranker",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "A second-stage relevance model that reads the query and one candidate document concatenated together so full cross-attention scores fine-grained match quality on the top 20 to 50 hits.",
+      "how_it_works_md": "### Bi-Encoder vs Cross-Encoder Architecture\n\nStage 1 vector search uses a Bi-Encoder: it embeds the document once offline and embeds the query once at runtime, comparing two compressed summaries via cosine similarity. Because query tokens never attend directly to document tokens, subtle constraints like `NOT eligible for contractors` or `only in Q4` get blurred.\n\nA Cross-Encoder Reranker (such as Cohere Rerank, `bge-reranker-v2-m3`, or `ms-marco-MiniLM`) takes `[CLS] query [SEP] candidate_doc [SEP]` as a single concatenated input. Every token in the query runs full self-attention directly against every token in the document, outputting a calibrated `[0, 1]` relevance logit.\n\n### Why It Always Runs as Stage 2\n\nBecause query and document must be fused at query time, you cannot precompute document vectors. Running a cross-encoder over 1,000,000 documents per user request would require 1,000,000 forward passes and take minutes. Instead, fast Stage 1 Hybrid + RRF grabs the top 30 to 50 candidates in ~15 ms, and the Cross-Encoder scores those 50 pairs in one GPU batch (~40 to 120 ms) to select the crisp top 5 for the LLM.",
+      "worked_example_md": "Query: `Can contractors claim home office internet reimbursement?`\n\n- Stage 1 Bi-Encoder ranks `full_time_benefits.md` #1 (`0.86`, matches `home office internet reimbursement`) and `contractor_exclusions.md` #14 (`0.77`).\n- Stage 2 Cross-Encoder runs on the top 30 RRF candidates in `55 ms`.\n- Reading query + `contractor_exclusions.md` jointly spots `Contractors are NOT eligible for home internet stipends`, jumping it from #14 to #1 (`0.96`), while demoting `full_time_benefits.md` to #8 (`0.31`).",
+      "on_the_job": [
+        "Set Stage 1 retrieval `top_n` to 30 to 50 before reranking; sending only top 5 into a reranker defeats the whole purpose because missed docs at rank 12 never enter Stage 2.",
+        "Watch token truncation limits on rerankers (many models cap at 512 or 1,024 tokens combined): long chunks get silently cut off at the tail.",
+        "Combine Stage 1 Recall@50 with Stage 2 MRR/NDCG@5 in evals so you know whether misses happen before or inside the reranker.",
+        "Add a hard latency timeout (for example 250 ms) with graceful fallback to RRF order if an external rerank API stalls."
+      ],
+      "followups": [
+        {
+          "question": "If a cross-encoder is much more accurate, why not replace HNSW vector search with it completely?",
+          "strong_answer": "A cross-encoder has `O(N)` query-time inference cost because every document must be scored jointly with the live query. At 1 million documents that means 1 million transformer passes per request, whereas HNSW bi-encoders search in `O(log N)` milliseconds using precomputed vectors.",
+          "trap": "Saying you can precompute cross-encoder document embeddings offline to make it fast."
+        },
+        {
+          "question": "Does reranking also help fix Lost in the Middle?",
+          "strong_answer": "Yes. Pushing the single highest-signal chunk into position #1 (and keeping final `K` small, around 3 to 6 chunks) places critical evidence right at the start of context where LLM attention is strongest, while cutting prompt noise and token spend.",
+          "trap": "Sending all 50 reranked documents to the LLM anyway."
+        }
+      ],
+      "related_terms": [
+        "Hybrid Search",
+        "RRF",
+        "Embedding",
+        "MRR",
+        "NDCG@K"
+      ],
+      "visual_key": "cross_encoder_reranker",
+      "chapter_slug": "ch06_hybrid_rrf_rerank"
+    },
+    {
+      "slug": "pre_filtering",
+      "term": "Pre-Filtering",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Enforcing tenant ID and user access-control metadata inside the retrieval index before or during nearest-neighbor selection so unauthorized chunks never consume top-K slots or leak.",
+      "how_it_works_md": "### Why Prompts Are Never Security\n\nIn multi-tenant SaaS or enterprise RAG, telling the LLM `Only answer using docs where tenant_id == B` inside the system prompt is completely insecure. Unauthorized Tenant A chunks already entered the prompt context, and prompt injection or accidental mixing can leak confidential data.\n\n### Pre-Filtering vs Post-Filtering Mechanics\n\n- Post-Filtering searches the global index first (`top_k = 10`) and drops unauthorized rows afterward. If Tenant A owns 95 percent of global documents, Tenant B gets 0 or 1 surviving result.\n- Pre-Filtering restricts candidate evaluation strictly to authorized rows (`tenant_id = 'B' AND acl_group IN user_groups`) inside the search engine before finalizing top K. Every returned slot belongs strictly to Tenant B.\n\n### Implementation Choices\n\n1. Single-pass filtered HNSW (Qdrant, Pinecone metadata filters, pgvector 0.8+ iterative scans): checks bitmask/filter predicates during graph traversal.\n2. Physical namespace / partition isolation: Pinecone namespaces or Postgres partial HNSW indexes per major tenant give zero cross-tenant contention.\n3. Live ACL sync: when a user loses Google Drive or Jira permission, update ACL metadata or perform a fast live permission check before LLM handoff so revoked access takes effect immediately.",
+      "worked_example_md": "Corpus holds 100,000 chunks: 96,000 for `Tenant A` and 4,000 for `Tenant B`, all about onboarding checklists.\n\n- Query by `Tenant B` user with `top_k = 5`.\n- Post-filtering pulls global top 5: `[A_12, A_44, A_09, A_88, A_03]`. After stripping `Tenant A`, user receives `0` chunks (`I found no onboarding docs`).\n- Pre-filtering applies `WHERE tenant_id = 'B'` inside index search: user receives `[B_01, B_07, B_12, B_19, B_22]` (`5 / 5` valid, zero cross-tenant leaks).",
+      "on_the_job": [
+        "Derive `tenant_id` and `acl_groups` strictly from verified server-side auth/JWT session context, never from client JSON body parameters.",
+        "Test small-tenant recall explicitly against a noisy large-tenant background in integration tests to catch hidden post-filtering bugs.",
+        "In `pgvector`, verify `EXPLAIN ANALYZE` on filtered queries: selective filters (`< 1%` rows) can starve standard HNSW unless `hnsw.iterative_scan = relaxed_order` or a partial index / B-tree pre-filter plan is used.",
+        "Keep ACL revocation SLA tight for Drive/Confluence connectors using webhook listeners rather than waiting for weekly full crawls."
+      ],
+      "followups": [
+        {
+          "question": "If you isolate every customer in a separate Pinecone namespace or Postgres partition, what tradeoff appears at 20,000 small tenants?",
+          "strong_answer": "Managing 20,000 separate partial HNSW indexes or partitions creates severe memory fragmentation, slow migrations, and noisy connection/cache overhead. A common hybrid pattern puts huge enterprise tenants on dedicated namespaces/partitions and groups smaller SMB tenants under shared indexed `tenant_id` pre-filtering.",
+          "trap": "Claiming one separate database or index per user scales cleanly to 100,000 tenants."
+        },
+        {
+          "question": "Is post-filtering a security vulnerability if you strip unauthorized docs in Python right before calling the LLM?",
+          "strong_answer": "Strictly speaking it does not leak if stripped deterministically before the LLM sees anything, yet it causes severe availability/recall failure (returning 0 results to smaller tenants). Pre-filtering solves both security and recall.",
+          "trap": "Confusing post-filtering's recall starvation bug with prompt-level filtering."
+        }
+      ],
+      "related_terms": [
+        "Post-Filtering",
+        "HNSW",
+        "pgvector",
+        "Vector Database",
+        "Prompt Injection"
+      ],
+      "visual_key": "pre_filtering",
+      "chapter_slug": "ch07_multitenant_acl_rewriting"
+    },
+    {
+      "slug": "query_rewriting",
+      "term": "Query Rewriting",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "Transforming vague, pronoun-heavy, or multi-turn user messages into self-contained, retrieval-ready search queries before hitting vector or keyword indexes.",
+      "how_it_works_md": "### Why Multi-Turn Chat Breaks Naive RAG\n\nIn Turn 1, a user asks: `Compare Enterprise and Starter SLA uptime`. In Turn 2, they type: `What about its refund policy?`\n\nIf you embed the raw string `What about its refund policy?` directly, the retriever has zero idea what `its` refers to (`Enterprise`, `Starter`, or `Annual Billing`). Worse, BM25 looks purely for `refund` and `policy` across all 20 products.\n\n### Three Production Rewriting Patterns\n\n1. Contextual coreference rewrite: pass the last 2 to 4 conversation turns plus current question to a fast small model (`gpt-4o-mini` / `haiku` / `flash`) to output a standalone query: `Enterprise plan SLA refund policy`.\n2. Multi-query expansion: generate 2 to 3 distinct search angles (user phrasing, domain terminology, keyword form), run parallel searches, and merge results via RRF.\n3. Conditional routing: skip LLM rewriting completely on clean standalone single-turn queries or exact ticket IDs (`ENG-1234`), saving 150 to 300 ms latency and LLM cost.\n\nAlways keep the original user query alongside rewritten variants inside RRF fusion so a bad rewrite cannot wipe out an exact phrase match.",
+      "worked_example_md": "Conversation state:\n- Turn 1: `We are deploying Field Fuel Controller v3 in Texas. Which payment gateway protocol is supported?`\n- Turn 2: `Does it support offline queueing too?`\n\nQuery Rewriter outputs:\n- Rewritten query: `payment gateway offline queueing support Field Fuel Controller v3 Texas`\n- Retrieval runs BOTH the rewritten query (dense + BM25) and original keywords via RRF, lifting Recall@5 from `0.20` (generic `offline queueing` docs) to `1.00` (exact payment gateway spec).",
+      "on_the_job": [
+        "Pass the rewritten query strictly to retrieval, while passing the original conversational user message to the final answer generator so tone stays natural.",
+        "Limit rewrite history context to the last 2 to 4 turns (summarized if long) so old solved topics do not pollute current queries.",
+        "Log `{raw_query, rewritten_query, retrieved_ids}` in traces; many bad chat answers turn out to be overly creative rewrites dropping an exact SKU.",
+        "Gate rewrites with a cheap heuristic (presence of pronouns like `it/that/they`, short follow-ups under 6 words, or multi-turn flag) to avoid paying latency tax on Turn 1."
+      ],
+      "followups": [
+        {
+          "question": "How do you stop a query rewriter from hallucinating facts or changing an exact error code?",
+          "strong_answer": "Keep temperature at `0.0`, instruct the rewriter strictly to resolve pronouns and preserve exact IDs/SKUs verbatim, and fuse results from the original raw query alongside the rewritten query via RRF.",
+          "trap": "Replacing the user's raw query blindly without preserving exact codes or running fallback fusion."
+        },
+        {
+          "question": "How does Query Rewriting differ from HyDE?",
+          "strong_answer": "Query Rewriting clarifies intent and resolves chat pronouns into a crisp standalone question or keyword set. HyDE asks an LLM to invent a full hypothetical answer paragraph and embeds that fake paragraph to match answer-style documents.",
+          "trap": "Treating HyDE and conversational coreference rewriting as identical."
+        }
+      ],
+      "related_terms": [
+        "HyDE",
+        "Hybrid Search",
+        "RRF",
+        "RAG",
+        "TTFT"
+      ],
+      "visual_key": "query_rewriting",
+      "chapter_slug": "ch07_multitenant_acl_rewriting"
+    },
+    {
+      "slug": "rag",
+      "term": "RAG",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Retrieval-Augmented Generation: grounding an LLM in fresh, private, or domain-specific external documents fetched at query time before generating an answer.",
+      "how_it_works_md": "### Open-Book Exam Architecture\n\nPretrained LLMs freeze knowledge at training cutoff and know zero about your company's internal Jira tickets, customer contracts, or yesterday's price change. RAG turns the LLM from a closed-book memorizer into an open-book reader split into two pipelines:\n\n1. Offline Ingestion Pipeline: extract clean text/tables from PDFs, Confluence, or SQL -> chunk with overlap (or parent-child links) -> attach tenant/ACL metadata -> compute embeddings + BM25 index.\n2. Online Query Pipeline: optionally rewrite multi-turn query -> run pre-filtered Hybrid Search (Dense + BM25 fused via RRF) -> refine top 30 to 50 hits with a Cross-Encoder Reranker -> inject top 3 to 6 chunks with source IDs into prompt -> generate grounded answer with inline citations.\n\n### RAG vs Fine-Tuning\n\nUse RAG whenever answers depend on changing facts, verifiable citations, or per-user permissions. Use fine-tuning (or LoRA) to teach consistent output style, specialized domain vocabulary, or compact latency-critical classification, never to memorize mutable database facts.",
+      "worked_example_md": "Customer asks: `What is our SLA credit for a 4-hour outage on Enterprise?`\n\n1. Pre-filtered Hybrid Search pulls `enterprise_sla_2026.pdf` (Section 4.2: `>= 99.9% uptime; 4h downtime triggers 10% monthly credit`).\n2. Prompt forces strict citation (`[Source: enterprise_sla_2026.pdf §4.2]`) and abstention if evidence is missing.\n3. Answer delivers the exact `10%` figure backed by a verifiable link instead of guessing a generic `5%` from pretraining.",
+      "on_the_job": [
+        "Debug RAG failures by splitting Retrieval (`Recall@K`) from Generation (`Groundedness`) before touching prompts.",
+        "Always implement an abstention path (`I do not see that in the provided docs`) when top reranker score falls below a calibrated threshold.",
+        "Return chunk source IDs and page numbers in structured output or UI chips so users can verify every claim in one click."
+      ],
+      "followups": [
+        {
+          "question": "A stakeholder asks to fine-tune Llama on 10,000 internal PDFs so they do not need a vector DB. How do you push back?",
+          "strong_answer": "Fine-tuning cannot enforce per-user ACL permissions, drifts stale the moment a policy updates, offers no exact page citations, and does not guarantee factual recall from weights. RAG solves freshness, access control, and auditability at a fraction of the cost.",
+          "trap": "Agreeing that fine-tuning is a cleaner substitute for knowledge retrieval."
+        },
+        {
+          "question": "What is the first diagnostic step when a RAG bot gives a wrong answer?",
+          "strong_answer": "Inspect the exact retrieved chunks passed into the prompt for that query. If the right chunk never appeared, fix parsing/chunking/hybrid search; if the right chunk was present and ignored, fix prompt grounding, ordering, or model capability.",
+          "trap": "Blindly tweaking system prompt wording without logging retrieved chunks."
+        }
+      ],
+      "related_terms": [
+        "Chunking",
+        "Hybrid Search",
+        "Pre-Filtering",
+        "Recall@K",
+        "Groundedness"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch04_chunking_ingestion"
+    },
+    {
+      "slug": "chunk_overlap",
+      "term": "Chunk Overlap",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Repeating a small trailing slice (typically 10 to 15 percent) of one chunk at the start of the next so facts spanning a split boundary stay intact.",
+      "how_it_works_md": "### Protecting Boundary Sentences\n\nEven with structure-aware splitting, long sections eventually cross the `chunk_size` limit. Without overlap, a qualifier at the end of Chunk 1 (`This discount applies only to annual contracts`) detaches from the discount percentage (`20 percent off`) at the start of Chunk 2.\n\n### Overlap Sweet Spot & Cost Tradeoff\n\n- Typical range: 10 to 15 percent of `chunk_size` (for example 40 to 60 tokens on a 400-token chunk).\n- Too little (0 percent): boundary splits sever conditions, negations, and pronoun references.\n- Too much (40 to 50 percent): nearly doubles total chunk count, inflating vector storage, embedding API spend, and near-duplicate hits occupying multiple top-K slots.\n\n### Sliding-Window Loop Guard\n\nStride is always `step = chunk_size - overlap`. Enforce `0 <= overlap < chunk_size` strictly in code so misconfiguration never creates `step <= 0` and an infinite ingestion loop.",
+      "worked_example_md": "1,000-token policy with `chunk_size = 400` and `overlap = 50` (`12.5%`):\n\n- `step = 400 - 50 = 350`.\n- Chunks: `[0:400]`, `[350:750]`, `[700:1000]` -> 3 chunks total.\n- Tokens `350..400` appear in both Chunk 1 and Chunk 2, keeping any cross-boundary rule whole.\n- If `overlap` jumped to `200` (`50%`), chunk count nearly doubles to 5 (`[0:400], [200:600], [400:800], [600:1000], [800:1000]`), adding 67 percent extra index cost.",
+      "on_the_job": [
+        "Guard `overlap >= chunk_size` with an explicit `ValueError` before running any `while` loop.",
+        "If using Parent-Child Chunking, you need minimal overlap on children because the full parent restores complete continuity anyway.",
+        "Deduplicate overlapping boundary text when merging adjacent retrieved chunks from the same document before sending to the LLM."
+      ],
+      "followups": [
+        {
+          "question": "Why does setting 50 percent chunk overlap often hurt answer quality even though it keeps boundaries intact?",
+          "strong_answer": "Heavy overlap produces near-identical sibling chunks that crowd all top-5 retrieval slots with the same paragraph, starving out the remaining 3 or 4 distinct sections needed to answer multi-part questions.",
+          "trap": "Thinking more overlap always improves recall with zero downside."
+        },
+        {
+          "question": "What happens in Python if `tokens` length is 500, `chunk_size = 100`, and `overlap = 120`?",
+          "strong_answer": "Step size `100 - 120 = -20` pushes the start pointer backward into negative indexes or loops infinitely until the worker times out or runs out of memory appending chunks forever.",
+          "trap": "Missing the `overlap >= chunk_size` boundary bug in coding interviews."
+        }
+      ],
+      "related_terms": [
+        "Chunking",
+        "Parent-Child Chunking",
+        "RAG"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch04_chunking_ingestion"
+    },
+    {
+      "slug": "cosine_similarity",
+      "term": "Cosine Similarity",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "A vector similarity metric measuring the cosine of the angle between two embeddings, isolating semantic direction from vector magnitude.",
+      "how_it_works_md": "### Formula & Geometric Meaning\n\nGiven two vectors `A` and `B` of equal dimension `D`:\n\n`cos(theta) = (A . B) / (||A|| * ||B||)`\n\n- `1.0`: vectors point in the exact same direction (identical meaning).\n- `0.0`: perpendicular (unrelated concepts).\n- `-1.0`: opposite direction.\n\nBecause normalization divides by `||A|| * ||B||`, a 10-word query and a 200-word chunk get compared fairly by topic direction rather than raw magnitude.\n\n### Unit Vectors & Dot Product Equivalence\n\nIf all stored vectors and the query vector are L2-normalized (`||v|| = 1`) once up front, cosine similarity reduces purely to dot product (`A . B`), skipping square roots and divisions during millions of distance checks. Note that in `pgvector`, cosine distance `<=>` equals `1 - cosine_similarity`, so smaller distance (`0.08`) means higher similarity (`0.92`).",
+      "worked_example_md": "Take 2D toy vectors `q = [3, 4]` (`||q|| = 5`) and `d = [6, 8]` (`||d|| = 10`), versus unrelated `u = [-4, 3]` (`||u|| = 5`):\n\n- `cos(q, d) = (3x6 + 4x8) / (5 x 10) = 50 / 50 = 1.0` (exact same direction despite double length).\n- `cos(q, u) = (3x(-4) + 4x3) / (5 x 5) = 0 / 25 = 0.0` (perpendicular).",
+      "on_the_job": [
+        "Always guard against zero-norm vectors (`||A|| == 0 or ||B|| == 0`) to prevent `ZeroDivisionError` or `NaN` scores on empty strings.",
+        "Assert `len(A) == len(B)` before computing dot products so dimension mismatches fail loudly.",
+        "Remember `pgvector` `<=>` returns distance (`1 - cos`), not similarity; check `ORDER BY embedding <=> $1 ASC` before filtering thresholds."
+      ],
+      "followups": [
+        {
+          "question": "When is raw dot product faster than cosine similarity with identical ranking?",
+          "strong_answer": "When every embedding vector is already L2 unit-normalized (`||v|| = 1`), dot product equals cosine similarity mathematically while avoiding norm and division work on every query comparison.",
+          "trap": "Using raw dot product on unnormalized vectors and assuming it equals cosine."
+        },
+        {
+          "question": "Is a cosine similarity of `0.78` universally a good match across all embedding models?",
+          "strong_answer": "No. Different embedding models pack vectors into very different angular cones (anisotropy). A `0.78` on OpenAI `text-embedding-3-small` can be noisy while `0.78` on another model is a strong match. Thresholds must be calibrated per model.",
+          "trap": "Hardcoding `if score > 0.80` blindly when switching embedding providers."
+        }
+      ],
+      "related_terms": [
+        "Embedding",
+        "HNSW",
+        "pgvector",
+        "Vector Database"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "vector_database",
+      "term": "Vector Database",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "A purpose-built storage and indexing engine designed to index high-dimensional embeddings, filter metadata, and execute fast approximate nearest-neighbor search at scale.",
+      "how_it_works_md": "### What a Vector DB Adds Over Raw NumPy\n\nStoring vectors in a Python NumPy array breaks down the moment you need persistence, concurrent writes, deletions, metadata filtering (`tenant_id = B AND updated_at > 2025`), and hybrid BM25 + dense scoring. A vector database (Pinecone, Qdrant, Weaviate, Milvus, or `pgvector` inside Postgres) combines ANN indexes (HNSW/IVF/DiskANN), inverted metadata indexes, replication, and persistence.\n\n### Choosing Architecture: Dedicated vs Integrated\n\n- Integrated (`pgvector` in Postgres): keeps vectors, relational users, permissions, and billing in one ACID database with zero dual-write drift.\n- Dedicated SaaS / cluster (Pinecone, Qdrant): decouples heavy vector RAM scaling from OLTP database CPU, supports serverless namespaces, native sparse+dense hybrid storage, and horizontal sharding beyond tens of millions of vectors.",
+      "worked_example_md": "Decision matrix for a new startup:\n\n- 400,000 support chunks already tied to Postgres `org_id` and `ticket_status` tables: start with `pgvector` (`~1.6 GB` RAM for 1,024-dim float32), zero extra vendor ops, full SQL joins.\n- 80,000,000 multi-modal product vectors needing sub-25 ms p99 across regions and rapid bursts: use Qdrant or Pinecone with quantized HNSW/DiskANN and horizontal shards.",
+      "on_the_job": [
+        "Beware dual-write consistency bugs: if you delete a document in Postgres and crash before deleting from Pinecone, ghost citations remain searchable.",
+        "Always check whether your vector DB handles hybrid sparse+dense vectors natively or needs a separate BM25 engine.",
+        "Size RAM against `vectors x dims x bytes_per_dim x index_overhead` before picking an instance tier."
+      ],
+      "followups": [
+        {
+          "question": "How do you prevent Postgres and an external vector DB from drifting out of sync on edits and deletes?",
+          "strong_answer": "Use the transactional outbox pattern: write the document update and an outbox event inside one Postgres ACID transaction, then let an idempotent background worker sync upserts/deletes to the vector DB with version stamps.",
+          "trap": "Doing two bare sequential network calls (`db.commit()` then `pinecone.delete()`) without retry or reconciliation."
+        },
+        {
+          "question": "What operational pain shows up first when teams adopt a standalone vector DB prematurely at 50k docs?",
+          "strong_answer": "Extra vendor cost, dual-write sync bugs, separate backup/IAM surface, and inability to perform real SQL joins against live permissions without duplicating metadata across two systems.",
+          "trap": "Adding Pinecone by default for 20,000 rows purely out of habit."
+        }
+      ],
+      "related_terms": [
+        "pgvector",
+        "HNSW",
+        "IVF",
+        "Embedding",
+        "Pre-Filtering"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "ivf",
+      "term": "IVF",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Inverted File Index: a clustering-based ANN index that partitions vectors into Voronoi cells during build so queries scan only the nearest `nprobe` clusters instead of the entire dataset.",
+      "how_it_works_md": "### Postal Pin-Code Clustering\n\nIVF runs k-means clustering across a sample of your embeddings to pick `nlist` cluster centroids (for example 1,024 or 4,096 Voronoi cells). Every document vector is assigned to its closest centroid's inverted list.\n\nAt query time, the engine compares your query vector only against the `nlist` centroids (very fast), selects the closest `nprobe` clusters (say `nprobe = 16`), and scans vectors exclusively inside those `16` buckets.\n\n### IVF vs HNSW Tradeoffs\n\n- Memory: IVF adds negligible graph-edge RAM overhead (unlike HNSW's heavy adjacency lists) and pairs naturally with Product Quantization (`IVFPQ`) for massive compression.\n- Speed vs Recall: raising `nprobe` increases recall linearly at the cost of checking more buckets.\n- Drift Sensitivity: if new data shifts distribution heavily after training k-means, clusters become unbalanced and IVF recall drops until you retrain and rebuild.",
+      "worked_example_md": "Suppose `N = 4,000,000` vectors partitioned into `nlist = 2,000` clusters (averaging `2,000` vectors per bucket):\n\n- Query compares against `2,000` centroids.\n- Setting `nprobe = 20` scans `20 x 2,000 = 40,000` vectors (`1%` of the corpus), achieving ~100x speedup over brute force.\n- Increasing `nprobe` from `20` to `80` rescues boundary neighbors sitting near cluster edges while scanning `4%` of vectors.",
+      "on_the_job": [
+        "Set `nlist` roughly around `sqrt(N)` to `4 * sqrt(N)` (for example `1,000` to `4,000` for 1M vectors) as a practical baseline.",
+        "Never build an `IVFFlat` index in `pgvector` on an empty table before inserting rows; k-means on zero rows creates useless clusters.",
+        "Re-index periodically on high-churn tables where new topic clusters emerge after initial training."
+      ],
+      "followups": [
+        {
+          "question": "What happens if a query sits right on the boundary between two IVF Voronoi cells and `nprobe = 1`?",
+          "strong_answer": "With `nprobe = 1`, the true nearest neighbor sitting 1 millimeter across the boundary inside the adjacent cell gets completely missed. Raising `nprobe` to 10 to 50 checks neighboring cells and restores recall.",
+          "trap": "Claiming `nprobe = 1` guarantees exact nearest neighbors inside that region."
+        },
+        {
+          "question": "Why did `pgvector` users largely move from `IVFFlat` to `HNSW` for interactive apps?",
+          "strong_answer": "HNSW needs no pre-populated training step, resists distribution drift during incremental inserts, and delivers significantly better speed-recall curves when memory allows.",
+          "trap": "Saying IVF is unusable in production (it remains valuable at huge scale with quantization when RAM is tight)."
+        }
+      ],
+      "related_terms": [
+        "HNSW",
+        "pgvector",
+        "Vector Database",
+        "Embedding"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "pgvector",
+      "term": "pgvector",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "An open-source PostgreSQL extension that stores vector columns alongside relational rows, supporting HNSW/IVFFlat ANN indexes, ACID transactions, and native SQL joins.",
+      "how_it_works_md": "### Vectors Inside Your Relational Ledger\n\n`pgvector` adds a `vector(D)` (plus `halfvec` for 16-bit floats and `bit` for binary quantization) data type directly to PostgreSQL tables. One row can hold `chunk_id`, `tenant_id`, `doc_version`, `updated_at`, `tsvector` (for keyword search), and `embedding vector(1536)` side by side.\n\n### Why Teams Choose pgvector\n\n1. ACID consistency: inserting or deleting a document and its vectors commits atomically in one transaction with zero ghost chunks.\n2. Native SQL joins: filter by live `subscriptions.status = 'active'` or complex multi-table RBAC rules without duplicating relational state into an external SaaS.\n3. Operational simplicity: existing RDS/Cloud SQL backups, connection pools, and VPC firewalls already work.\n\n### Scaling Limits & Caveats\n\nUp to a few million (or tens of millions with `halfvec` + HNSW tuned on high-RAM instances), `pgvector` is tough to beat. Above that, sharing heavy vector RAM with transactional OLTP Postgres workloads can cause buffer-cache eviction, where dedicated vector engines shine.",
+      "worked_example_md": "Typical hybrid SQL query pattern in Postgres:\n\n1. Create HNSW cosine index: `CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);`\n2. Run `SET LOCAL hnsw.ef_search = 100;` and `SET LOCAL hnsw.iterative_scan = relaxed_order;` (pgvector 0.8+) inside the transaction.\n3. Select top 30 dense hits `WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY embedding <=> $2 LIMIT 30` and fuse via RRF with a `tsvector` / `pg_search` CTE.",
+      "on_the_job": [
+        "Use `halfvec(1536)` (2 bytes/dim) when indexing larger corpora in Postgres to cut HNSW index RAM in half with minimal recall loss.",
+        "Always check `EXPLAIN (ANALYZE, BUFFERS)` on filtered vector queries; missing iterative scan or stale table stats can cause silent empty results or accidental seq scans.",
+        "Ensure `maintenance_work_mem` is raised (for example `2GB`) during `CREATE INDEX ... USING hnsw` so index builds stay in memory instead of crawling on disk."
+      ],
+      "followups": [
+        {
+          "question": "How do you defend choosing `pgvector` vs Pinecone in a system design interview without sounding biased?",
+          "strong_answer": "Anchor on scale, ops, and consistency: up to ~5 to 20M vectors when Postgres is already your system of record, `pgvector` eliminates dual-write sync bugs and enables transactional RBAC joins. Beyond tens of millions of vectors or bursty multi-region workloads, decoupling vector compute into Pinecone/Qdrant protects OLTP database stability.",
+          "trap": "Claiming `pgvector` cannot scale past 10k rows or claiming Pinecone is always pointless."
+        },
+        {
+          "question": "What happens to `pgvector` HNSW query latency when the index grows larger than available `shared_buffers` + OS page cache?",
+          "strong_answer": "Random graph-traversal pointer hops spill onto NVMe/EBS disk IOPS, causing latency to jump 10x to 50x overnight. Sizing RAM for the HNSW index or switching to `halfvec` / binary quantization fixes it.",
+          "trap": "Only checking CPU utilization while ignoring memory working-set fit."
+        }
+      ],
+      "related_terms": [
+        "Vector Database",
+        "HNSW",
+        "IVF",
+        "Cosine Similarity",
+        "Pre-Filtering"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch05_embeddings_ann_hnsw"
+    },
+    {
+      "slug": "hybrid_search",
+      "term": "Hybrid Search",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Running dense semantic vector search and sparse lexical keyword search (BM25) in parallel, then merging both ranked lists to cover both natural phrasing and exact identifiers.",
+      "how_it_works_md": "### Covering Each Retriever's Blind Spot\n\nNeither dense vectors nor BM25 is complete alone:\n- Dense vectors excel at synonyms and intent (`how do I cancel my plan` -> `Subscription Termination`), yet blur rare SKUs, part numbers, names, and error codes (`ERR_504_GW`).\n- BM25 excels at exact token hits (`ERR_504_GW`, `Section 80C`), yet misses completely when user phrasing uses different words than the document.\n\n### The Standard Production Pipeline\n\n1. Dispatch dense ANN search (`top 30`) and BM25 search (`top 30`) concurrently under the exact same tenant/ACL pre-filter.\n2. Merge the two lists using Reciprocal Rank Fusion (`RRF`, `k = 60`), avoiding raw score addition.\n3. Feed the top 30 to 50 fused candidates into a Cross-Encoder Reranker to select the final top 5 chunks.\n\nEvaluating Recall@K separately for dense-only, BM25-only, and hybrid quickly reveals which query categories gain most.",
+      "worked_example_md": "Support query: `Error AUTH-1003 when refreshing mobile token`\n\n- Dense top 3: `[token_refresh_guide (0.85), oauth_overview (0.81), mobile_login_faq (0.78)]` (misses the exact `AUTH-1003` hotfix note).\n- BM25 top 3: `[auth_1003_runbook (21.4), mobile_login_faq (6.2), token_refresh_guide (5.1)]`.\n- Hybrid RRF (`k=60`) elevates `auth_1003_runbook` and `token_refresh_guide` into the top 2 slots, giving the LLM both the exact error fix and surrounding refresh context.",
+      "on_the_job": [
+        "Verify that BOTH dense and BM25 branches apply identical tenant/ACL metadata filters; leaking an unfiltered BM25 branch is a real production security bug.",
+        "Run both branches asynchronously (`asyncio.gather`) so hybrid retrieval latency equals `max(t_dense, t_bm25)` rather than their sum.",
+        "Keep both branches logged separately in evals so you can catch if BM25 index ingestion silently fell behind vector ingestion."
+      ],
+      "followups": [
+        {
+          "question": "Why should you never run Hybrid Search without a rank-fusion or normalization step?",
+          "strong_answer": "Dense cosine stays inside `[0, 1]` while BM25 routinely hits `15` to `35`. Adding them directly lets BM25 drown out dense matches on almost every query. RRF resolves scale mismatch cleanly using rank order.",
+          "trap": "Averaging raw cosine and raw BM25 scores `(cos + bm25) / 2`."
+        },
+        {
+          "question": "Can learned sparse models like SPLADE replace BM25 inside Hybrid Search?",
+          "strong_answer": "SPLADE learns synonym expansions inside sparse token weights and works well, yet classic BM25 remains simpler, zero-GPU at query time, deterministic on brand-new unseen SKUs, and natively supported across Postgres and search engines.",
+          "trap": "Assuming SPLADE solves unseen out-of-vocabulary part numbers better than BM25."
+        }
+      ],
+      "related_terms": [
+        "BM25",
+        "RRF",
+        "Embedding",
+        "Cross-Encoder Reranker",
+        "Recall@K"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch06_hybrid_rrf_rerank"
+    },
+    {
+      "slug": "post_filtering",
+      "term": "Post-Filtering",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Fetching global top-K nearest-neighbor matches across all tenants first and discarding unauthorized records afterward, creating severe recall starvation for smaller tenants.",
+      "how_it_works_md": "### How Post-Filtering Breaks in Multi-Tenant Search\n\nIn a naive implementation, application code queries `vector_db.search(query_vec, top_k=10)` globally across the whole index, and then filters the returned list in Python: `[doc for doc in hits if doc.tenant_id == current_tenant]`.\n\n### Why It Fails in Practice\n\n1. Recall Starvation: if Tenant A uploads 95 percent of your corpus (say 950,000 generic support articles) and Tenant B uploads 5,000 articles, a global `top_k = 10` search frequently returns 10 Tenant A rows. After post-filtering in Python, Tenant B gets `0` results and sees `No information found` even though relevant Tenant B docs exist.\n2. Wasted Rerank & I/O: fetching `top_k = 500` as an ad-hoc workaround wastes network bandwidth and still fails whenever a huge tenant fills slots 1 through 500.\n\nAlways replace post-filtering with database-level pre-filtering (`WHERE tenant_id = ...`), namespaces, or iterative filtered ANN scans.",
+      "worked_example_md": "Suppose `Tenant A` owns `96` of the top `100` semantic matches for `annual leave policy`, and `Tenant B` owns `4` exact matches sitting at global ranks `42, 58, 71, 89`.\n\n- Post-filter with `top_k = 10`: retrieves global ranks `1..10` (all `Tenant A`), discards all 10 in Python -> Tenant B gets `0 / 10` chunks (`0% Recall@10`).\n- Pre-filter inside index (`tenant_id = 'B'`): retrieves all `4` Tenant B chunks -> `100% Recall@10`.",
+      "on_the_job": [
+        "Audit legacy RAG codebases specifically for `if doc.org_id == user.org_id` loops running AFTER `.similarity_search(k=...)`.",
+        "If an external API lacks native pre-filtering on a secondary field (like live external ACL check), over-fetch with bounded headroom + fallback loop while keeping `tenant_id` pre-filtered in the DB.",
+        "Add an automated multi-tenant test where Tenant A has 100x more documents than Tenant B and assert Tenant B still gets `Recall@5 == 1.0`."
+      ],
+      "followups": [
+        {
+          "question": "If you increase `top_k` from 10 to 100 before post-filtering, does that permanently solve the problem?",
+          "strong_answer": "No, it only hides the bug until a large tenant grows 10x larger or shares similar generic headings (`Onboarding`, `Pricing`), pushing small tenants past rank 100 again while making every query slower.",
+          "trap": "Recommending `top_k = 100` + Python filter as a permanent multi-tenant fix."
+        },
+        {
+          "question": "When is post-filtering ever acceptable?",
+          "strong_answer": "Only as a final secondary check for ultra-rare dynamic rules that cannot be indexed (for example real-time row-level external permission re-validation), AFTER coarse `tenant_id` pre-filtering has already isolated the tenant's corpus.",
+          "trap": "Using post-filtering as your primary tenant isolation boundary."
+        }
+      ],
+      "related_terms": [
+        "Pre-Filtering",
+        "HNSW",
+        "Vector Database",
+        "Recall@K"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch07_multitenant_acl_rewriting"
+    },
+    {
+      "slug": "hyde",
+      "term": "HyDE",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Hypothetical Document Embeddings: prompting an LLM to draft a plausible fake answer paragraph and embedding that draft to match real encyclopedia-style passages better than a short question.",
+      "how_it_works_md": "### Bridging Question-to-Answer Vocabulary Gap\n\nUsers type crisp 6-word questions (`how do banks settle cross-border wires?`), while your knowledge base stores long, formal 200-word explanations filled with domain terms (`SWIFT MT103`, `nostro account`, `correspondent settlement`). Dense embeddings sometimes see weak overlap between short interrogatives and long declarative prose.\n\nHyDE inserts a small LLM step before embedding: it generates a 1-paragraph hypothetical textbook answer (`Do not verify facts; write how an answer looks`), embeds that draft answer (optionally averaging with the raw query embedding), and searches your real vector DB. Crucially, the fake draft is discarded immediately after search and NEVER shown to the user or passed as evidence to the final LLM.\n\n### Latency & Hallucination Traps\n\n1. Extra latency: generating a 100-token fake answer adds 300 to 800 ms to Time To First Token.\n2. Exact-ID corruption: on SKU, ticket, or error-code lookups (`PFDEV-402`, `AUTH-1003`), HyDE often invents plausible-looking wrong codes or wrong module names that actively pull vector search away from the right document.",
+      "worked_example_md": "User asks: `Why do database backups slow down right at midnight?`\n\n- Raw query lacks words like `checkpoint`, `I/O contention`, `autovacuum`, or `snapshot lock`.\n- HyDE drafts: `Midnight backup spikes often stem from disk I/O contention overlapping with scheduled cron jobs, WAL checkpoints, or snapshot copy-on-write overhead.`\n- Embedding this draft lands directly next to the real SRE runbook titled `Resolving Scheduled Snapshot I/O Contention`.",
+      "on_the_job": [
+        "Never skip BM25 + raw query fusion when testing HyDE; run HyDE conditionally only when initial retrieval confidence is low or questions are broad conceptual queries.",
+        "Measure TTFT budget carefully: adding 500 ms before retrieval even starts can make streaming chat feel sluggish.",
+        "Never include the hypothetical HyDE paragraph inside the final generation prompt, or the LLM will treat its own hallucinated draft as retrieved truth."
+      ],
+      "followups": [
+        {
+          "question": "Why should you disable HyDE on queries containing exact SKUs, customer IDs, or error codes?",
+          "strong_answer": "An LLM generating a hypothetical answer for an internal error code it has never seen will guess wrong details or generic boilerplate, polluting the embedding while BM25 + raw query already handles exact identifiers far better and faster.",
+          "trap": "Applying HyDE unconditionally to every incoming RAG query."
+        },
+        {
+          "question": "Could HyDE cause hallucinations in the final answer?",
+          "strong_answer": "Only if an engineer accidentally appends the hypothetical draft into the final generator context! Used properly, HyDE drives only the search vector and gets thrown away before real retrieved chunks enter the final prompt.",
+          "trap": "Thinking HyDE passes the fake draft directly to the user."
+        }
+      ],
+      "related_terms": [
+        "Query Rewriting",
+        "Embedding",
+        "Hybrid Search",
+        "TTFT"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch07_multitenant_acl_rewriting"
+    },
+    {
+      "slug": "golden_dataset",
+      "term": "Golden Dataset",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "A curated, version-controlled evaluation set of real representative inputs paired with verified expected document IDs and reference answers used to catch regressions objectively.",
+      "how_it_works_md": "### Replacing Vibes With Repeatable Signal\n\nChanging a chunk size, switching embedding models, or tweaking a prompt on vibes (`looks better on these 3 examples!`) causes silent regressions across edge cases. A Golden Dataset stores 50 to 200+ versioned test cases in JSON/SQLite containing:\n- `query` (plus optional conversation history and `tenant_id`),\n- `expected_doc_ids` (or graded relevance labels `{doc_id: 3}` for NDCG),\n- `expected_facts` / checklist assertions for generation,\n- `category` tags (`exact_sku`, `multi_turn`, `unanswerable`, `adversarial_acl`).\n\n### Bootstrapping From Zero on Day 1\n\nYou do not need 10,000 labeled rows before shipping. Start with 40 to 60 cases sourced from real support tickets, SME-written edge cases, and synthetic LLM-generated Q&A pairs reviewed by a human. Every single production bug you fix becomes a permanent new regression test in the golden set.",
+      "worked_example_md": "A team tweaks `chunk_size` from `400` to `1,200` tokens.\n\n- Manual spot-check of 3 broad questions looks great.\n- Running the 80-row Golden Dataset in CI reveals `exact_sku` Recall@5 dropped from `0.94` to `0.68` and `unanswerable` abstention fell by `12%`.\n- CI blocks the merge before customers ever notice.",
+      "on_the_job": [
+        "Include 15 to 20 percent negative / unanswerable queries in your golden set so you measure false-positive hallucinations, not just happy-path hits.",
+        "Keep a held-out validation split separate from prompt-tuning examples so engineers do not overfit prompts to the test set.",
+        "Automate golden-set runs in CI on retrieval/prompt changes with clear delta gates (for example fail if `Recall@5` drops `> 0.03`)."
+      ],
+      "followups": [
+        {
+          "question": "What goes wrong if you build a 100-percent synthetic golden dataset purely with an LLM and zero human review?",
+          "strong_answer": "Synthetic LLM questions often use the exact wording of the source chunk, making retrieval look artificially easy (`Recall@5 = 0.99`) while missing messy real-user typos, slang, multi-turn pronouns, and unanswerable questions.",
+          "trap": "Trusting unreviewed synthetic Q&A as proof of production readiness."
+        },
+        {
+          "question": "How do you prevent a golden dataset from going stale as company docs evolve?",
+          "strong_answer": "Treat golden sets as living versioned artifacts: link expected facts to `doc_id` + section anchors, flag broken doc references in CI when source docs delete/change, and continuously promote real production thumbs-down failures.",
+          "trap": "Creating one spreadsheet at launch and never updating it for a year."
+        }
+      ],
+      "related_terms": [
+        "Recall@K",
+        "MRR",
+        "NDCG@K",
+        "Groundedness",
+        "LLM-as-a-Judge"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch12_evals_golden_retrieval"
+    },
+    {
+      "slug": "recall_at_k",
+      "term": "Recall@K",
+      "category": "RAG & Retrieval",
+      "tier": "flagship",
+      "summary": "The fraction of all truly relevant documents for a query that successfully appear anywhere inside the top K retrieved results.",
+      "how_it_works_md": "### Isolating Search Failures From LLM Hallucinations\n\nWhen a RAG system outputs a wrong answer, blaming the LLM prompt first wastes weeks if the right document never reached the prompt. `Recall@K` directly measures retrieval coverage:\n\n`Recall@K = |Retrieved[:K] intersect Relevant| / |Relevant|`\n\nNotice the denominator is the total number of truly relevant documents for that query, NOT `K`. If 2 pages hold the answer and your top-5 results contain 1 of them, `Recall@5 = 1 / 2 = 0.50` (even though `K = 5`).\n\n### Choosing Which `K` to Track\n\n- Track `Recall@50` (or `Recall@30`) for Stage 1 Hybrid Retrieval to verify your bi-encoder + BM25 actually pulls the needle into the Stage 2 candidate pool.\n- Track `Recall@5` (after reranking) to verify the right evidence reaches the final LLM prompt.\n\nIf `Recall@5` is `0.95` yet answer quality is poor, your retriever is healthy and you should debug generation, prompt grounding, or Lost in the Middle.",
+      "worked_example_md": "Query: `Compare GST rules on SaaS exports vs domestic B2B`\n\n- Golden relevant docs (`|Relevant| = 2`): `{doc_export_gst, doc_domestic_gst}`.\n- System returns top 5: `[doc_faq, doc_domestic_gst, doc_invoice, doc_pricing, doc_refund]`.\n- Only `doc_domestic_gst` appeared inside top 5 (`1` hit out of `2` relevant).\n- `Recall@5 = 1 / 2 = 0.50` (50 percent).\n- Even if the LLM writes a fluent answer, it will miss or guess export GST rules because retrieval dropped `doc_export_gst`.",
+      "on_the_job": [
+        "Always pair `Recall@K` with a ranking metric like `MRR` or `NDCG@K`, because `Recall@10` treats rank 1 and rank 10 identically even though LLMs attend much better to rank 1.",
+        "Measure `Recall@30` before reranking and `Recall@5` after reranking so you immediately pinpoint whether Stage 1 search or Stage 2 reranking caused a miss.",
+        "Gate ingestion/chunking/embedding PRs on `Recall@5` over your golden dataset (for example block merge if it drops more than `0.03`)."
+      ],
+      "followups": [
+        {
+          "question": "If `Recall@5` is `0.94` and `Groundedness` is `0.41`, what should your team fix first?",
+          "strong_answer": "Fix the generation layer (prompt grounding, citation constraints, temperature, or model tier). A `0.94` Recall@5 proves the right evidence is already arriving inside the prompt, yet the LLM is inventing unsupported claims.",
+          "trap": "Spending another sprint tuning chunk overlap or HNSW `ef_search` when Recall@5 is already above 90 percent."
+        },
+        {
+          "question": "Can `Recall@5` ever exceed `Precision@5`? How do they differ?",
+          "strong_answer": "Yes! If there is `1` relevant document and your top 5 results include it plus `4` irrelevant distractors, `Recall@5 = 1/1 = 1.0`, while `Precision@5 = 1/5 = 0.20`. Recall asks 'did we find all needed facts?'; precision asks 'how clean is the top-K list?'",
+          "trap": "Dividing Recall@K by `K` instead of dividing by `|Relevant|`."
+        }
+      ],
+      "related_terms": [
+        "Golden Dataset",
+        "MRR",
+        "NDCG@K",
+        "Groundedness",
+        "Cross-Encoder Reranker"
+      ],
+      "visual_key": "recall_at_k",
+      "chapter_slug": "ch12_evals_golden_retrieval"
+    },
+    {
+      "slug": "mrr",
+      "term": "MRR",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Mean Reciprocal Rank: averages 1 divided by the rank position of the very first relevant document across a set of queries, measuring how near the top the best answer lands.",
+      "how_it_works_md": "### Why Position Matters for LLMs\n\nTwo retrievers can both achieve `Recall@5 = 1.0` while behaving very differently in production: Retriever A puts the exact answer at Rank 1, while Retriever B buries it at Rank 5 under four noisy distractors. Putting distractions first hurts LLM focus and breaks tight top-3 cutoffs.\n\n### Formula\n\nFor each query `q`, find `rank_q`, the 1-based position of the FIRST relevant document in the retrieved list:\n- Rank 1 -> `RR = 1/1 = 1.00`\n- Rank 2 -> `RR = 1/2 = 0.50`\n- Rank 4 -> `RR = 1/4 = 0.25`\n- Not found in top K -> `RR = 0.00`\n\n`MRR` is simply the average of `RR` across all `Q` queries in your golden dataset.\n\n### Main Limitation\n\nMRR stops looking after the very first relevant document. If a comparison question needs TWO documents (Policy A and Policy B), MRR gives `1.0` even when Policy B is completely missing, which is why you always pair MRR with Recall@K or NDCG@K.",
+      "worked_example_md": "Across 3 golden queries (expected relevant docs in braces):\n\n1. Query 1 `{d1}` -> returns `[d1, d2, d3]` -> first hit at rank `1` -> `RR = 1.0`.\n2. Query 2 `{d4}` -> returns `[d2, d9, d4]` -> first hit at rank `3` -> `RR = 1/3 = 0.333`.\n3. Query 3 `{d7}` -> returns `[d1, d7, d8]` -> first hit at rank `2` -> `RR = 1/2 = 0.50`.\n\n`MRR = (1.0 + 0.333 + 0.50) / 3 = 0.611`.",
+      "on_the_job": [
+        "Use MRR as your primary before/after gauge when adding a Cross-Encoder Reranker: rerankers often keep Recall@20 flat while jumping MRR from `0.55` to `0.84`.",
+        "Never use MRR alone for multi-hop or comparison queries that require 2+ distinct source documents to answer correctly.",
+        "Track MRR at fixed cutoff `K` (often `MRR@10`) so rank 85 does not silently pretend to be a good user experience."
+      ],
+      "followups": [
+        {
+          "question": "A query requires 3 separate documents to answer. Your retriever puts Doc 1 at rank 1 and misses Docs 2 and 3. What are Recall@5 and Reciprocal Rank?",
+          "strong_answer": "Reciprocal Rank is `1.0` (because the first relevant hit landed at rank 1), whereas `Recall@5` is `1/3 = 0.333`. This shows why relying purely on MRR misses multi-document synthesis failures.",
+          "trap": "Assuming `MRR = 1.0` means every needed document was retrieved."
+        },
+        {
+          "question": "What is the biggest difference between MRR and NDCG@K?",
+          "strong_answer": "MRR only rewards the position of the single first binary hit, whereas NDCG@K evaluates ALL relevant documents up to K and supports graded relevance scores (such as 3 = exact answer, 1 = partial context).",
+          "trap": "Using MRR on graded 0/1/2/3 human labels without realizing MRR discards non-first items and relevance grades."
+        }
+      ],
+      "related_terms": [
+        "Recall@K",
+        "NDCG@K",
+        "Golden Dataset",
+        "Cross-Encoder Reranker"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch12_evals_golden_retrieval"
+    },
+    {
+      "slug": "ndcg_at_k",
+      "term": "NDCG@K",
+      "category": "RAG & Retrieval",
+      "tier": "structured",
+      "summary": "Normalized Discounted Cumulative Gain: a ranking metric that evaluates all top-K results using graded relevance scores and logarithmic position decay, normalized against an ideal ordering.",
+      "how_it_works_md": "### Graded Relevance Beyond Yes/No\n\nIn real search, documents are rarely purely right or wrong. One chunk holds the exact tax table (`grade = 3`), another summarizes related rules (`grade = 2`), another mentions the keyword briefly (`grade = 1`), and others are irrelevant (`grade = 0`).\n\n### Step-by-Step Math Intuition\n\n1. Cumulative Gain + Discount (`DCG@K`): each item at 1-based rank `i` adds `rel_i / log2(i + 1)` (or `(2^rel_i - 1) / log2(i + 1)` in exponential form). Dividing by `log2(i + 1)` smoothly penalizes pushing great docs down to ranks 4 or 5.\n2. Ideal Ordering (`IDCG@K`): sort all known relevant items for that query by descending `rel` and compute the maximum possible DCG.\n3. Normalize (`NDCG@K = DCG@K / IDCG@K`): yields a clean `[0.0, 1.0]` score regardless of how many relevant documents a query happens to have, making cross-query averaging fair.",
+      "worked_example_md": "Assume 3 docs with graded labels `d1: 3`, `d2: 2`, `d3: 0`, and we compute `NDCG@3` using `rel_i / log2(i + 1)`:\n\n- Ideal order `[d1(3), d2(2), d3(0)]`: `IDCG = 3/log2(2) + 2/log2(3) + 0 = 3/1 + 2/1.585 = 4.262`.\n- Actual order `[d3(0), d2(2), d1(3)]`: `DCG = 0 + 2/1.585 + 3/2.0 = 1.262 + 1.500 = 2.762`.\n- `NDCG@3 = 2.762 / 4.262 = 0.648` (penalized cleanly for putting the irrelevant doc first and the grade-3 gold doc third).",
+      "on_the_job": [
+        "Use `NDCG@K` when tuning Cross-Encoder Rerankers or RRF weights across graded SME labels (`0/1/2/3`).",
+        "Keep the gain formula consistent (`linear rel_i` vs `exponential 2^rel_i - 1`) across baseline and candidate eval runs so scores remain comparable.",
+        "Beware unjudged documents: if a new retriever pulls a genuinely helpful doc that lacked a human label in your old golden set, it defaults to `rel = 0` unless human annotators label new top hits."
+      ],
+      "followups": [
+        {
+          "question": "Why divide `DCG` by `IDCG` instead of averaging raw `DCG` across queries?",
+          "strong_answer": "A query with 5 relevant grade-3 docs has a much higher raw DCG ceiling than a query with only 1 relevant doc. Dividing by `IDCG` scales every query onto `[0, 1]` so easy multi-doc queries do not drown out specific single-doc queries.",
+          "trap": "Averaging raw unnormalized DCG scores across a diverse golden set."
+        },
+        {
+          "question": "What happens to `NDCG@5` if you switch from binary `{0, 1}` labels to graded `{0, 1, 2, 3}` labels?",
+          "strong_answer": "NDCG becomes much sharper at distinguishing a retriever that places a partial summary #1 and the exact table #4 from one that places the exact table #1, which binary labels treat as a tie.",
+          "trap": "Saying NDCG only works with graded labels (it handles binary `{0, 1}` too, though its main power shines with graded relevance)."
+        }
+      ],
+      "related_terms": [
+        "Recall@K",
+        "MRR",
+        "Golden Dataset",
+        "Cross-Encoder Reranker"
+      ],
+      "visual_key": null,
+      "chapter_slug": "ch12_evals_golden_retrieval"
+    }
+  ]
+}

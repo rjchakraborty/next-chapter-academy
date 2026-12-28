@@ -1,0 +1,685 @@
+{
+  "deep_dives": [
+    {
+      "slug": "ohms_law",
+      "term": "Ohm's Law",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "Ohm's Law (`V = I * R`) relates voltage across a conductor, current flowing through it, and resistance opposing that flow, forming the first sanity check for every LED, sensor, trace, and power rail on a robot.",
+      "how_it_works_md": "### 1. Water-pipe intuition for V, I, and R\nThink of voltage (`V`, volts) as water pressure pushing charge through a pipe, current (`I`, amps) as the flow rate of charge per second, and resistance (`R`, ohms) as how narrow the pipe is. Doubling pressure across the same pipe doubles flow; doubling resistance halves flow.\n\n### 2. Three equivalent rearrangements\nUse `V = I * R` to find voltage drop across a sense resistor or wire, `I = V / R` to check whether a load exceeds a GPIO pin or regulator limit, and `R = V / I` to pick a current-limiting resistor for an LED or base/gate path.\n\n### 3. Combine with power dissipation\nOnce you know `V` and `I`, always check heat with `P = V * I = I^2 * R = V^2 / R`. A tiny 1/8 W (`0.125 W`) resistor obeys Ohm's Law happily right up until it overheats and drifts or opens.\n\n### 4. Where Ohm's Law stops being linear\nDiodes, LEDs, MOSFETs, and DC motors are non-ohmic: their effective resistance changes with voltage, temperature, or shaft load. For LEDs, subtract forward voltage `V_f` first and apply Ohm's Law only to the series resistor.",
+      "worked_example_md": "```text\n# Sizing a red LED current-limiting resistor on a 3.3 V ESP32 GPIO\nSupply V_gpio = 3.3 V\nRed LED V_f   = 2.0 V\nTarget I      = 10 mA = 0.010 A\n\nV_r = V_gpio - V_f = 3.3 - 2.0 = 1.3 V\nR   = V_r / I      = 1.3 / 0.010 = 130 ohm (pick standard 150 ohm)\n\n# Actual current with 150 ohm:\nI_actual = 1.3 / 150 = 8.67 mA (safe under typical 12 mA GPIO recommendation)\nP_r      = 1.3 * 0.00867 = 0.011 W (11 mW, tiny vs 0.25 W resistor rating)\n\n# Compare 5 V rail into a 0.1 ohm shunt carrying 2.0 A motor current:\nV_drop = 2.0 * 0.1 = 0.20 V\nP_shunt = 2.0^2 * 0.1 = 0.40 W (needs >= 1 W resistor, not 0.25 W!)\n```",
+      "on_the_job": [
+        "Before powering any new circuit, calculate `I = V / R` for every LED, pull-up, and shunt resistor so you never overload a 3.3 V MCU pin or burn a 1/4 W part.",
+        "Measure cable and PCB trace resistance on high-current motor rails: `0.2 ohm` across 5 A drops a full `1.0 V` and steals torque before power even reaches the driver.",
+        "Remember that ohmmeter resistance checks only work on powered-off circuits; measuring ohms on a live rail corrupts readings and can damage the meter."
+      ],
+      "followups": [
+        {
+          "question": "If you connect a red LED directly to a 3.3 V ESP32 pin without a series resistor, why can it burn out even though 3.3 V is low?",
+          "strong_answer": "An LED is a diode with a roughly constant forward drop (~2.0 V) and very low dynamic resistance above it. The remaining 1.3 V drops across tiny internal wire and driver resistances, driving far more than 20 mA until either the LED or the GPIO output transistor overheats.",
+          "trap": "Saying 3.3 V is small enough that low-voltage LEDs do not need resistors."
+        },
+        {
+          "question": "Why does a 0.1 ohm current-sense resistor run hot at 3 A even though its resistance is tiny?",
+          "strong_answer": "Power grows with the square of current: `P = I^2 * R = 9 * 0.1 = 0.9 W`. Even a small resistance dissipates nearly a watt at 3 A, which exceeds a standard 0.125 W or 0.25 W SMD part.",
+          "trap": "Assuming lower ohms automatically means negligible heat."
+        }
+      ],
+      "related_terms": ["Forward Voltage", "Power Dissipation", "Kirchhoff's Laws", "Voltage Divider"],
+      "visual_key": "rob_dd_ohms_law",
+      "chapter_slug": "rob_ch01_l01"
+    },
+    {
+      "slug": "voltage_divider",
+      "term": "Voltage Divider",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "A voltage divider uses two series resistors (`R1` top, `R2` bottom) to scale a higher DC voltage down to a predictable fraction `Vout = Vin * R2 / (R1 + R2)` for ADC sensing or logic reference.",
+      "how_it_works_md": "### 1. Resistor ratio sets the tap voltage\nCurrent flows straight through `R1` and `R2` in series (`I = Vin / (R1 + R2)`). The midpoint node sits at `Vout = Vin * R2 / (R1 + R2)`. If `R1 == R2`, `Vout` is exactly half of `Vin`.\n\n### 2. Source impedance and loading error\nA real ADC input or sensor load draws current in parallel with `R2`. That lowers the effective bottom resistance (`R2 || R_load`) and makes `Vout` sag below your unloaded calculation. The divider behaves accurately only when `R_load >> R2` (roughly 10x to 100x larger) or when buffered by an op-amp.\n\n### 3. Balancing quiescent drain vs ADC accuracy\nVery high resistor values (like `1 M ohm`) save battery drain but create high source impedance that slows charging of the ADC sample-and-hold capacitor, causing noisy or cross-talking readings. On ESP32 battery monitors, `100 k ohm` and `100 k ohm` plus a small `100 nF` filter cap to ground hits a clean sweet spot.\n\n### 4. Never power heavy loads with a divider\nA resistive divider is strictly for signals and references, never as a voltage regulator for a Wi-Fi module, servo, or motor. The moment load current jumps, `Vout` collapses and `R1` wastes heat.",
+      "worked_example_md": "```text\n# Scaling a 12.6 V max 3S Li-ion battery pack into a 3.3 V ADC (target <= 3.0 V)\nPick R1 = 100 k ohm (top), R2 = 30 k ohm (bottom)\n\nUnloaded Vout = 12.6 * (30k / (100k + 30k)) = 12.6 * 0.2308 = 2.91 V (safe!)\nQuiescent I   = 12.6 / 130k = 96.9 uA (minimal battery drain)\n\n# Now see what happens if a heavy 10 k ohm load taps Vout:\nR2_eff = (30k * 10k) / (30k + 10k) = 7.5 k ohm\nLoaded Vout = 12.6 * (7.5k / 107.5k) = 0.88 V (70% collapse!)\n```",
+      "on_the_job": [
+        "Always check worst-case max voltage (e.g., 4.2 V/cell on a full pack, 14.4 V on a charging 12 V rail) with a 10% safety margin below the MCU ADC ceiling.",
+        "Add a `10 nF` to `100 nF` capacitor across `R2` when reading slow battery voltages through high-value resistors so the ADC sampling cap charges cleanly without sag.",
+        "Use a dedicated buck or LDO regulator instead of a divider whenever a downstream block draws more than a few microamps or changes load dynamically."
+      ],
+      "followups": [
+        {
+          "question": "Why can you not use a 5 V-to-3.3 V resistor divider to power an ESP32 module?",
+          "strong_answer": "An ESP32 draws spikes of 200 mA to 400 mA during Wi-Fi transmit and far less while idle. Because a divider's output depends directly on load resistance, the rail voltage would swing wildly and brown out the chip immediately during transmit bursts.",
+          "trap": "Picking two small resistors and assuming the ratio holds fixed regardless of current drawn."
+        },
+        {
+          "question": "What goes wrong when you build a battery divider with two 10 M ohm resistors to minimize drain?",
+          "strong_answer": "The Thevenin impedance (`5 M ohm`) is far too high for typical SAR ADC inputs and leakage currents. The ADC sample-and-hold capacitor fails to settle inside the sampling window, yielding drifted, noisy, or previous-channel-biased voltage readings.",
+          "trap": "Ignoring ADC input impedance and leakage when maximizing resistor values."
+        }
+      ],
+      "related_terms": ["Ohm's Law", "ADC Quantization", "Logic Level Shifter", "Decoupling Capacitor"],
+      "visual_key": "rob_dd_voltage_divider",
+      "chapter_slug": "rob_ch01_l02"
+    },
+    {
+      "slug": "rc_time_constant",
+      "term": "RC Time Constant",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "The RC time constant (`tau = R * C`, in seconds) measures how fast a capacitor charges or discharges through a resistor: 63.2% after `1 tau`, 95% after `3 tau`, and 99.3% after `5 tau`.",
+      "how_it_works_md": "### 1. Exponential charging curve\nWhen a step voltage `Vin` charges an empty capacitor through resistor `R`, voltage rises rapidly at first (largest voltage difference means largest charging current) and slows down as `Vc` approaches `Vin`: `Vc(t) = Vin * (1 - exp(-t / (R * C)))`.\n\n### 2. The 1-tau and 5-tau rules of thumb\nAt `t = 1 * tau`, the capacitor crosses `63.2%` of the step. At `t = 3 * tau`, it reaches `95.0%`. At `t = 5 * tau`, it settles to `99.3%`, which engineers treat as practically done for reset circuits, debounce filters, and sensor settling.\n\n### 3. Low-pass cutoff frequency\nIn AC or PWM filtering, an RC network acts as a first-order low-pass filter with `-3 dB` corner frequency `f_c = 1 / (2 * pi * R * C)`. Signals far below `f_c` pass through; high-frequency switch bounce or PWM ripple gets smoothed out.\n\n### 4. Trade-off between noise rejection and lag\nA larger `tau` rejects slower noise and makes cleaner smoothed analog voltages, while adding phase lag and sluggish step response. In hardware button debouncing, picking `tau` around `5-15 ms` kills mechanical bounce without feeling laggy to a human finger.",
+      "worked_example_md": "```text\n# Case A: Hardware debounce filter (R = 10 k ohm, C = 1 uF)\ntau = 10,000 * 0.000001 = 0.010 s = 10 ms\n63.2% at 10 ms | 95% at 30 ms | 99.3% at 50 ms\nCutoff f_c = 1 / (2 * pi * 0.010) = 15.9 Hz\n\n# Case B: Fast encoder glitch filter (R = 1 k ohm, C = 10 nF)\ntau = 1,000 * 10e-9 = 10 us\nCutoff f_c = 15.9 kHz (blocks MHz spikes, keeps 5 kHz wheel encoder edges crisp!)\n\n# Case C: Too slow! Put C = 10 uF on a 10 k ohm I2C pull-up\ntau = 100 ms -> 400 kHz I2C edges turn into flat slopes and bus fails completely.\n```",
+      "on_the_job": [
+        "Size RC reset delays (`EN` pin on ESP32) around `10 ms` to `50 ms` so supply rails stabilize before the CPU exits reset.",
+        "Never leave large filter capacitors on fast digital buses like I2C or SPI; their `tau` rounds off edges and causes NACKs or bit errors.",
+        "Use a Schmitt-trigger input buffer after a slow RC button filter so the pin never lingers inside the indeterminate logic threshold zone."
+      ],
+      "followups": [
+        {
+          "question": "If a capacitor charges to 63.2% in 10 ms, how long does it take to reach roughly 99%?",
+          "strong_answer": "Roughly `5 * tau = 50 ms`, where `1 - e^(-5) = 99.3%`. Because charging slows exponentially as capacitor voltage approaches the rail, the final 37% takes four times as long as the first 63%.",
+          "trap": "Assuming linear charging (around 16 ms to reach 100%)."
+        },
+        {
+          "question": "Why does an oversized RC filter break an I2C bus even though the DC pull-up voltage still looks right on a multimeter?",
+          "strong_answer": "I2C relies on open-drain pull-ups to charge line capacitance back to logic HIGH inside a few hundred nanoseconds at 400 kHz. Too much `R * C` slows the rising edge below the clock sampling window, corrupting addresses and ACKs.",
+          "trap": "Checking only static voltage with a multimeter and missing rising-edge timing."
+        }
+      ],
+      "related_terms": ["Debouncing", "Decoupling Capacitor", "PWM", "Pull-Up and Pull-Down"],
+      "visual_key": "rob_dd_rc_time_constant",
+      "chapter_slug": "rob_ch01_l03"
+    },
+    {
+      "slug": "flyback_diode",
+      "term": "Flyback Diode",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "A flyback (freewheeling) diode placed anti-parallel across an inductive load like a relay coil, solenoid, or brushed DC motor gives stored magnetic current a safe loop when the switch opens, preventing destructive voltage spikes.",
+      "how_it_works_md": "### 1. Why inductors resist sudden shutoff\nAn inductor obeys `V = L * (dI / dt)`. While a MOSFET conducts, steady current stores magnetic energy (`0.5 * L * I^2`) in the coil. The instant the switch snaps open, `dI / dt` tries to become huge and negative, so the inductor flips polarity and generates tens to hundreds of volts trying to force current to keep flowing.\n\n### 2. Anti-parallel placement (reverse-biased in normal use)\nDuring normal ON operation, the diode sits backward across the coil (cathode bar tied to positive supply `+V`, anode tied to the switched drain side), so zero current passes through the diode and the coil energizes normally.\n\n### 3. Safe recirculation path at turn-off\nWhen the low-side MOSFET turns off, the switched node jumps above `+V`, forward-biasing the diode immediately. Coil current loops safely through the diode and coil winding resistance, clamping the MOSFET drain to `+V + V_f` (for example `12.7 V` on a 12 V coil with a silicon diode, or `12.4 V` with a Schottky).\n\n### 4. Bidirectional loads need different protection\nA single flyback diode works only for one-direction switching (relays, solenoids, single-MOSFET fans). Reversing a brushed DC motor with an H-bridge swaps polarity, so H-bridges use four body/clamp diodes steering spikes back to the supply rail and bulk capacitor.",
+      "worked_example_md": "```text\n# 12 V relay coil: L = 100 mH, steady I = 0.25 A, switch turns off in 2 us\nWithout flyback diode (ignoring stray capacitance):\n  V_spike = L * (dI / dt) = 0.100 * (0.25 / 2e-6) = 12,500 V peak ideal!\n  Real stray capacitance still rings to 80 V - 300 V -> destroys 30 V MOSFET\n  and injects resets into nearby 3.3 V MCU rails.\n\nWith 1N4007 (or faster 1N5819 Schottky) flyback diode:\n  Cathode -> +12 V supply, Anode -> MOSFET drain (low side of coil)\n  Clamped drain voltage = 12.0 + 0.7 = 12.7 V (safe under 30 V MOSFET V_ds!)\n  Peak diode current at instant of turn-off = 0.25 A (same as coil current).\n```",
+      "on_the_job": [
+        "Place the flyback diode physically right beside the coil or motor connector to keep the high-`dI/dt` loop area as small as possible and minimize EMI.",
+        "Pick a diode whose continuous/surge current matches at least the coil's steady current and whose reverse voltage rating exceeds your supply rail with margin (e.g., 40 V-100 V).",
+        "Never use a 1N4007 slow rectifier on high-frequency PWM motor drives (20 kHz); use a fast Schottky diode so reverse recovery losses do not overheat the diode."
+      ],
+      "followups": [
+        {
+          "question": "If you solder a flyback diode backwards across a 12 V relay coil, what happens the moment the MOSFET turns on?",
+          "strong_answer": "The diode becomes forward-biased straight across the 12 V supply through the MOSFET, creating a near short circuit that blows the diode, fuse, or MOSFET immediately.",
+          "trap": "Saying the relay simply stays on or fails to release."
+        },
+        {
+          "question": "Why does an unprotected solenoid reset a nearby ESP32 even if the MCU uses a separate logic regulator?",
+          "strong_answer": "The un-clamped inductive spike radiates sharp broadband EMI and couples huge transient currents through shared ground return paths and stray capacitance, tripping MCU reset or brownout detectors.",
+          "trap": "Assuming separate LDOs alone make a circuit immune to inductive spikes."
+        }
+      ],
+      "related_terms": ["MOSFET Switch", "H-Bridge", "Ground Return Path", "Back-EMF"],
+      "visual_key": "rob_dd_flyback_diode",
+      "chapter_slug": "rob_ch01_l03"
+    },
+    {
+      "slug": "mosfet_switch",
+      "term": "MOSFET Switch",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "A logic-level N-channel MOSFET acts as a fast, low-loss electronic switch where a small voltage on the insulated Gate pin controls amps of current between Drain and Source.",
+      "how_it_works_md": "### 1. Voltage-controlled switch with almost zero DC gate current\nUnlike a BJT that needs steady base current, a MOSFET gate sits behind a thin oxide insulator (behaving like a tiny capacitor). Applying `V_gs` above its threshold opens a low-resistance conductive channel (`R_ds(on)`) from Drain to Source.\n\n### 2. Why `V_gs(th)` is a trap on 3.3 V MCUs\nDatasheet `V_gs(th)` only marks where the MOSFET barely starts leaking microamps (often 2 V to 4 V). For a 3.3 V ESP32 GPIO, pick a logic-level MOSFET whose `R_ds(on)` is explicitly rated at `V_gs = 2.5 V` or `3.0 V`, not one that needs `10 V` on the gate (which stays half-open and burns up).\n\n### 3. Essential gate resistors\nPut a small series gate resistor (`100 ohm` to `330 ohm`) between GPIO and Gate to limit inrush charging spikes and damp ringing. Add a `10 k ohm` to `100 k ohm` pull-down resistor from Gate to Source/GND so the load stays OFF while the MCU is resetting or flashing and pins float.\n\n### 4. Low-side switching and conduction loss\nAn N-channel MOSFET switches most easily on the low side (load between `+V` and Drain, Source tied to GND). Conduction heat is simply `P = I^2 * R_ds(on)` (plus switching loss if PWMing at high frequency).",
+      "worked_example_md": "```text\n# Comparing two N-channel MOSFETs driven directly by a 3.3 V ESP32 driving a 4 A pump\nPart A: Logic-level MOSFET (R_ds(on) = 0.025 ohm @ V_gs = 3.0 V)\n  P_cond = 4^2 * 0.025 = 0.40 W (warm, easily handled with copper pour)\n  V_ds_drop = 4 * 0.025 = 0.10 V (pump gets 11.9 V from 12 V supply)\n\nPart B: Standard 10 V MOSFET (like IRF540N, R_ds(on) poorly rated at 3.3 V ~ 1.5 ohm)\n  P_cond = 4^2 * 1.5 = 24.0 W (overheats and fails in seconds!)\n  Pump gets starved and MOSFET sits in the linear region acting like a heater.\n```",
+      "on_the_job": [
+        "Always read the `R_ds(on)` test condition column at your actual MCU gate voltage (`3.0 V` or `3.3 V`), never just `V_gs(th)`.",
+        "Install a `10 k ohm` gate-to-ground pull-down resistor on every motor, valve, or heater MOSFET so actuators do not twitch on boot.",
+        "Add a gate driver IC when switching large power MOSFETs at 20 kHz+ PWM so slow GPIO rise/fall times do not burn heat during each transition."
+      ],
+      "followups": [
+        {
+          "question": "Why does a motor pulse briefly every time your microcontroller resets even when your firmware sets the pin LOW at line 1 of main()?",
+          "strong_answer": "MCU GPIOs float in high-impedance mode during reset and bootloader execution before `main()` runs. Without an external gate pull-down resistor, stray charge raises the insulated gate capacitance and turns the MOSFET partially or fully ON.",
+          "trap": "Assuming firmware initialization happens fast enough to prevent a floating gate."
+        },
+        {
+          "question": "If a MOSFET has `V_gs(th) = 2.0 V`, why can it still overheat badly when driven at `3.3 V` with a 5 A load?",
+          "strong_answer": "`V_gs(th)` is measured at around `250 uA`, far from full enhancement. At `3.3 V` the channel may still have high resistance (`0.5 ohm` or more), causing `I^2 * R_ds(on)` to burn tens of watts in the linear region.",
+          "trap": "Comparing only `V_gs(th) < 3.3 V` instead of checking `R_ds(on)` rated at `<= 3.3 V`."
+        }
+      ],
+      "related_terms": ["Flyback Diode", "Power Dissipation", "PWM", "H-Bridge"],
+      "visual_key": "rob_dd_mosfet_switch",
+      "chapter_slug": "rob_ch01_l04"
+    },
+    {
+      "slug": "debouncing",
+      "term": "Debouncing",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "Debouncing filters the rapid 1 ms to 20 ms mechanical chatter produced whenever a tactile button, limit switch, or relay closes or opens, so firmware registers one clean transition per real press.",
+      "how_it_works_md": "### 1. Why mechanical contacts bounce\nInside a physical switch, two springy metal leaves collide and literally rebound off each other for `1 ms` to `20 ms`. To a 240 MHz microcontroller, one human finger press looks like 5 to 30 rapid HIGH/LOW transitions.\n\n### 2. Software non-blocking debounce (stability window)\nInstead of blocking the CPU with `delay(50)`, record `last_change_ms` whenever the raw pin reading flips. Only update the committed `stable_state` once the raw reading has stayed identical for `debounce_ms` (typically `20 ms` to `50 ms`).\n\n### 3. Hardware RC + Schmitt trigger debounce\nAn external RC low-pass filter smooths bounces into a gentle curve, and a Schmitt trigger (`74HC14`) converts that slow slope into one crisp digital edge using dual hysteresis thresholds. Hardware debounce helps when the switch feeds a hardwired counter or safety latch.\n\n### 4. Safety limit switches and E-stops\nFor a mechanical limit switch or E-stop, you want fast reaction on initial trigger (lockout/edge-first debounce) while ignoring rebound chatter afterward, rather than waiting 50 ms while a motor drives past a hard stop.",
+      "worked_example_md": "```c\n// Non-blocking software debouncer using injectable tick clock (now_ms)\ntypedef struct {\n    int raw_prev;\n    int stable;\n    uint32_t last_change_ms;\n    uint32_t debounce_ms;\n} Debouncer;\n\nint debounce_update(Debouncer *d, int raw_now, uint32_t now_ms) {\n    if (raw_now != d->raw_prev) {\n        d->raw_prev = raw_now;\n        d->last_change_ms = now_ms; // chatter resets the stability timer\n    }\n    if ((uint32_t)(now_ms - d->last_change_ms) >= d->debounce_ms && d->stable != raw_now) {\n        d->stable = raw_now;\n        return 1; // clean committed edge\n    }\n    return 0;\n}\n```",
+      "on_the_job": [
+        "Never put `delay(30)` inside a button ISR or main control loop; use non-blocking timestamp subtraction `(uint32_t)(now_ms - last_change_ms)` so uint32 wraparound stays safe.",
+        "Debounce limit switches asymmetrically: stop the motor immediately on first trigger edge, then ignore switch release noise for 20 ms.",
+        "Measure your actual switch bounce duration on a logic analyzer or oscilloscope; worn tactile buttons bounce much longer than fresh datasheet parts."
+      ],
+      "followups": [
+        {
+          "question": "Why should you subtract timestamps as `(uint32_t)(now_ms - last_change_ms) >= debounce_ms` instead of writing `now_ms >= last_change_ms + debounce_ms`?",
+          "strong_answer": "Adding `debounce_ms` to `last_change_ms` can overflow near `UINT32_MAX` (about 49.7 days of uptime on 1 ms ticks), causing a false early trigger or hang. Unsigned subtraction wraps modulo `2^32` cleanly and always gives the exact elapsed interval.",
+          "trap": "Ignoring 32-bit timer wraparound on long-running robots."
+        },
+        {
+          "question": "Should you trigger a motor-control limit switch via an un-debounced edge interrupt?",
+          "strong_answer": "Triggering a safe stop latch on the very first edge is great, as long as the ISR does not toggle direction or increment step counts on subsequent bounce edges. Pair the latch with a blanking/debounce lockout window before re-arming.",
+          "trap": "Delaying emergency stop actuation by 50 ms just to finish debouncing."
+        }
+      ],
+      "related_terms": ["RC Time Constant", "Pull-Up and Pull-Down", "Interrupt ISR", "State Machine FSM"],
+      "visual_key": "rob_dd_debouncing",
+      "chapter_slug": "rob_ch01_l06"
+    },
+    {
+      "slug": "pwm",
+      "term": "PWM",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "Pulse-Width Modulation (PWM) rapidly switches a digital pin fully ON and OFF at a fixed frequency, controlling average power, motor speed, LED brightness, or servo angle through the duty cycle percentage.",
+      "how_it_works_md": "### 1. Duty cycle vs frequency\nPeriod `T = 1 / f`. Duty cycle `D = t_on / T`. At `50%` duty on a `12 V` H-bridge, the motor receives `12 V` half the time and `0 V` half the time, averaging roughly `6 V` without burning linear regulator heat inside the switch.\n\n### 2. Picking the right carrier frequency\nLEDs look flicker-free above `200 Hz` (`1 kHz` to `5 kHz` is common). Brushed DC motors run quietly above human hearing (`15 kHz` to `25 kHz`), though very high frequency increases MOSFET switching losses. Hobby RC servos do NOT read duty-percentage power; they read absolute pulse width (`1.0 ms` to `2.0 ms` inside a `20 ms` / `50 Hz` frame).\n\n### 3. Resolution vs timer clock trade-off\nHardware timers divide a clock (e.g., `80 MHz` on ESP32 LEDC). Higher PWM frequency leaves fewer timer ticks per period, lowering duty-cycle bit resolution (`freq * 2^bits <= timer_clock`).\n\n### 4. Deadband and static friction on motors\nA motor at `10%` duty may hum without turning because static friction exceeds initial torque. Real firmware adds feedforward deadband compensation or closed-loop PID so low-speed motion starts smoothly.",
+      "worked_example_md": "```text\n# Example 1: Brushed motor at 20 kHz PWM from 12 V battery\nPeriod T = 1 / 20,000 = 50 us\nAt 25% duty: t_on = 12.5 us, t_off = 37.5 us, V_avg = 3.0 V\nAt 75% duty: t_on = 37.5 us, t_off = 12.5 us, V_avg = 9.0 V\nTimer ticks @ 80 MHz / 20 kHz = 4,000 steps (~12-bit resolution)\n\n# Example 2: Hobby Servo at 50 Hz (T = 20,000 us)\n1,000 us pulse (5.0% duty)  -> 0 deg\n1,500 us pulse (7.5% duty)  -> 90 deg (center)\n2,000 us pulse (10.0% duty) -> 180 deg\n```",
+      "on_the_job": [
+        "Set motor PWM above `16 kHz` (commonly `20 kHz`) to eliminate irritating audible whine while confirming your gate driver can keep switching edges sharp.",
+        "Always check servo pulse limits carefully before commanding extremes; sending `500 us` or `2500 us` can slam gears into physical hard stops and draw stall current.",
+        "Never assume PWM produces a true smooth analog voltage for sensitive sensors; pass it through an RC low-pass filter or use a real DAC if ripple matters."
+      ],
+      "followups": [
+        {
+          "question": "Why does a hobby servo jitter wildly if you drive it with a 20 kHz motor PWM signal at 7.5% duty cycle?",
+          "strong_answer": "A servo measures absolute ON-time width (`1.0-2.0 ms`) every `20 ms` (`50 Hz`), not average duty percentage. At `20 kHz`, each pulse lasts only `3.75 us`, which the servo electronics cannot decode as a valid position command.",
+          "trap": "Confusing percent duty cycle with absolute pulse-width protocol."
+        },
+        {
+          "question": "What happens to PWM resolution when you raise frequency from 1 kHz to 100 kHz on a fixed 80 MHz timer?",
+          "strong_answer": "Ticks per period drop from `80,000` (~16 bits) to `800` (~9.6 bits). Raising frequency shrinks the step count available for smooth duty-cycle control unless you have a faster clock or prescaler.",
+          "trap": "Assuming 16-bit duty resolution is always free at any frequency."
+        }
+      ],
+      "related_terms": ["H-Bridge", "MOSFET Switch", "RC Time Constant", "PID Control"],
+      "visual_key": "rob_dd_pwm",
+      "chapter_slug": "rob_ch02_l03"
+    },
+    {
+      "slug": "interrupt_isr",
+      "term": "Interrupt ISR",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "An Interrupt Service Routine (ISR) pauses normal code execution immediately when a hardware event occurs (encoder edge, UART byte, timer tick), captures tiny critical state, sets a flag or pushes to a queue, and returns fast.",
+      "how_it_works_md": "### 1. Hardware preemption vs polling\nPolling checks a pin repeatedly in a loop and can miss brief pulses while the CPU parses JSON or logs over Wi-Fi. Hardware interrupts jump straight to the registered ISR vector within nanoseconds to microseconds of the electrical edge.\n\n### 2. Shared state must be `volatile` and atomic\nVariables modified inside an ISR and read in main code must be marked `volatile` so the compiler never caches a stale copy in a register. If a counter is wider than the CPU's native atomic width (or involves a multi-field struct), read it inside a short critical section (disable interrupts briefly or use atomics) to prevent torn reads.\n\n### 3. Keep ISRs short and non-blocking\nInside an ISR you must never call `printf`, `malloc`, Wi-Fi/BLE APIs, mutex waits, or long delays. Blocking inside an ISR stalls lower-priority interrupts, triggers the watchdog timer, and causes missed encoder counts.\n\n### 4. Deferred work pattern\nCapture only the minimum data (timestamp, pin state, encoder delta), notify a worker task using `xQueueSendFromISR` or `xTaskNotifyFromISR` (with `portYIELD_FROM_ISR`), and run heavy math or logging outside the ISR.",
+      "worked_example_md": "```c\n// Safe deferred-work ISR pattern (ESP-IDF / FreeRTOS style)\nstatic volatile uint32_t g_pulse_count = 0;\n\nvoid IRAM_ATTR encoder_isr_handler(void *arg) {\n    BaseType_t woken = pdFALSE;\n    g_pulse_count++; // fast, deterministic single increment\n    xTaskNotifyFromISR((TaskHandle_t)arg, 0, eIncrement, &woken);\n    if (woken) {\n        portYIELD_FROM_ISR();\n    }\n}\n\n// Main task handles PID, logging, and telemetry safely outside interrupt context.\n```",
+      "on_the_job": [
+        "On ESP32, mark GPIO ISRs and any helper data they touch with `IRAM_ATTR` so flash cache misses during Wi-Fi/NVS writes do not trigger a Guru Meditation crash.",
+        "Measure worst-case ISR execution time on a logic analyzer by toggling a spare debug GPIO high at ISR entry and low at exit.",
+        "Watch out for interrupt storms from noisy motor brushes or un-debounced buttons; uncontrolled edge rates can eat 100% of CPU time and starve the scheduler."
+      ],
+      "followups": [
+        {
+          "question": "Why is calling `printf()` or `malloc()` inside an interrupt service routine a bug?",
+          "strong_answer": "Both functions can block on internal locks/mutexes, touch non-reentrant global state, and take milliseconds to finish. Inside an ISR there is no task context to sleep on a lock, leading to deadlocks, heap corruption, or watchdog resets.",
+          "trap": "Thinking it is safe just because it worked once during light bench testing."
+        },
+        {
+          "question": "Is marking a `uint64_t` counter `volatile` enough to share it safely between an ISR and a task on a 32-bit MCU?",
+          "strong_answer": "No. `volatile` prevents compiler caching, not mid-read interruption. Reading 64 bits takes two 32-bit loads; if the ISR fires in between, the task reads half of the old value and half of the new value (a torn read). Wrap the read in a short critical section.",
+          "trap": "Equating `volatile` with thread-safe atomicity."
+        }
+      ],
+      "related_terms": ["C Pointers and volatile", "Debouncing", "Quadrature Encoder", "FreeRTOS Scheduling"],
+      "visual_key": "rob_dd_interrupt_isr",
+      "chapter_slug": "rob_ch02_l04"
+    },
+    {
+      "slug": "i2c_spi_uart",
+      "term": "I2C vs SPI vs UART",
+      "category": "Electronics & Firmware",
+      "tier": "flagship",
+      "summary": "I2C, SPI, and UART are the three workhorse chip-to-chip serial buses in robotics, trading pin count, bus speed, duplex mode, addressing, and cable length against one another.",
+      "how_it_works_md": "### 1. UART (2 wires, point-to-point, asynchronous)\nUses `TX` and `RX` (crossed between devices) with no shared clock line. Both sides must agree on baud rate (e.g., `115200 8N1`). Great for debug consoles, GPS receivers, and LiDAR modules, though standard CMOS UART is strictly one-to-one without RS-485 transceivers.\n\n### 2. I2C (2 wires, multi-device bus, open-drain)\nUses `SDA` and `SCL` with external pull-up resistors (`2.2 k - 4.7 k ohm`). One controller addresses up to ~112 devices via 7-bit addresses, saving pins on compact boards. Slower (`100 kHz` standard, `400 kHz` fast) and sensitive to cable capacitance and address collisions.\n\n### 3. SPI (4+ wires, fastest, full-duplex)\nUses `MOSI`, `MISO`, `SCLK`, plus one dedicated `CS` (chip select) pin per peripheral. Push-pull drivers easily hit `10 MHz` to `40 MHz` for displays, SD cards, IMUs, and flash memory, at the cost of extra wires and short PCB traces.\n\n### 4. Choosing cleanly on a robot\nUse I2C for slow on-board sensors (temp, power monitors, OLEDs). Use SPI for high-rate IMUs, displays, and memory. Use UART for GPS/console/module links. Leave CMOS I2C/SPI/UART inside the PCB enclosure; switch to CAN or RS-485 across noisy long robot harnesses.",
+      "worked_example_md": "```text\n# Quick robotics bus decision matrix\nBus  | Wires (3 devices) | Typical Speed  | Duplex | Clock | Best Robot Use\n-----+-------------------+----------------+--------+-------+-------------------------\nUART | 6 (3x TX/RX pair) | 9.6k - 921.6k  | Full   | Async | Debug, GPS, 2D LiDAR\nI2C  | 2 shared + pullup | 100k - 400k Hz | Half   | Yes   | INA219, BME280, small OLED\nSPI  | 3 shared + 3 CS   | 1M - 40M Hz    | Full   | Yes   | Fast IMU, TFT, SD card\n\n# Common gotcha: two identical I2C sensors with fixed address 0x68\nFix: tie AD0 pin HIGH on sensor #2 (0x69), use an I2C mux (TCA9548A), or second bus.\n```",
+      "on_the_job": [
+        "Verify external pull-up resistors on I2C (`4.7 k ohm` for 100 kHz, `2.2 k ohm` for 400 kHz on longer traces) and remember internal MCU pull-ups are too weak.",
+        "Always check whether a device uses 3.3 V or 5 V logic before connecting `MISO`, `TX`, or `SDA`; never trust unmarked breakout boards.",
+        "Keep SPI/I2C runs short inside the chassis; for wiring longer than ~30 cm near motors, use differential buses like CAN or RS-485."
+      ],
+      "followups": [
+        {
+          "question": "Why does an I2C bus sometimes freeze completely with SDA held LOW after a sudden MCU reset?",
+          "strong_answer": "If the MCU resets mid-read while a slave device is outputting a `0` bit, the slave keeps holding `SDA` low waiting for more clock pulses. Recovery sends up to 9 manual `SCL` clock toggles followed by a STOP condition before re-enabling the hardware I2C peripheral.",
+          "trap": "Only calling the MCU's I2C init function without clocking out a stuck slave."
+        },
+        {
+          "question": "Why would you choose SPI over I2C for reading a 1 kHz 6-axis IMU on a balancing robot?",
+          "strong_answer": "SPI supports push-pull speeds of 10 MHz+, full-duplex burst reads, and deterministic low latency with zero address overhead or bus-hang risk from open-drain capacitance, leaving CPU headroom for the control loop.",
+          "trap": "Picking I2C purely to save two wires while missing control-loop timing budgets."
+        }
+      ],
+      "related_terms": ["Pull-Up and Pull-Down", "Logic Level Shifter", "Logic Analyzer", "CAN Bus Arbitration"],
+      "visual_key": "rob_dd_i2c_spi_uart",
+      "chapter_slug": "rob_ch02_l05"
+    },
+    {
+      "slug": "kirchhoff_laws",
+      "term": "Kirchhoff's Laws",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Kirchhoff's Current Law (KCL: current entering a node equals current leaving) and Voltage Law (KVL: signed voltages around any closed loop sum to zero) let you solve any multi-branch circuit.",
+      "how_it_works_md": "### 1. KCL (conservation of charge)\nNo charge vanishes or piles up at a wire junction. If 500 mA enters a power rail node feeding an MCU (200 mA) and a sensor bank (300 mA), the split sums exactly to 500 mA.\n\n### 2. KVL (conservation of energy)\nWalking around any closed loop from battery negative through the positive rail, resistor drops, diodes, and back to negative yields a net change of `0 V`. Every volt supplied is accounted for by drops along the path.\n\n### 3. Practical debugging power\nIf a 5 V rail measures 3.8 V at a servo connector, KVL immediately tells you `1.2 V` is being lost across connectors, thin wires, fuses, or an overloaded regulator somewhere in that loop.",
+      "worked_example_md": "```text\n# Supply 12.0 V -> 0.4 ohm fuse/wire -> motor (drops 10.6 V) -> 0.2 ohm return -> GND\nKVL around loop: +12.0 - V_supply_wire - 10.6 - V_return = 0\nTotal cable loss = 12.0 - 10.6 = 1.4 V\nLoop current I   = 1.4 / (0.4 + 0.2) = 2.33 A\nGround node at motor has bounced up by 2.33 * 0.2 = +0.47 V above battery GND!\n```",
+      "on_the_job": [
+        "Sum current budgets of every branch (MCU + Wi-Fi peaks + servos + LEDs) using KCL before selecting a regulator or fuse.",
+        "Measure ground-to-ground voltage differences with a multimeter when chasing erratic sensor readings; KVL exposes return-path drop instantly."
+      ],
+      "followups": [
+        {
+          "question": "A 12 V supply reads 12.0 V at the power jack and 10.4 V at the motor driver under load. Where did 1.6 V go?",
+          "strong_answer": "By KVL, the missing 1.6 V is dropping across series resistance in the positive wire, fuse, switch, connectors, and return wire. Measure from supply+ to driver+ and supply- to driver- separately to isolate which leg dominates.",
+          "trap": "Replacing the power supply blindly without checking wiring and ground drops."
+        },
+        {
+          "question": "Why does KCL apply directly to checking ground bounce?",
+          "strong_answer": "All return currents from every branch share the return conductor back to the battery negative terminal. High motor return current summing into a thin shared trace lifts local ground voltage for sensitive sensors.",
+          "trap": "Treating ground as an ideal zero-ohm sink everywhere on a board."
+        }
+      ],
+      "related_terms": ["Ohm's Law", "Voltage Divider", "Ground Return Path"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l02"
+    },
+    {
+      "slug": "pullup_pulldown",
+      "term": "Pull-Up and Pull-Down",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Pull-up and pull-down resistors gently bias an otherwise unconnected digital input pin to a defined HIGH (`VCC`) or LOW (`GND`) state so it never floats and triggers random noise events.",
+      "how_it_works_md": "### 1. Why floating CMOS inputs misbehave\nAn unconnected MCU input has megaohms of impedance and acts like an antenna picking up 50/60 Hz hum, hand capacitance, and motor EMI. It drifts unpredictably between HIGH and LOW.\n\n### 2. Choosing resistance value\n`10 k ohm` is a reliable default for switches (`3.3 V / 10 k = 0.33 mA` when pressed). Open-drain buses like I2C need stiffer pull-ups (`2.2 k - 4.7 k ohm`) for fast rising edges. MCU internal pull-ups (`30 k - 50 k ohm`) work for short indoor buttons but are weak in noisy robots.\n\n### 3. Active-low convention\nPairing a button wired to `GND` with a pull-up makes idle = `1` and pressed = `0` (active-low). That keeps power wires off external chassis cables and reduces short-circuit risk if a wire pinches against the frame.",
+      "worked_example_md": "```text\n# Active-low limit switch with 10 k ohm pull-up to 3.3 V\nSwitch OPEN   -> Pin reads 3.3 V (logic 1), resistor current ~ 0 uA\nSwitch CLOSED -> Pin tied to GND (logic 0), resistor current = 3.3 / 10k = 0.33 mA\n\n# If a chassis cable shorts to grounded aluminum frame -> reads safe 0 (triggered!)\n```",
+      "on_the_job": [
+        "Always add external pull-down/pull-up resistors on safety-critical inputs like E-stops, motor enables, and MOSFET gates rather than relying on internal silicon resistors.",
+        "Remember that strapping pins (like ESP32 `GPIO0`, `GPIO2`, `GPIO12`, `GPIO15`) read their pull state at reset to choose boot mode or flash voltage."
+      ],
+      "followups": [
+        {
+          "question": "Why are external limit switches commonly wired normally-closed to GND with a pull-up resistor?",
+          "strong_answer": "If a wire snaps or disconnects in the field, the pull-up immediately pulls the pin to the fault/triggered state instead of leaving the machine blind to a hard stop (wire-break fail-safe).",
+          "trap": "Wiring normally-open without thinking about broken-cable failure modes."
+        },
+        {
+          "question": "What happens if you use a 10 ohm pull-up instead of a 10 k ohm pull-up on a 3.3 V button?",
+          "strong_answer": "Pressing the button draws `3.3 / 10 = 330 mA`, burning `1.1 W` in the resistor and risking switch contact arcing or supply sag.",
+          "trap": "Thinking smaller pull-up values are always strictly better."
+        }
+      ],
+      "related_terms": ["Debouncing", "GPIO Logic Levels", "MOSFET Switch", "I2C vs SPI vs UART"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l06"
+    },
+    {
+      "slug": "gpio_logic_levels",
+      "term": "GPIO Logic Levels",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "GPIO logic levels define exact voltage windows (`VIL_max`, `VIH_min`, `VOL_max`, `VOH_min`) that chips guarantee to read or output as valid binary `0` and `1`.",
+      "how_it_works_md": "### 1. Threshold bands, not exact 0 V and 3.3 V\nIn 3.3 V CMOS logic (like ESP32), inputs below roughly `0.25 * VDD` (`0.825 V`) reliably read `0`, and inputs above `0.75 * VDD` (`2.475 V`) reliably read `1`. Anything in the middle is undefined and can cause oscillation and extra current draw.\n\n### 2. Mixing 5 V and 3.3 V safely\nA 3.3 V output (`~3.3 V`) often fails to reliably meet a 5 V CMOS input's `VIH_min` (`0.7 * 5 V = 3.5 V`), causing flaky comms. Conversely, driving `5 V` directly into a non-5V-tolerant `3.3 V` ESP32 input exceeds absolute max ratings (`VDD + 0.3 V`) and damages the ESD protection diode.\n\n### 3. Drive strength and absolute max current\nGPIOs are signal pins (`5-12 mA` typical recommended), not power rails. Check both per-pin limits and total chip port current caps before driving LED arrays or buzzers.",
+      "worked_example_md": "```text\n# 3.3 V ESP32 GPIO vs 5.0 V Arduino / Sensor CMOS thresholds\nESP32 (3.3 V):   VIL_max = 0.825 V | VIH_min = 2.475 V | Abs Max Input = 3.6 V\n5 V CMOS device: VIL_max = 1.500 V | VIH_min = 3.500 V | VOH_min       = 4.2 V\n\n# Notice the two incompatibilities:\n1) 5 V -> 3.3 V pin: 4.2-5.0 V > 3.6 V abs max -> damages ESP32 input!\n2) 3.3 V -> 5 V CMOS: 3.3 V < 3.5 V VIH_min  -> unreliable HIGH reads!\n```",
+      "on_the_job": [
+        "Verify whether an external sensor breakout has an onboard 3.3 V regulator and level shifter before connecting it to an ESP32 or STM32.",
+        "Keep a `100 ohm - 1 k ohm` series resistor on exposed GPIO lines heading off-board to limit accidental short currents."
+      ],
+      "followups": [
+        {
+          "question": "A 5 V sensor seems to work when plugged directly into a 3.3 V ESP32 on your desk. Why is it still a serious defect?",
+          "strong_answer": "Current leaks through the ESP32's internal ESD clamp diode into the 3.3 V rail, stressing the silicon gate oxide and often causing erratic resets or silent pin failure weeks later.",
+          "trap": "Treating 'worked for 10 minutes on the bench' as proof of 5 V tolerance."
+        },
+        {
+          "question": "What happens if an input voltage hovers at 1.65 V on a 3.3 V CMOS input?",
+          "strong_answer": "Both the upper PMOS and lower NMOS input transistors turn partially ON at once, causing shoot-through current, heating, and unpredictable logic chatter.",
+          "trap": "Assuming mid-rail simply reads cleanly as 0 or 1."
+        }
+      ],
+      "related_terms": ["Logic Level Shifter", "Pull-Up and Pull-Down", "Voltage Divider"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l06"
+    },
+    {
+      "slug": "multimeter_continuity",
+      "term": "Multimeter Continuity",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Multimeter continuity mode injects a tiny test current to check for low-resistance electrical paths (usually `< 30-50 ohm`), buzzing immediately to catch shorts, broken wires, and cold solder joints before power-up.",
+      "how_it_works_md": "### 1. Always probe with power completely OFF\nContinuity mode is safe only on unpowered boards with bulk capacitors discharged. Live rails push voltage into the ohmmeter front end, skewing readings and risking blown meter fuses.\n\n### 2. Buzz test sequence for board bring-up\nBefore first power-on, beep-check `GND` to every power rail (`12 V`, `5 V`, `3.3 V`) to guarantee zero dead shorts. Next, verify adjacent pins on fine-pitch IC solder joints are not bridged.\n\n### 3. Why a beep is not always a short\nLarge discharged electrolytic capacitors briefly chirp as they charge from the meter's test current, and low-ohm motor windings or power inductors (`0.5-5 ohm`) beep continuously even when completely healthy. Read the actual ohm display, not just the sound.",
+      "worked_example_md": "```text\n# Pre-power bring-up checklist (battery unplugged, caps discharged)\n1. VCC (3.3 V) to GND : > 1 k ohm (no chirp) -> PASS (brief chirp then rises = cap charging)\n2. VCC (5.0 V) to GND : > 500 ohm            -> PASS\n3. VMOT (12 V) to GND : > 1 k ohm            -> PASS\n4. Motor winding +/-  : 2.8 ohm (beeps!)     -> NORMAL for DC motor coil\n5. USB shield to GND  : 0.2 ohm (beeps!)     -> EXPECTED continuity\n```",
+      "on_the_job": [
+        "Always check your own meter probes first by touching tips together; worn test leads often add 0.5-2 ohm or intermittent opens that mimic board faults.",
+        "Follow up suspicious beeps with Diode Mode (red to GND, black to rail) to spot damaged silicon junctions quickly."
+      ],
+      "followups": [
+        {
+          "question": "Why does continuity mode briefly beep when probing between 3.3 V and GND on a healthy unpowered PCB?",
+          "strong_answer": "Decoupling and bulk capacitors start discharged (0 V) and momentarily act like a low-impedance path as the meter's test current charges them up. The beep stops and resistance climbs once they charge.",
+          "trap": "Throwing away a healthy board because you heard a 0.2-second chirp."
+        },
+        {
+          "question": "Can continuity mode prove a high-current motor cable is healthy?",
+          "strong_answer": "No. A single surviving copper strand out of 30 still beeps at `< 1 ohm` under a 1 mA meter test, yet melts immediately under 10 A motor current. Verify voltage drop under real load.",
+          "trap": "Equating a continuity beep with full current-carrying integrity."
+        }
+      ],
+      "related_terms": ["Board Bring-Up", "Ohm's Law", "Kirchhoff's Laws"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l05"
+    },
+    {
+      "slug": "adc_quantization",
+      "term": "ADC Quantization",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "ADC quantization slices a continuous analog voltage into discrete integer steps (`2^N` codes across full-scale `Vref`), introducing a minimum rounding step size of `LSB = Vref / 2^N`.",
+      "how_it_works_md": "### 1. Step size (LSB) and quantization error\nA 12-bit ADC produces codes `0` to `4095`. Across a `3.3 V` reference, each count equals `3.3 / 4096 = 0.806 mV`. Every true voltage rounds to the nearest integer bucket, giving up to `+/- 0.5 LSB` unavoidable error even with a perfect noise-free chip.\n\n### 2. Real-world ENOB is lower than datasheet bits\nInternal switching noise, poor PCB grounding, and non-linearity reduce Effective Number Of Bits (ENOB). ESP32's internal 12-bit SAR ADC famously exhibits non-linearity near `0 V` and `3.3 V` and benefits from factory eFuse calibration (`esp_adc_cal`).\n\n### 3. Aliasing and oversampling\nBy Nyquist's theorem, sampling at rate `f_s` requires input frequencies below `f_s / 2` (enforced by an RC anti-alias filter). Averaging `4^k` samples with a tiny bit of noise can recover `k` extra bits of effective resolution.",
+      "worked_example_md": "```text\n# Compare 10-bit vs 12-bit vs 16-bit ADC at Vref = 3.30 V\n10-bit (1024 codes): LSB = 3.30 / 1024  = 3.22 mV\n12-bit (4096 codes): LSB = 3.30 / 4096  = 0.81 mV\n16-bit (65536 codes): LSB = 3.30 / 65536 = 0.05 mV\n\n# Reading 2,048 on a 12-bit ADC (3.30 V ref):\nV_measured = (2048 / 4095.0) * 3.30 = 1.650 V (plus calibration offset/gain error)\n```",
+      "on_the_job": [
+        "Always check an ADC's calibrated voltage curve or use an external I2C ADC (like ADS1115) when measuring precision current shunts or battery state-of-charge.",
+        "Put a simple RC low-pass filter on every analog line so PWM/switching noise above half your sampling rate never aliases into fake slow oscillations."
+      ],
+      "followups": [
+        {
+          "question": "If you double the bit count from 12 bits to 13 bits at the same Vref, what happens to LSB step size?",
+          "strong_answer": "Step size cuts in half (from ~0.81 mV to ~0.40 mV), doubling voltage resolution, though real noise floors may swallow the extra bit unless board layout and reference filtering keep up.",
+          "trap": "Thinking more software bits automatically eliminates sensor noise."
+        },
+        {
+          "question": "Why does reading a 10 kHz noisy signal at 100 Hz produce a fake slow wave?",
+          "strong_answer": "Aliasing: frequencies above the Nyquist limit (`50 Hz`) fold down into the baseband when sampled without an analog anti-aliasing low-pass filter.",
+          "trap": "Trying to fix aliasing purely with software moving averages after sampling."
+        }
+      ],
+      "related_terms": ["Voltage Divider", "RC Time Constant", "Decoupling Capacitor"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l03"
+    },
+    {
+      "slug": "c_pointers_volatile",
+      "term": "C Pointers and volatile",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "In embedded C, pointers map directly to hardware register addresses and DMA buffers, while the `volatile` qualifier tells the compiler never to cache, reorder, or optimize away reads and writes to that memory.",
+      "how_it_works_md": "### 1. Memory-mapped I/O via pointers\nMicrocontroller peripherals (GPIO, UART, timers) sit at fixed numeric memory addresses. Casting a hardware address to `volatile uint32_t *` lets firmware read pin states or toggle outputs with ordinary pointer dereferences.\n\n### 2. What `volatile` actually forces\nWithout `volatile`, `-O2` optimization sees `while (*reg == 0) {}` and assumes nothing inside the loop changes `*reg`, turning it into an infinite dead loop. `volatile` forces a real bus load/store on every access in program order relative to other `volatile` accesses.\n\n### 3. What `volatile` does NOT guarantee\n`volatile` does not make multi-byte reads atomic across interrupts or threads, and it does not emit CPU memory barriers on multi-core chips (like dual-core ESP32). Use atomics, mutexes, or critical sections for synchronization.",
+      "worked_example_md": "```c\n// Polling a hardware status flag register safely\n#define STATUS_REG (*(volatile uint32_t *)0x3FF4403CU)\n#define READY_MASK (1U << 3)\n\nvoid wait_until_ready(void) {\n    // Compiler MUST re-read 0x3FF4403C on every iteration\n    while ((STATUS_REG & READY_MASK) == 0U) {\n        /* spin */\n    }\n}\n```",
+      "on_the_job": [
+        "Always qualify hardware register pointers and ISR-shared flags with `volatile`, and compile with `-Wall -Wextra -Werror` to catch mismatched qualifiers early.",
+        "Never cast away `volatile` or pass raw pointers to stack variables into asynchronous DMA or FreeRTOS queues that outlive the function frame."
+      ],
+      "followups": [
+        {
+          "question": "Why does firmware often work in `-O0` debug builds and freeze forever when switched to `-O2` release optimization?",
+          "strong_answer": "Missing `volatile` on a register pointer or ISR flag lets `-O2` hoist the read out of a polling loop, checking a stale cached register value forever. `-O0` accidentally re-reads memory on every iteration, hiding the bug.",
+          "trap": "Blaming the compiler for a 'bug' and leaving optimization turned off in production."
+        },
+        {
+          "question": "When do you need a mutex or critical section in addition to `volatile`?",
+          "strong_answer": "Whenever two contexts (ISR + task, or Core 0 + Core 1 on ESP32) perform read-modify-write sequences (`count++`), access structs spanning multiple words, or need cross-core memory visibility ordering.",
+          "trap": "Assuming `volatile int count; count++;` is race-free."
+        }
+      ],
+      "related_terms": ["Interrupt ISR", "Bit Manipulation", "Mutex vs Queue"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l01"
+    },
+    {
+      "slug": "bit_manipulation",
+      "term": "Bit Manipulation",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Bit manipulation uses masks and bitwise operators (`|`, `&`, `^`, `~`, `<<`, `>>`) to set, clear, toggle, and test individual control or status bits inside packed hardware registers and telemetry frames.",
+      "how_it_works_md": "### 1. The four fundamental idioms\nUse unsigned constants (`1U << n`) to avoid signed-shift undefined behavior. Set a bit with `reg |= (1U << n)`, clear with `reg &= ~(1U << n)`, toggle with `reg ^= (1U << n)`, and test with `(reg & (1U << n)) != 0U`.\n\n### 2. Multi-bit fields\nTo replace a 3-bit mode field starting at bit 4, mask out those bits first (`reg &= ~(0x7U << 4)`) and OR in the new shifted value (`reg |= ((mode & 0x7U) << 4)`). Never OR blindly without clearing, or old `1` bits stay stuck.\n\n### 3. Prefer unsigned types and fixed widths\nUse `uint8_t`, `uint16_t`, and `uint32_t` from `<stdint.h>` so bit positions and protocol frame sizes never shift across compilers or CPU architectures.",
+      "worked_example_md": "```c\n#include <stdint.h>\n// Motor driver CTRL register: bit0=EN, bit1=DIR, bits[3:2]=MODE (0..3)\n#define CTRL_EN      (1U << 0)\n#define CTRL_DIR     (1U << 1)\n#define CTRL_MODE_SH 2U\n#define CTRL_MODE_MK (0x3U << CTRL_MODE_SH)\n\nuint32_t set_mode(uint32_t reg, uint32_t mode) {\n    reg &= ~CTRL_MODE_MK;                           // clear old 2-bit field\n    reg |= ((mode & 0x3U) << CTRL_MODE_SH);         // write new field cleanly\n    return reg;\n}\n```",
+      "on_the_job": [
+        "Always write `(1U << 31)` instead of `(1 << 31)` in C to avoid undefined behavior when shifting into the sign bit of a signed 32-bit `int`.",
+        "Avoid compiler-dependent C bitfields (`struct { unsigned a:3; }`) for wire protocols or registers; explicit shift/mask helpers guarantee endianness and layout."
+      ],
+      "followups": [
+        {
+          "question": "What bug happens when you update a 2-bit register mode from `0b10` to `0b01` using `reg |= (1U << 2)`?",
+          "strong_answer": "Bitwise OR only sets bits to 1 and never clears old ones, so the field becomes `0b11` instead of `0b01`. You must clear with `&= ~(0x3U << 2)` first.",
+          "trap": "Forgetting the clear step before OR-ing a multi-bit field."
+        },
+        {
+          "question": "Why are C struct bitfields risky for CAN or Modbus frame packing?",
+          "strong_answer": "The C standard leaves bit ordering, padding, and word boundaries implementation-defined, so frames break across compilers or architectures. Explicit masks and shifts are portable and exact.",
+          "trap": "Assuming struct bitfields always lay out LSB-first in memory."
+        }
+      ],
+      "related_terms": ["C Pointers and volatile", "CAN Bus Arbitration", "RS-485 Modbus"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l01"
+    },
+    {
+      "slug": "state_machine_fsm",
+      "term": "State Machine FSM",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "A Finite State Machine (FSM) models robot behavior as explicit discrete states (like `IDLE`, `ARMED`, `RUNNING`, `FAULT`, `SAFE`) plus guarded transitions, replacing tangled nested `if/else` flags with predictable logic.",
+      "how_it_works_md": "### 1. Explicit states kill impossible flag combinations\nThree loose booleans (`is_armed`, `is_faulted`, `is_running`) allow 8 combinations including nonsense like `is_running && is_faulted`. One `enum` state variable guarantees the robot is in strictly one valid mode at any moment.\n\n### 2. Entry, run, and exit discipline\nKeep transition rules centralized in one `switch (current_state)` function taking `(current_state, event)`. Reject invalid jumps explicitly (e.g., `FAULT` cannot jump directly to `RUNNING` without passing through explicit recovery/clear checks and `IDLE`).\n\n### 3. Safe fallback default case\nEvery `switch` should handle unexpected enum values or corrupted state by dropping actuators immediately to `SAFE` and raising a diagnostic code.",
+      "worked_example_md": "```c\ntypedef enum { ST_IDLE, ST_ARMED, ST_RUNNING, ST_FAULT, ST_SAFE } RobotState;\ntypedef enum { EV_ARM, EV_START, EV_STOP, EV_FAULT, EV_RESET } RobotEvent;\n\nRobotState fsm_step(RobotState s, RobotEvent e) {\n    if (e == EV_FAULT) return ST_FAULT; // global safety override\n    switch (s) {\n        case ST_IDLE:    return (e == EV_ARM)   ? ST_ARMED   : s;\n        case ST_ARMED:   return (e == EV_START) ? ST_RUNNING : (e == EV_STOP ? ST_IDLE : s);\n        case ST_RUNNING: return (e == EV_STOP)  ? ST_ARMED   : s;\n        case ST_FAULT:   return (e == EV_RESET) ? ST_SAFE    : s;\n        case ST_SAFE:    return (e == EV_RESET) ? ST_IDLE    : s;\n        default:         return ST_SAFE;\n    }\n}\n```",
+      "on_the_job": [
+        "Draw the state transition table on paper before coding, listing what happens for every unexpected event (double press, timeout, brownout, E-stop).",
+        "Log every state transition `(prev_state, event, next_state, timestamp_ms)` into a ring buffer for instant post-crash root-cause debugging."
+      ],
+      "followups": [
+        {
+          "question": "Why is an enum-based FSM safer than four independent boolean flags on a mobile robot?",
+          "strong_answer": "Independent booleans create impossible overlapping states (like `estop_active && driving`) that cause inconsistent actuator writes. A single enum enforces mutually exclusive modes and makes every illegal transition explicit and testable.",
+          "trap": "Adding yet another boolean flag whenever a new edge case shows up."
+        },
+        {
+          "question": "Why should `FAULT` never auto-resume straight back to `RUNNING` the instant a transient error disappears?",
+          "strong_answer": "Unexpected motion after a brief sensor glitch or brownout is a severe hazard. Fault states should latch safely until an explicit reset/clear check verifies hardware health and user intent.",
+          "trap": "Clearing faults automatically inside the same tick loop."
+        }
+      ],
+      "related_terms": ["Watchdog Timer", "Emergency Stop", "Debouncing"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l01"
+    },
+    {
+      "slug": "esp_idf_build",
+      "term": "ESP-IDF Build",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "ESP-IDF is Espressif's official C/C++ build and runtime framework for ESP32 chips, using CMake, Ninja, `sdkconfig` (menuconfig), and partition tables to produce reproducible bootloader, app, and NVS images.",
+      "how_it_works_md": "### 1. Project layout and components\nEach project uses a root `CMakeLists.txt` plus `main/` and reusable `components/` directories. `idf.py set-target esp32s3` locks the chip architecture, and `idf.py menuconfig` writes build-time FreeRTOS, Wi-Fi, flash, and watchdog options into `sdkconfig`.\n\n### 2. Flash partition table\nFlash memory is divided into explicit regions (`nvs`, `phy_init`, `otadata`, `ota_0`, `ota_1`, `spiffs/littlefs`). Keeping two equal app slots (`ota_0` and `ota_1`) enables safe over-the-air updates with automatic rollback.\n\n### 3. Build, flash, monitor loop\n`idf.py build flash monitor` compiles cleanly, flashes bootloader + partition table + firmware over serial USB, and opens a decoded backtrace monitor that translates crash hex addresses into exact C file/line numbers.",
+      "worked_example_md": "```bash\n# Standard reproducible ESP-IDF workflow\nidf.py set-target esp32s3\nidf.py build\nidf.py -p /dev/cu.usbserial-0001 flash monitor\n\n# Example minimal dual-OTA partition CSV (4 MB flash)\n# Name,    Type, SubType, Offset,   Size\n# nvs,     data, nvs,     0x9000,   0x6000\n# otadata, data, ota,     0xf000,   0x2000\n# ota_0,   app,  ota_0,   0x10000,  0x180000\n# ota_1,   app,  ota_1,   0x190000, 0x180000\n```",
+      "on_the_job": [
+        "Commit `sdkconfig.defaults` and pin the exact ESP-IDF tag in version control so teammates and CI reproduce identical binaries.",
+        "Keep a copy of the `.elf` file from every released firmware build so crash backtraces (`Guru Meditation Error`) can be decoded to exact source lines months later."
+      ],
+      "followups": [
+        {
+          "question": "Why should you commit `sdkconfig.defaults` instead of relying on everyone editing `menuconfig` manually?",
+          "strong_answer": "`sdkconfig.defaults` records only your intentional overrides (like 1000 Hz tick rate, watchdog timeouts, and partition table path), keeping diffs clean across ESP-IDF upgrades and CI builds.",
+          "trap": "Sharing untracked local menuconfig settings verbally."
+        },
+        {
+          "question": "Why do you need the exact `.elf` file to decode an ESP32 crash backtrace?",
+          "strong_answer": "The flashed `.bin` contains raw machine instructions without symbol tables. The matching `.elf` maps crash program-counter addresses back to exact function names, filenames, and line numbers.",
+          "trap": "Assuming any rebuilt `.elf` from a slightly newer commit decodes an older field crash accurately."
+        }
+      ],
+      "related_terms": ["OTA Rollback", "Brownout Detector", "Watchdog Timer"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l02"
+    },
+    {
+      "slug": "ble_gatt",
+      "term": "BLE GATT",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Bluetooth Low Energy GATT (Generic Attribute Profile) organizes wireless robot telemetry and commands into Services and Characteristics with tiny packet payloads optimized for low power rather than high bandwidth.",
+      "how_it_works_md": "### 1. Hierarchy: Server -> Service -> Characteristic\nThe robot typically acts as the GATT Server (Peripheral) advertising its name and Service UUIDs. A phone app connects as GATT Client (Central) and discovers Services (e.g., `Battery`, `Diagnostics`) containing typed Characteristics supporting `READ`, `WRITE`, or `NOTIFY`.\n\n### 2. MTU and small payload reality\nDefault BLE ATT MTU is only `23 bytes` (`20 bytes` usable payload). Negotiating a larger MTU (up to `247-512 bytes`) improves throughput, yet BLE still suits low-rate config, battery voltage, and status alerts rather than raw camera or LiDAR streams.\n\n### 3. Security and pairing\nDo not expose motor-enable or firmware-update characteristics as unauthenticated `WRITE`. Enforce bonded encryption and validate every command value range on the robot side.",
+      "worked_example_md": "```text\n# Example Robot Diagnostics GATT Layout\nService: 0x180F (Battery Service)\n  -> Char 0x2A19: battery_pct    [READ, NOTIFY]  1 byte  (0..100)\nService: Custom Robot Control UUID\n  -> Char 0xFF01: fault_flags    [READ, NOTIFY]  4 bytes (bitmask)\n  -> Char 0xFF02: wifi_provision [WRITE_ENC]     <= 64 bytes (SSID/pass)\n  -> Char 0xFF03: mode_cmd       [WRITE_ENC]     1 byte  (validated by FSM)\n```",
+      "on_the_job": [
+        "Use `NOTIFY` instead of tight client `READ` polling to save radio power and cut latency for fault alerts.",
+        "Keep a clear disconnection handler that zeroes temporary remote-control velocity commands if the BLE phone walks out of range."
+      ],
+      "followups": [
+        {
+          "question": "What is the usable payload size per BLE packet before negotiating a larger MTU?",
+          "strong_answer": "20 bytes (23-byte default ATT MTU minus 3 bytes of opcode and attribute handle header). Streaming JSON strings without chunking or MTU negotiation silently truncates payloads.",
+          "trap": "Assuming BLE behaves like an unbounded TCP socket."
+        },
+        {
+          "question": "Why should a BLE `mode_cmd` write be guarded by an application watchdog or FSM validation?",
+          "strong_answer": "Wireless connections drop unexpectedly and phones send stale or malformed bytes. Validating allowed transitions and expiring manual drive commands after e.g. 500 ms prevents runaway robots.",
+          "trap": "Letting a single BLE write latch motors ON forever."
+        }
+      ],
+      "related_terms": ["Wi-Fi Reconnect Timeout", "State Machine FSM", "ESP-IDF Build"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l06"
+    },
+    {
+      "slug": "wifi_reconnect_timeout",
+      "term": "Wi-Fi Reconnect Timeout",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Wi-Fi reconnect logic on a field robot uses non-blocking state tracking, bounded exponential backoff, and strict command timeouts so losing an access point never blocks motor safety loops or exhausts battery.",
+      "how_it_works_md": "### 1. Never block control loops on radio state\nAccess points reboot, warehouse shelves block 2.4 GHz signals, and DHCP leases expire. Running `while (!connected) { delay(500); }` freezes PID control, safety checks, and encoders until the router returns.\n\n### 2. Exponential backoff with jitter\nOn `WIFI_EVENT_STA_DISCONNECTED`, schedule reconnect attempts with growing intervals (for example `1 s, 2 s, 4 s, 8 s`, capped at `30 s`, plus small random jitter) instead of hammering the AP every 100 ms.\n\n### 3. Fail-safe command expiry\nSeparate telemetry link health from actuator safety: if remote teleop commands stop arriving for `300-500 ms`, force target velocity to zero even if the TCP socket has not timed out yet.",
+      "worked_example_md": "```text\n# Non-blocking reconnect backoff schedule (max 30 s + +/-15% jitter)\nAttempt 1 -> wait  1.0 s\nAttempt 2 -> wait  2.0 s\nAttempt 3 -> wait  4.0 s\nAttempt 4 -> wait  8.0 s\nAttempt 5 -> wait 16.0 s\nAttempt 6+-> wait 30.0 s (capped)\n\n# Meanwhile: PID task runs every 10 ms untouched; teleop cmd stops after 400 ms silence.\n```",
+      "on_the_job": [
+        "Set explicit socket/MQTT timeouts (`SO_RCVTIMEO` / keepalive) because half-open Wi-Fi sockets can hang silently for minutes after a router drop.",
+        "Buffer small telemetry snapshots in a bounded RAM ring buffer while offline rather than letting queued retries OOM the MCU heap."
+      ],
+      "followups": [
+        {
+          "question": "Why is immediate tight-loop Wi-Fi reconnection bad when a warehouse AP reboots?",
+          "strong_answer": "Tight retries burn transmit power (causing heat and brownout risk on weak batteries) and create a thundering herd that delays recovery when dozens of robots hit the router simultaneously.",
+          "trap": "Reconnecting every 50 ms inside the disconnect event callback."
+        },
+        {
+          "question": "A robot loses Wi-Fi while driving forward at 0.6 m/s under teleop. What must stop it?",
+          "strong_answer": "A local command-freshness timeout (dead-man timer) inside the firmware control loop that zeroes velocity within ~300-500 ms of missing heartbeats, completely independent of the Wi-Fi stack.",
+          "trap": "Waiting for the TCP FIN or router timeout before zeroing motor commands."
+        }
+      ],
+      "related_terms": ["BLE GATT", "Watchdog Timer", "Ring Buffer"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l06"
+    },
+    {
+      "slug": "forward_voltage",
+      "term": "Forward Voltage",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Forward voltage (`V_f`) is the roughly constant voltage drop across a conducting diode or LED, varying by semiconductor color or type (Schottky ~0.3 V, silicon ~0.7 V, red LED ~2.0 V, blue/white LED ~3.0-3.2 V).",
+      "how_it_works_md": "### 1. Not a resistor\nBelow `V_f`, a diode conducts almost zero current. Once forward-biased past `V_f`, current shoots up exponentially for tiny increases in voltage, which is why LEDs require a series current-limiting resistor or constant-current driver.\n\n### 2. Thermal impact in power paths\nA polarity-protection silicon diode dropping `0.8 V` at `3 A` burns `2.4 W` of heat (`P = V_f * I`) and robs the load of `0.8 V`. Switching to a Schottky diode (`0.35 V`) cuts heat in half, and an ideal-diode P/N-MOSFET drops almost zero volts.\n\n### 3. Headroom check on 3.3 V rails\nA blue or white LED with `V_f = 3.1 V` barely lights on a `3.3 V` supply because only `0.2 V` remains across the resistor, making brightness vary wildly with temperature and battery droop.",
+      "worked_example_md": "```text\n# Reverse-polarity diode power loss at I = 2.5 A\nStandard silicon (1N5404): V_f = 0.85 V -> P = 0.85 * 2.5 = 2.13 W (very hot!)\nSchottky diode (SS34):     V_f = 0.42 V -> P = 0.42 * 2.5 = 1.05 W (better)\nLogic-level MOSFET:        R_on = 0.02 ohm -> P = 2.5^2 * 0.02 = 0.125 W (cool!)\n```",
+      "on_the_job": [
+        "Use `V_f` from the datasheet curve at your actual operating current (not just the 1 mA headline test point).",
+        "Be cautious driving `3.2 V` white LEDs straight from a `3.3 V` GPIO; use a red/green LED (`2.0-2.2 V`) or power the white LED from `5 V` through an NPN/MOSFET switch."
+      ],
+      "followups": [
+        {
+          "question": "Why does a Schottky diode replace a standard silicon diode in low-voltage flyback and reverse-polarity designs?",
+          "strong_answer": "Schottky diodes have a lower forward drop (`0.2-0.45 V` vs `0.7-1.0 V`) and much faster switching with negligible reverse recovery charge, reducing conduction heat and high-frequency PWM loss.",
+          "trap": "Ignoring Schottky diodes' higher reverse leakage current and lower max voltage ratings."
+        },
+        {
+          "question": "Why do two identical green LEDs in parallel without individual resistors often show uneven brightness?",
+          "strong_answer": "Tiny manufacturing differences give one LED a slightly lower `V_f`; it steals more current, warms up (lowering `V_f` even further), and runs into thermal runaway while hogging current from the second LED.",
+          "trap": "Sharing one single resistor across parallel LEDs."
+        }
+      ],
+      "related_terms": ["Ohm's Law", "Power Dissipation", "Flyback Diode"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l01"
+    },
+    {
+      "slug": "power_dissipation",
+      "term": "Power Dissipation",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "Power dissipation (`P = V * I = I^2 * R`) measures electrical energy converted into heat inside a component, determining whether a regulator, resistor, or MOSFET stays reliable or hits thermal shutdown.",
+      "how_it_works_md": "### 1. Linear regulator heat trap\nA linear regulator (LDO) acts like a self-adjusting resistor dropping `(Vin - Vout)`. Dropping `12 V` down to `3.3 V` at `300 mA` for an ESP32 burns `(12 - 3.3) * 0.300 = 2.61 W` right inside a tiny package that can only shed ~0.5-1.0 W in still air.\n\n### 2. Thermal resistance (`theta_JA`)\nTemperature rise equals `Delta_T = P * theta_JA`. A SOT-223 regulator with `theta_JA = 65 C/W` burning `2.0 W` climbs `+130 C` above `25 C` ambient (`155 C` junction), tripping thermal shutdown or blistering the PCB.\n\n### 3. Switching regulators save heat\nA buck converter stepping `12 V -> 3.3 V` at `90%` efficiency delivers `1 W` to the ESP32 while wasting only `~0.11 W` as heat instead of `2.61 W`.",
+      "worked_example_md": "```text\n# Powering an ESP32 (3.3 V, 250 mA avg, 400 mA Wi-Fi peak) from 12 V rail\nOption A: LDO (12 V -> 3.3 V)\n  P_waste = (12.0 - 3.3) * 0.25 = 2.18 W  (peak 3.48 W -> thermal shutdown!)\n  Efficiency = 3.3 / 12.0 = 27.5%\n\nOption B: Buck converter (90% eff) -> 3.3 V\n  P_load  = 3.3 * 0.25 = 0.825 W\n  P_waste = 0.825 * (1/0.90 - 1) = 0.092 W (barely warm!)\n```",
+      "on_the_job": [
+        "Calculate worst-case continuous power dissipation at `40 C - 50 C` inside a closed robot enclosure, not at `25 C` open-air bench temperature.",
+        "Derate resistors by at least 2x (use a 0.5 W resistor for a 0.25 W continuous load) so PCB fiberglass never browns over months."
+      ],
+      "followups": [
+        {
+          "question": "Why does an AMS1117-3.3 LDO work fine on USB 5 V yet shut down repeatedly when fed 12 V?",
+          "strong_answer": "At 250 mA, dropping `5 V -> 3.3 V` burns `0.43 W` (manageable), while dropping `12 V -> 3.3 V` burns `2.18 W` (over 5x hotter), exceeding the package's thermal limit.",
+          "trap": "Checking only the LDO's max input voltage (`15 V`) without checking thermal dissipation."
+        },
+        {
+          "question": "How do you estimate silicon junction temperature from datasheet thermal resistance?",
+          "strong_answer": "`T_j = T_ambient + P_dissipated * theta_JA`. Verify `T_j` stays comfortably below the datasheet max (often 125 C or 150 C).",
+          "trap": "Judging component temperature only by touching the outside plastic package for a second."
+        }
+      ],
+      "related_terms": ["Ohm's Law", "MOSFET Switch", "PCB Thermal Via"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch01_l04"
+    },
+    {
+      "slug": "logic_level_shifter",
+      "term": "Logic Level Shifter",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "A logic level shifter safely translates digital signals between different voltage domains (such as `3.3 V` ESP32 logic and `5.0 V` sensors or motor encoders) without over-voltaging pins or missing HIGH thresholds.",
+      "how_it_works_md": "### 1. Unidirectional vs bidirectional\nFor fast one-way signals like SPI (`MOSI`, `SCLK`, `CS`) or UART (`TX`), unidirectional buffers (like `74AHCT125` for 3.3 -> 5 V or a simple divider for slow 5 -> 3.3 V) give crisp push-pull edges. For open-drain I2C (`SDA`/`SCL`), use a bidirectional MOSFET level shifter (`BSS138` style).\n\n### 2. Speed limits of passive MOSFET shifters\nPopular 4-channel `BSS138` breakout boards rely on `10 k ohm` pull-ups for rising edges, working well up to `400 kHz` I2C or `9600-115200` UART, yet rounding off multi-MHz SPI or WS2812 LED timing badly.\n\n### 3. Power sequencing safety\nPick level-shifter ICs with partial-power-down (`I_off`) support if one voltage domain can turn off while the other stays powered, preventing back-powering through ESD diodes.",
+      "worked_example_md": "```text\n# Right shifter for each mixed-voltage robotics interface\n3.3 V -> 5 V WS2812 LEDs / encoder:  74AHCT125 buffer (fast push-pull)\n3.3 V <-> 5 V I2C (100-400 kHz):    BSS138 bidirectional + pull-ups\n5 V -> 3.3 V slow UART RX:          10k / 20k voltage divider (3.33 V max)\n3.3 V <-> 5 V fast SPI (10 MHz+):   TXU0304 / directional transceiver (NOT BSS138!)\n```",
+      "on_the_job": [
+        "Always check minimum `V_IH` and signal speed before picking a level shifter; never put a `BSS138` board on a 10 MHz SPI bus.",
+        "Tie both `LV` (`3.3 V`) and `HV` (`5 V`) reference pins and share a solid `GND` between the two boards or translation fails completely."
+      ],
+      "followups": [
+        {
+          "question": "Why does a `BSS138` bidirectional level shifter work cleanly for I2C and fail on 8 MHz SPI?",
+          "strong_answer": "It shifts HIGH via passive `10 k ohm` pull-up resistors charging parasitic capacitance. That slow RC rise time works at `100-400 kHz` I2C, yet completely destroys square edges at `8 MHz` SPI.",
+          "trap": "Using one generic breakout shifter blindly for every protocol."
+        },
+        {
+          "question": "When shifting a 5 V sensor output down to a 3.3 V MCU input with a resistor divider, what two things must you verify?",
+          "strong_answer": "That worst-case max `Vout` stays below `3.3 V` (no over-voltage), and that the divider impedance is low enough that line capacitance does not round off the maximum signal frequency.",
+          "trap": "Using 1 M ohm resistors on a 115200-baud UART line."
+        }
+      ],
+      "related_terms": ["GPIO Logic Levels", "Voltage Divider", "I2C vs SPI vs UART"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l05"
+    },
+    {
+      "slug": "brownout_detector",
+      "term": "Brownout Detector",
+      "category": "Electronics & Firmware",
+      "tier": "structured",
+      "summary": "A brownout detector (BOR) is an internal voltage supervisor that forces the microcontroller cleanly into reset whenever `VDD` sags below safe operating voltage, preventing corrupted flash writes or wild execution.",
+      "how_it_works_md": "### 1. Why low-voltage sags are worse than total power loss\nWhen `3.3 V` droops to `2.2 V` during a Wi-Fi transmit burst or motor stall, the CPU core and flash memory can misread instructions, flip RAM bits, or corrupt NVS/OTA metadata before shutting off. The BOR cuts execution cleanly at a known threshold (e.g., `~2.4-2.8 V` on ESP32).\n\n### 2. Fixing the cause, not disabling the alarm\nDisabling the brownout detector in `menuconfig` only hides the symptom while inviting random crashes and bricked flash. Always scope the `3.3 V` and `5 V` rails during motor startup or Wi-Fi transmit to spot real voltage droop.\n\n### 3. Typical hardware fixes\nAdd bulk capacitance (`100-470 uF` low-ESR) right at the regulator output and radio pins, thicken thin USB/Dupont power wires, raise regulator current margin, and separate motor power spikes from logic rails.",
+      "worked_example_md": "```text\n# ESP32 boot loop symptom on serial monitor:\n# \"Brownout detector was triggered\" right when Wi-Fi initializes\nCause: 3.3 V drops from 3.32 V -> 2.38 V for 400 us during ~350 mA TX burst\nCheck: Thin 28 AWG USB cable adds 1.2 ohm -> 0.42 V drop + weak 3.3 V LDO sag\nFix:   Replace cable + add 470 uF bulk cap + 10 uF ceramic near ESP32 VDD pin\nResult: 3.3 V dip shrinks from 940 mV -> 90 mV (stays at 3.23 V, zero resets)\n```",
+      "on_the_job": [
+        "Log `esp_reset_reason()` at boot to distinguish `ESP_RST_BROWNOUT` from `ESP_RST_TASK_WDT` and `ESP_RST_PANIC` in field units.",
+        "Never disable BOR to ship a demo; it is your last hardware defense against corrupted flash filesystems and unpredictable GPIO states."
+      ],
+      "followups": [
+        {
+          "question": "Why does an ESP32 sometimes pass bench tests over USB and reboot with brownout errors once a servo is added?",
+          "strong_answer": "Servo startup draws a brief stall spike (1-2 A) across the shared USB cable or 5 V rail, dragging the upstream supply down below the 3.3 V regulator's dropout threshold and tripping the BOR.",
+          "trap": "Disabling `CONFIG_ESP_BROWNOUT_DET` instead of isolating and decoupling power."
+        },
+        {
+          "question": "Why can a multimeter miss the voltage dip that triggers a brownout reset?",
+          "strong_answer": "Most multimeters average readings over `200-500 ms`, hiding microsecond to millisecond transmit/inrush dips completely. Use an oscilloscope set to single-shot falling-edge trigger on `3.3 V`.",
+          "trap": "Assuming the rail is rock solid because the multimeter displays `3.30 V`."
+        }
+      ],
+      "related_terms": ["Decoupling Capacitor", "ESP-IDF Build", "Stall Current"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch02_l02"
+    }
+  ]
+}

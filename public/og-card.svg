@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050507"/>
+      <stop offset="55%" stop-color="#0c0d14"/>
+      <stop offset="100%" stop-color="#070a0f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g stroke="#1b1d29" stroke-width="1">
+    <path d="M0 90 H1200 M0 180 H1200 M0 270 H1200 M0 360 H1200 M0 450 H1200 M0 540 H1200"/>
+    <path d="M120 0 V630 M240 0 V630 M360 0 V630 M480 0 V630 M600 0 V630 M720 0 V630 M840 0 V630 M960 0 V630 M1080 0 V630"/>
+  </g>
+  <rect x="72" y="72" width="1056" height="486" rx="24" fill="#0d0e14" fill-opacity="0.92" stroke="#27273a" stroke-width="2"/>
+  <rect x="116" y="120" width="290" height="36" rx="18" fill="rgba(96,165,250,0.14)" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="261" y="143" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" fill="#93c5fd" letter-spacing="1.2">OPEN SOURCE · APACHE 2.0</text>
+  <text x="116" y="232" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="60" font-weight="800" fill="#f4f4f6" letter-spacing="-1.5">Next Chapter Academy</text>
+  <text x="116" y="286" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="26" font-weight="400" fill="#a1a1aa">Interactive AI Engineer &amp; Robotics / Physical AI Handbook</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+    <rect x="116" y="340" width="224" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
+    <text x="138" y="378" font-size="30" font-weight="700" fill="#60a5fa">96</text>
+    <text x="138" y="405" font-size="14" fill="#a1a1aa">Interactive Lessons</text>
+    <rect x="358" y="340" width="234" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
+    <text x="380" y="378" font-size="30" font-weight="700" fill="#4ade80">68</text>
+    <text x="380" y="405" font-size="14" fill="#a1a1aa">Live Circuit &amp; PCB Sims</text>
+    <rect x="610" y="340" width="224" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
+    <text x="632" y="378" font-size="30" font-weight="700" fill="#fbbf24">186</text>
+    <text x="632" y="405" font-size="14" fill="#a1a1aa">Technical Deep Dives</text>
+    <rect x="852" y="340" width="232" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
+    <text x="874" y="378" font-size="30" font-weight="700" fill="#a78bfa">30</text>
+    <text x="874" y="405" font-size="14" fill="#a1a1aa">Browser Coding Labs</text>
+  </g>
+  <line x1="116" y1="472" x2="1084" y2="472" stroke="#23232e"/>
+  <text x="116" y="512" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#d4d4d8">next-chapter-academy.web.app</text>
+  <text x="1084" y="512" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#71717a">No Login · Runs Locally in Browser</text>
+</svg>

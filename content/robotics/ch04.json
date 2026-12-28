@@ -1,0 +1,660 @@
+{
+  "part_num": 4,
+  "part_title": "Part 4: PCB Design and Manufacturing",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch04_l01",
+      "chapter_num": 19,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_01",
+      "lesson_code": "4.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 13-17",
+      "title": "Datasheets, Power Budgets, Block Diagrams, and BOM Planning",
+      "subtitle": "Sizing voltage rails, peak currents, and thermal losses on paper before drawing a single KiCad wire.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "Planning Building Plumbing Before Buying Pipes",
+      "analogy_body": "Never start soldering parts blindly and hope the regulator survives. A power budget works like planning a building's main water pipe: add up the peak shower flow on every floor simultaneously, check how hot the pressure-reducing valve gets when dropping high pressure down to tap pressure, then buy a pump with 30 to 50 percent spare capacity and stock alternate brands in case one valve goes out of stock.",
+      "body_markdown": "Custom hardware design begins in spreadsheets and datasheets, not PCB layout. Every reliable robot carrier board maps out its voltage domains first: for example `12 V` battery input (protected by a fuse and reverse-polarity MOSFET or diode) -> `5 V` high-efficiency buck converter -> `3.3 V` buck or LDO rail for ESP32 and sensors.\n\nAlways calculate PEAK current, never just average current. An ESP32 averages `40 mA` when idling, yet spikes to `240 mA` during Wi-Fi TX bursts! Add every load on the `3.3 V` rail:\n\n- ESP32 Wi-Fi TX burst: `240 mA`\n- IMU + barometer + CAN transceiver: `60 mA`\n- Status LEDs + pull-ups + spare expansion header: `200 mA`\n- Total peak demand: `500 mA` (`1.65 W` at `3.3 V`).\n\nApply a `30 percent` to `50 percent` design margin (`1.5x * 500 mA = 750 mA`), then select at least a `1.0 A` rated regulator.\n\nNow check thermal loss! A cheap linear LDO stepping `5.0 V` down to `3.3 V` burns the excess voltage purely as heat: `P_loss = (5.0 - 3.3) * 0.50 A = 0.85 W`, enough to roast a tiny SOT-23 package. Dropping `12 V` straight to `3.3 V` linearly would burn `(12 - 3.3) * 0.50 = 4.35 W` (instant smoke!). By contrast, a `90 percent` efficient switching buck converter delivering `1.65 W` loses only `1.65 * (1/0.9 - 1) = 0.18 W`.\n\nFinish architecture planning with a clean block diagram and a structured BOM (Designator, Value, Footprint, Manufacturer Part Number, Qty, Unit Cost, Second Source / Alternate) checking active lifecycle and stock before locking footprints.",
+      "production_failure": "A field gateway used a classic `AMS1117-3.3` linear regulator fed directly from `12 V` to save Rs 40 over a buck IC. At `300 mA` Wi-Fi bursts, the regulator burned `2.61 W`, hit thermal shutdown every 90 seconds, and endlessly rebooted the board inside a closed aluminum box.",
+      "worked_example": "Size a `12 V -> 3.3 V` rail for `500 mA` peak load (`1.65 W`). Linear LDO heat = `(12 - 3.3) * 0.5 = 4.35 W` (rejected). Buck converter at `90 percent` efficiency: input power `= 1.65 / 0.90 = 1.83 W`, converter loss `= 0.18 W`, `12 V` input current `= 1.83 / 12 = 153 mA`. Choose a `1.5 A` buck (3x current margin) with standard inductor/cap datasheet values.",
+      "interview_angles": [
+        "Calculate LDO heat loss versus switching buck loss for dropping 12 V to 3.3 V at 500 mA.",
+        "Explain why ESP32 power budgets must include Wi-Fi TX peaks (~240 mA) and a 30-50 percent headroom margin.",
+        "List the essential columns of a production-ready BOM and why second-source parts matter."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r07_power_budget_bom",
+      "jargon_terms": [
+        "Power Budget",
+        "LDO",
+        "Buck Converter",
+        "Thermal Dissipation",
+        "BOM",
+        "Voltage Domain"
+      ],
+      "safety_note": "Always place reverse-polarity protection and an appropriately rated fuse/polyfuse right at the battery or DC input connector of every custom board.",
+      "build_assignment": "Complete Lab `r07_power_budget_bom` in C11 to compute peak rail currents, design margin, LDO versus buck thermal losses, and pass/fail thermal checks. Build a matching 1-page block diagram and BOM table for an ESP32 carrier board.",
+      "acceptance_tests": [
+        "Lab `r07_power_budget_bom` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
+        "Every rail documents peak current, >= 30 percent regulator margin, and LDO vs buck power dissipation.",
+        "BOM includes MPN, footprint, qty, cost, and at least one alternate part for key ICs."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        },
+        {
+          "label": "ESP32 Hardware Design Guidelines",
+          "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
+        }
+      ],
+      "tradeoffs_note": "LDOs are cheaper, smaller, and ultra-low-noise for small voltage drops (<2 V) and low current (like analog sensors), whereas buck converters excel whenever dropping large voltages or pushing high current."
+    },
+    {
+      "chapter_slug": "rob_ch04_l02",
+      "chapter_num": 20,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_02",
+      "lesson_code": "4.2",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 13-17",
+      "title": "KiCad Schematics: ESP32 Carrier, Decoupling, and Zero-Error ERC",
+      "subtitle": "Drawing clean, readable electrical blueprints that catch unconnected pins before layout even begins.",
+      "estimated_min": 32,
+      "difficulty": 2,
+      "analogy_title": "An Architect's Electrical Wiring Sheet",
+      "analogy_body": "A schematic is NOT a map of where parts physically sit on the board: it is a clear logical blueprint grouped into tidy rooms (Power, MCU, Comms, Actuators, Test Points). Running KiCad's Electrical Rules Checker (ERC) works like a building inspector flagging live sockets connected to nothing, two power outputs fighting each other, or forgotten room labels before any wall gets poured.",
+      "body_markdown": "Great schematics read smoothly from left (power input, signals in) to right (outputs, connectors). Organize your KiCad ESP32 carrier schematic into boxed functional blocks with neat net labels rather than crossing a rat's nest of 40 wires across the page.\n\nChecklist of non-negotiable details for a healthy ESP32 carrier schematic:\n\n1. Decoupling Capacitors: place a `100 nF` ceramic cap on every `VDD/3V3` pin plus a `10 uF` bulk cap right near the ESP32 module power entry.\n2. `EN` Reset RC Delay: add a `10 kOhm` pull-up and `1 uF` capacitor on `EN` (`CHIP_PU`) so the chip starts cleanly only after `3.3 V` stabilizes.\n3. Boot / Flashing Headers: expose `TX`, `RX`, `GND`, `3V3`, `EN`, and `IO0` (plus optional tactile `RESET` and `BOOT` buttons) so you can always unbrick or flash manually.\n4. Unused Pins & No-Connect Flags: place explicit `X` no-connect flags on intentionally unused pins so ERC distinguishes intentional blanks from accidental missing wires.\n5. Test Points: add labelled pads (`TP_12V`, `TP_5V`, `TP_3V3`, `TP_GND`, `TP_SDA`, `TP_SCL`) for easy multimeter probing during bring-up.\n6. `PWR_FLAG`: tell KiCad which nets are actively powered by external connectors so ERC stops complaining that a power input pin is undriven.\n\nNever leave unresolved ERC errors (or ignore them with sloppy blanket exclusions). Zero ERC errors means your netlist matches your intent before you spend hours routing copper.",
+      "production_failure": "A rookie PCB designer forgot to tie a `10 kOhm` pull-up + `1 uF` RC delay onto the ESP32 `EN` pin and forgot external `4.7 kOhm` pull-ups on I2C. The first 10 fabricated boards browned out randomly on power-on and returned zero ACKs from the IMU until bodge wires fixed every single unit.",
+      "worked_example": "Draw a 1-sheet ESP32-WROOM-32 carrier in KiCad 8/9: input USB-C or `12 V` barrel jack -> buck to `3.3 V` (with `PWR_FLAG` on `+3V3` and `GND`), ESP32 module with `100 nF` + `10 uF` decoupling, `EN` RC (`10 kOhm` + `1 uF`), `IO0` boot button, I2C header with `4.7 kOhm` pull-ups, 1 status LED (`220 ohm`), 1 low-side MOSFET channel (`AO3400` + `10 kOhm` pulldown + flyback diode), and 4 test points. Run ERC -> `0 errors`.",
+      "interview_angles": [
+        "List five mandatory support components around an ESP32 module on a custom carrier schematic.",
+        "Explain the purpose of `PWR_FLAG` and explicit No-Connect (`X`) markers in KiCad ERC.",
+        "Explain why adding physical test points on power rails and serial buses saves hours during board bring-up."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "KiCad",
+        "ERC",
+        "PWR_FLAG",
+        "Decoupling Capacitor",
+        "Test Point",
+        "EN Reset Circuit"
+      ],
+      "safety_note": "Verify every schematic footprint pin-numbering (`1, 2, 3`) against the exact manufacturer datasheet (especially MOSFETs, LDOs, and polarized diodes/caps) before moving to PCB layout.",
+      "build_assignment": "Create an ESP32 carrier schematic in KiCad containing power entry, `3.3 V` regulation, decoupling caps, `EN`/`BOOT` buttons, UART header, I2C pull-ups, MOSFET output with flyback diode, and labelled test points. Achieve zero ERC errors and export PDF schematic.",
+      "acceptance_tests": [
+        "Schematic organized into clear left-to-right labelled functional blocks.",
+        "Includes 100 nF + 10 uF decoupling, EN RC network, BOOT button, I2C pull-ups, and test points.",
+        "KiCad ERC passes with 0 errors (and any warning explicitly justified in README)."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        },
+        {
+          "label": "ESP32 Hardware Design Guidelines",
+          "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
+        }
+      ],
+      "tradeoffs_note": "Hierarchical sub-sheets keep big multi-page robots super maintainable across teams, while a single clean root sheet is faster to review on compact carrier boards."
+    },
+    {
+      "chapter_slug": "rob_ch04_l03",
+      "chapter_num": 21,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_03",
+      "lesson_code": "4.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 13-17",
+      "title": "2-Layer PCB Layout: Ground Planes, Return Paths, Thermal Vias, and DRC",
+      "subtitle": "Placing copper like traffic lanes so currents return silently, chips stay cool, and antennas actually radiate.",
+      "estimated_min": 35,
+      "difficulty": 3,
+      "analogy_title": "Smooth Return Highways Under Every Outgoing Lane",
+      "analogy_body": "Every drop of electrical current that flows out on a signal trace MUST travel back home to the power source. A solid bottom ground plane acts like an open multi-lane expressway right beneath your top traces, letting return currents mirror straight underneath in the tightest loop possible. Slice that ground plane with long crossing tracks and return traffic must take a noisy detour around the whole block, broadcasting radio interference like a giant antenna.",
+      "body_markdown": "On a standard `2-layer`, `1.6 mm` FR4 PCB (`1 oz` = `35 um` copper), smart placement does 80 percent of the work before you draw a single track. Group connectors along board edges, place high-current switching bucks away from sensitive analog/IMU traces, and drop `100 nF` decoupling caps physically millimetres from the chip pins they protect.\n\nFollow these four layout rules:\n\n1. Solid Ground Plane on `B.Cu`: route almost all signals on the top layer (`F.Cu`) and dedicate the bottom layer (`B.Cu`) primarily to a continuous `GND` pour. Keep bottom-layer jumper traces ultra-short so you never slice the return path in half.\n2. Trace Width Sizing: use `0.20 mm` to `0.25 mm` (`8` to `10 mil`) for normal `3.3 V` logic signals. Widen high-current power traces (for example `1.0 mm` / `40 mil` for `~2 A` external `1 oz` copper at `10 C` temp rise; check IPC-2221 calculator!) and use short, fat polygons for buck converter switch nodes.\n3. Thermal Vias & RF Keep-Out: stitch a tidy grid of `0.3 mm` thermal vias under exposed QFN/regulator ground pads to dump heat into the bottom plane. For ESP32 modules with PCB antennas, extend the antenna overhanging the board edge (or maintain a copper-free keep-out zone across ALL layers directly under the antenna).\n4. Clear Silkscreen & Mounting Holes: label connectors (`+12V`, `GND`, `TX`, `RX`), pin-1 dots, board name, and `Rev A` date. Add `M3` corner mounting holes with generous screw-head clearance.\n\nFinish by running KiCad's Design Rules Checker (DRC) configured to your fab's limits until it shows `0 errors` and `0 unrouted nets`.",
+      "production_failure": "A student poured solid ground copper directly underneath an ESP32 PCB Wi-Fi antenna to 'add extra shielding'. Wi-Fi range plunged from 35 metres down to under 2 metres until the board was re-spun with a clean copper-free keep-out zone.",
+      "worked_example": "Lay out a `60 mm x 45 mm` 2-layer ESP32 carrier: place USB/barrel jack on left edge, antenna hanging slightly past right edge with full keep-out on `F.Cu` and `B.Cu`, `0.25 mm` signal traces, `1.0 mm` `12 V`/`5 V` power trunks, solid stitched `GND` plane on `B.Cu`, 4 `M3` mounting holes (`3.2 mm` drill, `6.0 mm` courtyard). Run DRC -> `0 errors, 0 unconnected`.",
+      "interview_angles": [
+        "Explain why slicing a continuous ground plane beneath fast digital lines increases EMI and crosstalk.",
+        "Describe how you handle copper placement directly beneath an ESP32 PCB antenna.",
+        "Explain when you widen a PCB trace or add stitched thermal vias beneath a voltage regulator."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Ground Plane",
+        "Return Path",
+        "Thermal Via",
+        "RF Keep-Out",
+        "DRC",
+        "1 oz Copper"
+      ],
+      "safety_note": "If any board carries higher currents or voltages, increase creepage/clearance spacing generously between conductors and avoid running power rails directly under mounting-hole metal standoffs.",
+      "build_assignment": "Complete the 2-layer PCB layout for your Lesson 4.2 ESP32 carrier in KiCad with a continuous bottom GND plane, proper antenna keep-out, sized power traces, decoupling placed beside pins, mounting holes, and readable silkscreen. Pass DRC with zero errors and zero unrouted nets.",
+      "acceptance_tests": [
+        "Bottom layer (`B.Cu`) forms a mostly unbroken GND plane stitched cleanly with vias.",
+        "ESP32 PCB antenna area has a complete copper-free keep-out zone on all layers.",
+        "Power traces sized appropriately for peak current and KiCad DRC reports 0 errors / 0 unconnected nets."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        },
+        {
+          "label": "ESP32 Hardware Design Guidelines",
+          "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
+        }
+      ],
+      "tradeoffs_note": "2-layer boards are super cheap and fast for simple robotics carriers, while 4-layer boards (Signal / GND / Power / Signal) dramatically cut EMI, simplify dense routing, and offer rock-solid impedance control for high-speed USB/Ethernet/motor drives."
+    },
+    {
+      "chapter_slug": "rob_ch04_l04",
+      "chapter_num": 22,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_04",
+      "lesson_code": "4.4",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 13-17",
+      "title": "Manufacturing Outputs: Gerbers, Drill Files, Assembly Package, and Fab Rules",
+      "subtitle": "Packing clean zero-ambiguity fabrication files so the factory builds exactly what you inspected on screen.",
+      "estimated_min": 25,
+      "difficulty": 1,
+      "analogy_title": "Sending Camera-Ready Print Plates to a Printing Press",
+      "analogy_body": "You never mail a half-finished Word draft to a book printer and hope fonts do not shift. PCB factories do not read your live KiCad project either: they read flat, exact stencil layers called Gerbers (copper, solder mask openings, ink labels, board outline) plus Excellon hole-drill coordinates. Always open those exported flat files in an independent Gerber viewer before clicking Order, the exact way a printer inspects the final PDF proof.",
+      "body_markdown": "When your DRC reads zero errors, export a complete versioned manufacturing package (never mixed loose files in Downloads!):\n\n1. Gerbers (RS-274X format): `F.Cu`, `B.Cu` (copper), `F.Mask`, `B.Mask` (solder mask openings), `F.Silkscreen`, `B.Silkscreen` (white text markings), and `Edge.Cuts` (closed board outline!).\n2. Drill Files (Excellon `.drl`): separate Plated Through-Hole (`PTH`) and Non-Plated Through-Hole (`NPTH`, such as plastic mounting holes) plus drill map.\n3. Assembly Files (if using PCBA): `BOM.csv` (matching exact LCSC/MPN codes), `CPL/centroid.csv` (X/Y pick-and-place coordinates + rotation angles), and a PDF assembly drawing showing polarity marks.\n\nDouble-check standard low-cost 2-layer fab capabilities BEFORE exporting:\n\n- Min trace width / spacing: `>= 0.127 mm` (`5 mil`; prefer `0.2 mm` / `8 mil` for generous yield).\n- Min via drill hole: `>= 0.30 mm` (pad `>= 0.60 mm`, annular ring `>= 0.15 mm`).\n- Copper-to-board-edge clearance: `>= 0.30 mm` to `0.50 mm` so V-cut or routing mills never shred copper traces.\n- Board outline: single continuous closed polygon on `Edge.Cuts` with zero duplicate overlapping lines.\n\nAlways zip the Gerbers + drill files and inspect every layer inside KiCad Gerber Viewer (`gerbview`) to catch missing solder mask windows, swapped drill units, or clipped silkscreen over pads.",
+      "production_failure": "An engineer forgot to include `Edge.Cuts` on the final Gerber export check and left silkscreen reference labels printed over bare SMD pads. The factory stalled the run for 3 days awaiting confirmation, and an uninspected footprint rotation placed ten voltage regulators backwards on the first PCBA batch.",
+      "worked_example": "Create release folder `hw_release_revA/` containing `gerbers.zip` (`F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Silkscreen`, `B.Silkscreen`, `Edge.Cuts`, `PTH.drl`, `NPTH.drl`), `bom_revA.csv`, `positions_revA.csv`, `schematic_revA.pdf`, and `README_fab_notes.txt` stating `2-layer, 1.6 mm FR4, 1 oz Cu, green mask, HASL/ENIG`. Re-open `gerbers.zip` in `gerbview` and confirm every pad and drill hole lines up.",
+      "interview_angles": [
+        "Name the exact Gerber layers and drill files required to fabricate a standard 2-layer PCB.",
+        "Explain what common manufacturing defects you inspect for inside a Gerber viewer before submitting an order.",
+        "State typical trace/space, drill size, and copper-to-edge clearance limits for low-cost 2-layer PCB fabs."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Gerber Files",
+        "Excellon Drill",
+        "Edge.Cuts",
+        "Pick-and-Place (CPL)",
+        "DFM",
+        "Solder Mask"
+      ],
+      "safety_note": "If ordering panels with scored V-cuts, keep brittle ceramic capacitors and heavy connectors well clear of board edges so snapping panels apart does not crack solder joints or capacitors.",
+      "build_assignment": "Export the complete manufacturing package (`gerbers.zip`, `PTH`/`NPTH` drill files, `BOM.csv`, `CPL.csv`, and fabrication notes) for your Lesson 4.3 PCB. Re-open the exported archive inside KiCad Gerber Viewer and document a 10-point DFM verification checklist.",
+      "acceptance_tests": [
+        "Gerber archive contains both copper layers, both masks, silkscreen, closed Edge.Cuts, and PTH/NPTH drill files.",
+        "All layers align cleanly inside KiCad Gerber Viewer with zero silkscreen covering exposed copper pads.",
+        "Fab notes specify board thickness, layer count, copper weight, surface finish, and Rev A tag."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        }
+      ],
+      "tradeoffs_note": "HASL finish is low-cost and great for hand soldering prototypes, while ENIG (gold) gives dead-flat pads ideal for fine-pitch QFN chips and longer shelf life at slightly higher cost."
+    },
+    {
+      "chapter_slug": "rob_ch04_l05",
+      "chapter_num": 23,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_05",
+      "lesson_code": "4.5",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 13-17",
+      "title": "Assembly, Soldering, and Rail-First Power Bring-Up Checklist",
+      "subtitle": "Bringing a brand-new bare PCB alive safely without letting the magic smoke out on power-up number one.",
+      "estimated_min": 35,
+      "difficulty": 2,
+      "analogy_title": "Turning On One House Breaker at a Time",
+      "analogy_body": "After wiring a new apartment, an electrician never flips every appliance ON simultaneously. First, check for dead shorts with power completely OFF. Next, turn on ONLY the main supply with a safety breaker (`100 mA` current limit) and measure outlet voltages one room at a time. Only after the foundation reads rock-solid do you plug in the expensive computer (the MCU) and test each sensor sequentially.",
+      "body_markdown": "The single most nerve-wracking moment in hardware engineering is powering a brand-new PCB for the first time. A calm, repeatable bring-up checklist protects both your chips and your budget:\n\n1. Visual & Solder Inspection (power OFF): under good light/magnifier, check for solder bridges across fine pins, cold dull joints, lifted pads, and reversed polarity bands on diodes, electrolytic caps, LEDs, and ICs.\n2. Dead-Short Resistance Check (power OFF): probe `GND` to `12 V`, `GND` to `5 V`, and `GND` to `3.3 V` with your multimeter in resistance mode. Do NOT power ON if any rail measures near `0 ohm`!\n3. Rail-First Power-Up (current-limited supply!): set a bench supply to target voltage with a conservative current limit (for example `100 mA` first for an unpopulated/power-only board). Measure actual rail voltages at the test points (`TP_12V`, `TP_5V`, `TP_3V3` within `+-5 percent`) and watch current draw carefully. Gently hover a finger or IR thermometer above regulators for unexpected heat.\n4. Incremental Subsystem Check: connect USB/UART, flash a simple blink + serial banner firmware, verify `I2C` address scan, check `ADC` reference voltage, and ONLY at the end connect actuators (with motors/loads unloaded first!).\n\nLog every reading directly in your bring-up sheet with date, board serial number (`SN-001`), measured rail voltage, idle current, and pass/fail checkbox.",
+      "production_failure": "An engineer populated all parts including an expensive ESP32 and IMU, skipped the power-OFF ohm check, and plugged straight into a `12 V 5 A` wall brick. A microscopic solder bridge under the `5 V` buck pin dumped `12 V` directly onto the `3.3 V` rail, destroying every IC on the board instantaneously.",
+      "worked_example": "Bring up board `SN-001`: power-OFF resistance `GND-12V > 10 kOhm`, `GND-3V3 > 2 kOhm`. Bench supply set `12.0 V / 0.10 A` limit. Idle draw reads `4 mA` (power-only). Test points read `11.98 V`, `5.02 V`, `3.31 V` (all within 1 percent). Raise limit to `0.50 A`, attach ESP32 + blink test -> draws `48 mA` idle, `3.30 V` steady. Green light to proceed to I2C & MOSFET load check!",
+      "interview_angles": [
+        "Walk through your step-by-step bring-up procedure for a freshly arrived bare PCB before plugging in power.",
+        "Explain why a current-limited bench power supply beats a wall adapter during first power-on.",
+        "Explain what symptoms you expect immediately when there is a hidden solder bridge between a power rail and ground."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Board Bring-Up",
+        "Current-Limited Supply",
+        "Solder Bridge",
+        "Cold Solder Joint",
+        "Flux"
+      ],
+      "safety_note": "Work in a ventilated area when soldering (avoid inhaling rosin flux fumes; wash hands after handling solder). Never connect unverified PCBs to high-current lithium packs or wall bricks without current limiting and a fuse.",
+      "build_assignment": "Assemble your Rev A carrier or prototype perfboard cleanly and execute the full rail-first bring-up checklist using a current-limited supply (5 V or 12 V). Record serial number, power-OFF rail resistances, measured rail voltages, idle current, and peripheral smoke tests.",
+      "acceptance_tests": [
+        "Power-OFF resistance checks confirm zero dead shorts across every rail prior to first power-on.",
+        "All rails measured at test points within +-5 percent under current-limited bench supply with no overheating.",
+        "Blink, serial banner, and one peripheral test verified and logged against board serial number."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        }
+      ],
+      "tradeoffs_note": "Stencil + hot-plate/reflow soldering delivers gorgeous fine-pitch QFN joints quickly for small runs, while hand soldering with good leaded/lead-free solder, flux pen, and copper wick stays simplest for through-hole connectors and quick rework."
+    },
+    {
+      "chapter_slug": "rob_ch04_l06",
+      "chapter_num": 24,
+      "part_num": 4,
+      "part_title": "Part 4: PCB Design and Manufacturing",
+      "skill_id": "rob_04_06",
+      "lesson_code": "4.6",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 13-17",
+      "title": "Revision Engineering: Root Cause, Bodge Rework, and Rev B Release",
+      "subtitle": "Turning first-board bugs into crisp errata sheets, clean wire rework, and a rock-solid second spin.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "A Flight Incident Log Before Redesigning the Wing",
+      "analogy_body": "Almost nobody gets a complex PCB 100 percent spotless on Rev A. Great hardware teams treat Rev A like a test flight: never patch symptoms with guesswork. Document every bug clearly in an errata log, test your hypothesis with a neat temporary bodge wire right on the Rev A board to PROVE the fix works physically, and only then lock those verified changes into the Rev B blueprints.",
+      "body_markdown": "When your Rev A board reveals a bug during bring-up, resist the urge to jump straight into KiCad and order Rev B immediately. A disciplined revision loop saves two wasted fab spins:\n\n1. Reproduce & Isolate Root Cause: classify every defect cleanly (wrong footprint pinout, missing pull-up, swapped TX/RX, ground-loop noise, regulator thermal limit, or firmware config mistake). Always double-check whether the issue is actually hardware or firmware before picking up a scalpel!\n2. Maintain a Rev A Errata Table: record `ID`, `Symptom`, `Root Cause`, `Bodge Rework Applied`, `Rev B Design Change`, and `Verified?`.\n3. Clean Bodge Rework to Prove the Fix: carefully cut the offending copper trace under magnification, verify open circuit with continuity beep, bridge the corrected connection with `30 AWG` Kynar/magnet wire, and anchor long wires down with a dab of Kapton tape or UV-curable solder mask so vibration never tears a pad off.\n4. Rev B Release Hygiene: roll every verified fix into schematic + PCB, bump silkscreen text literally to `Rev B` plus new date, re-run ERC + DRC + Gerber Viewer check, tag the exact commit in Git (`hw-v1.1-revB`), and write a crisp Changelog comparing Rev A to Rev B.\n\nKeep one working bodge-reworked Rev A board labeled with red tape as a museum reference beside your shiny Rev B board!",
+      "production_failure": "A robotics team rushed Rev B out the door to fix a swapped UART `TX/RX` trace without first cutting and testing the bodge wire on Rev A. When Rev B arrived 10 days later, they discovered the IMU address pin was ALSO floating, forcing an expensive Rev C spin and delaying customer pilots by a month.",
+      "worked_example": "Rev A Errata sample:\n- `ERR-01`: UART flasher silent -> Root cause: `TX` wired to `TX` -> Rev A bodge: cut 2 traces, cross-wire `30 AWG` Kynar -> Verified flashing at `921600 baud` -> Rev B: swap header nets.\n- `ERR-02`: I2C unreliable at `400 kHz` -> Root cause: omitted external `4.7 kOhm` pull-ups -> Rev A bodge: solder two `0603` resistors dead-bug style to `3V3` -> Verified 1000/1000 clean reads -> Rev B: add R14, R15 footprints.",
+      "interview_angles": [
+        "Describe how you handle discovering two hardware bugs on a brand-new Rev A PCB before ordering Rev B.",
+        "Explain why testing a bodge rework physically on Rev A prevents costly Rev C respins.",
+        "Explain what artifacts belong in a clean Rev B release package and changelog."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Errata Sheet",
+        "Bodge Wire",
+        "Root Cause Analysis",
+        "Revision Control",
+        "Rev B Release"
+      ],
+      "safety_note": "Disconnect all power before cutting traces with a scalpel or soldering bodge wires. Cut away from fingers on a stable ESD-safe mat, verify no accidental shorts with continuity mode afterward, and strain-relieve fine wires.",
+      "build_assignment": "Create a real or simulated Rev A Errata table with at least 2 realistic hardware defects, verify the fix physically via bodge rework (or documented schematic/bench verification), roll all verified changes into a `Rev B` KiCad commit with updated silkscreen, re-run ERC/DRC, and export a tagged Rev B release package.",
+      "acceptance_tests": [
+        "Errata table documents Symptom, Root Cause, Bodge Fix, Verification Proof, and Rev B Action for each bug.",
+        "Verified fixes applied in KiCad with silkscreen updated to `Rev B` and dated.",
+        "Rev B passes ERC (0 errors), DRC (0 errors, 0 unconnected), and includes a concise Rev A -> Rev B changelog."
+      ],
+      "portfolio_items": [
+        "README",
+        "Schematic/Diagram",
+        "Source/Build Steps",
+        "Test Results & Demo",
+        "Limitations & Lessons Learned"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Official Site",
+          "url": "https://www.kicad.org/"
+        }
+      ],
+      "tradeoffs_note": "Batching multiple verified errata into one clean Rev B spin saves shipping fees and weeks of lead time compared to panicking and ordering a new board after discovering every single small bug."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_04_01_1",
+      "chapter_slug": "rob_ch04_l01",
+      "skill_id": "rob_04_01",
+      "question": "Roughly how much heat does a linear LDO dissipate when dropping 12.0 V down to 3.3 V at a 500 mA load?",
+      "options": [
+        "0.18 W",
+        "1.65 W",
+        "4.35 W",
+        "6.00 W"
+      ],
+      "correct_index": 2,
+      "explanation": "LDO loss equals voltage drop times current: (12.0 - 3.3) V * 0.50 A = 4.35 W of pure heat, which requires a switching buck converter instead.",
+      "reteach_analogy": "A linear pressure valve burns all extra height as scalding friction heat, unlike a switching buck gearbox.",
+      "trap_note": "Always check power dissipation before placing a linear regulator on a wide input-to-output drop.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_04_01_2",
+      "chapter_slug": "rob_ch04_l01",
+      "skill_id": "rob_04_01",
+      "question": "If peak 3.3 V rail demand (including ESP32 Wi-Fi TX spikes of 240 mA) sums to 500 mA, what is a sensible regulator current rating with 30-50 percent+ margin?",
+      "options": [
+        "350 mA linear rating",
+        "500 mA exact rating",
+        "750 mA to 1.0 A rating",
+        "5.0 A minimum rating"
+      ],
+      "correct_index": 2,
+      "explanation": "Sizing strictly to average current causes brownouts during radio bursts. Adding 50 percent+ margin puts you cleanly at 750 mA to 1.0 A+.",
+      "reteach_analogy": "Size the apartment water pipe for morning shower rush, not midnight trickle.",
+      "trap_note": "Always check thermal derating inside enclosed robot housings too.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_01_3",
+      "chapter_slug": "rob_ch04_l01",
+      "skill_id": "rob_04_01",
+      "question": "Why should a production BOM list an alternate Manufacturer Part Number (MPN) for key ICs and regulators?",
+      "options": [
+        "To keep production moving if a single MPN runs out of stock or slips lead time",
+        "To reduce thermal dissipation by splitting load current evenly across two parts",
+        "To satisfy KiCad ERC rules that reject single-source footprints in netlists",
+        "To let assembly machines automatically upgrade passive tolerances on Rev B"
+      ],
+      "correct_index": 0,
+      "explanation": "Having a drop-in footprint-compatible second source keeps assembly lines moving during supply shortages.",
+      "reteach_analogy": "Keep a trusted backup spice supplier in your kitchen book before wedding catering day.",
+      "trap_note": "Confirm pinout AND electrical ratings match before treating an alternate as drop-in.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_02_1",
+      "chapter_slug": "rob_ch04_l02",
+      "skill_id": "rob_04_02",
+      "question": "What does a `PWR_FLAG` symbol accomplish inside a KiCad schematic?",
+      "options": [
+        "It marks a rail net as over-current protected so fabs size trace widths higher",
+        "It tells ERC an external connector supplies power, clearing false errors",
+        "It bridges two separate ground planes across isolated analog and power domains",
+        "It forces KiCad to emit a thermal relief pattern around high-current header pads"
+      ],
+      "correct_index": 1,
+      "explanation": "Because passive header pins do not declare power output direction, `PWR_FLAG` informs KiCad's ERC engine that external supply feeds that rail.",
+      "reteach_analogy": "Hanging a 'Main Supply Enters Here' tag so the building inspector stops flagging the junction box as unpowered.",
+      "trap_note": "PWR_FLAG creates zero physical copper; it is strictly a schematic ERC marker.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_02_2",
+      "chapter_slug": "rob_ch04_l02",
+      "skill_id": "rob_04_02",
+      "question": "Why do ESP32 carrier schematics typically include a 10 kOhm pull-up and 1 uF capacitor on the `EN` pin?",
+      "options": [
+        "To step the 5 V USB programming line down to a safe 3.3 V boot threshold",
+        "To match the 50 ohm impedance of the onboard PCB Wi-Fi antenna trace cleanly",
+        "To hold EN in reset briefly until the 3.3 V supply rail rises and settles",
+        "To debounce external I2C clock stretches during multi-master bus arbitration"
+      ],
+      "correct_index": 2,
+      "explanation": "The small RC delay guarantees the microcontroller starts only after supply voltage stabilizes, eliminating flaky cold-boot hangs.",
+      "reteach_analogy": "Waiting for the house voltage stabilizer to settle before flipping the main computer switch ON.",
+      "trap_note": "Do not leave `EN` floating; noise will trigger random phantom resets.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_04_02_3",
+      "chapter_slug": "rob_ch04_l02",
+      "skill_id": "rob_04_02",
+      "question": "Why should you add labelled test points (`TP_3V3`, `TP_GND`, `TP_SDA`) right inside the schematic?",
+      "options": [
+        "To give slip-free pads for multimeter and logic-analyzer probing in bring-up",
+        "To add distributed decoupling capacitance along high-speed serial clock lines",
+        "To satisfy Gerber fab rules that require exposed copper pads on every net",
+        "To reserve spare SMD footprints for pull-up resistors omitted during layout"
+      ],
+      "correct_index": 0,
+      "explanation": "Tiny fine-pitch QFN pins invite slipped probes and dead shorts. Accessible pads keep bring-up calm and safe.",
+      "reteach_analogy": "Built-in pressure check valves along a pipe save you from cutting holes later.",
+      "trap_note": "Never skip adding at least one chunky `GND` test loop/pad for oscilloscope ground clips.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_03_1",
+      "chapter_slug": "rob_ch04_l03",
+      "skill_id": "rob_04_03",
+      "question": "What should you place directly underneath the onboard PCB antenna of an ESP32 module across all copper layers?",
+      "options": [
+        "A continuous bottom ground pour to shield against motor switching noise",
+        "Matched differential power traces carrying 3.3 V bursts to the RF core",
+        "A copper-free keep-out zone on all layers directly beneath the antenna",
+        "A dense grid of stitched thermal vias tied straight into chassis ground"
+      ],
+      "correct_index": 2,
+      "explanation": "Copper planes directly below a PCB antenna detune and shield the RF field, slashing wireless range dramatically.",
+      "reteach_analogy": "Never wrap a radio's telescopic rod inside aluminum foil and expect clear FM reception.",
+      "trap_note": "When space allows, overhang the module antenna edge slightly past the FR4 outline.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_03_2",
+      "chapter_slug": "rob_ch04_l03",
+      "skill_id": "rob_04_03",
+      "question": "Why is keeping the bottom ground plane (`B.Cu`) largely unbroken so important on a 2-layer PCB?",
+      "options": [
+        "It raises trace impedance above 120 ohm to match CAN termination natively",
+        "It eliminates the need for 100 nF decoupling capacitors near digital pins",
+        "It halves the required PCB fab copper thickness from 1 oz down to 0.5 oz",
+        "It lets return currents flow right under outgoing traces, lowering EMI"
+      ],
+      "correct_index": 3,
+      "explanation": "Current flows in closed loops. Slots cut through the ground plane force detours that inject noise and radiate interference.",
+      "reteach_analogy": "Keep the return highway straight beneath the outgoing lane instead of forcing traffic through neighborhood alleys.",
+      "trap_note": "Keep any necessary bottom-layer jumper traces short and stitch GND around them with vias.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_04_03_3",
+      "chapter_slug": "rob_ch04_l03",
+      "skill_id": "rob_04_03",
+      "question": "What is the main role of a grid of thermal vias placed beneath a hot buck-regulator or QFN ground pad?",
+      "options": [
+        "To isolate noisy buck ground from quiet analog sensor ground planes",
+        "To move heat down into the bottom copper ground plane to cool the IC",
+        "To carry high-current PWM return paths directly across board layers",
+        "To reduce solder mask opening tolerance around fine-pitch QFN pins"
+      ],
+      "correct_index": 1,
+      "explanation": "Copper-plated via barrels act like tiny metal chimneys carrying heat vertically from top-layer hot pads into the bottom plane.",
+      "reteach_analogy": "Metal heat pipes bridging a hot stove burner down into a wide heavy cast-iron pan.",
+      "trap_note": "Avoid huge oversized via holes directly under solder pads unless tented/plugged appropriately, or solder wicks away.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_04_04_1",
+      "chapter_slug": "rob_ch04_l04",
+      "skill_id": "rob_04_04",
+      "question": "Which Gerber layer defines the exact physical outer shape cut by the PCB factory router?",
+      "options": [
+        "F.Silkscreen",
+        "F.Mask",
+        "B.Paste",
+        "Edge.Cuts"
+      ],
+      "correct_index": 3,
+      "explanation": "`Edge.Cuts` must contain one clean, continuous closed outline with zero gaps or overlapping lines.",
+      "reteach_analogy": "The heavy dashed scissor line printed around a cutout card.",
+      "trap_note": "Always re-open the exported `gerbers.zip` in a Gerber viewer to confirm `Edge.Cuts` is present and closed.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_04_2",
+      "chapter_slug": "rob_ch04_l04",
+      "skill_id": "rob_04_04",
+      "question": "What extra file tells an automated pick-and-place assembly machine each SMD component's X/Y center position and rotation?",
+      "options": [
+        "Excellon drill file (.drl)",
+        "CPL / Centroid position CSV",
+        "ERC netlist report file",
+        "Solder paste stencil Gerber"
+      ],
+      "correct_index": 1,
+      "explanation": "The pick-and-place (CPL/centroid) CSV pairs every BOM designator with board X/Y coordinates, layer (top/bottom), and rotation angle.",
+      "reteach_analogy": "GPS drop-off pins plus compass direction telling the delivery robot exactly how to set down each box.",
+      "trap_note": "Double-check rotation offsets against the assembler's preview render so chips are not mounted 90 or 180 degrees off.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_04_3",
+      "chapter_slug": "rob_ch04_l04",
+      "skill_id": "rob_04_04",
+      "question": "Which clearance rule stops a fab's V-cut scoring blade or routing mill from slicing into internal PCB traces?",
+      "options": [
+        "Keep copper >= 0.30 mm to 0.50 mm back from Edge.Cuts",
+        "Use a minimum trace width under 0.05 mm near scored edges",
+        "Omit solder mask entirely along the outer 2 mm board border",
+        "Place NPTH mounting holes directly on top of ground return pours"
+      ],
+      "correct_index": 0,
+      "explanation": "Maintaining edge clearance keeps routing tolerances and panel snaps from exposing or severing live copper conductors.",
+      "reteach_analogy": "Leaving a plain margin border around printed posters so the paper guillotine never clips your headline.",
+      "trap_note": "Also keep ceramic capacitors back from edges so board flexing cannot crack them.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_04_05_1",
+      "chapter_slug": "rob_ch04_l05",
+      "skill_id": "rob_04_05",
+      "question": "Before applying power for the very first time to a newly soldered PCB, which check MUST happen with power OFF?",
+      "options": [
+        "Connecting USB to flash a minimal UART banner before powering the buck rail",
+        "Measuring resistance from GND to every rail to catch dead shorts first",
+        "Running a loaded 50 percent PWM motor spin test to check voltage sag",
+        "Measuring I2C rise times on SCL/SDA with a logic analyzer at 400 kHz"
+      ],
+      "correct_index": 1,
+      "explanation": "Catching a dead solder bridge between `3.3 V` and `GND` with power OFF costs zero rupees; finding it with a 5 A wall brick cooks the board.",
+      "reteach_analogy": "Testing plumbing pipes for open leaks before turning on the street main valve.",
+      "trap_note": "Check polarity markings on diodes, caps, and chips visually at the same time.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_05_2",
+      "chapter_slug": "rob_ch04_l05",
+      "skill_id": "rob_04_05",
+      "question": "Why should first power-on use a current-limited bench supply (for example 100 mA limit) rather than a wall brick?",
+      "options": [
+        "Current clamping limits heat on a hidden short, often saving ICs from smoke",
+        "Bench supplies suppress high-frequency Wi-Fi EMI spikes during initial boot",
+        "Wall adapters emit unrectified AC ripple until loaded past 500 mA continuously",
+        "Current limiting enables automatic bootloader flashing over the SWD pins"
+      ],
+      "correct_index": 0,
+      "explanation": "A bench supply drops voltage automatically the moment current hits your preset cap, showing a clear CC warning instead of smoke.",
+      "reteach_analogy": "Like testing a new wire with a gentle trickle fuse before hooking up full city power.",
+      "trap_note": "Keep eyes on the amps display and raise the limit smoothly only after rails read clean.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_05_3",
+      "chapter_slug": "rob_ch04_l05",
+      "skill_id": "rob_04_05",
+      "question": "In what order should you bring up subsystems on a fresh carrier board?",
+      "options": [
+        "Actuators first -> radio stress test -> rail voltages -> power-off shorts",
+        "Power-off shorts -> power rails -> MCU blink/serial -> sensors -> actuators",
+        "MCU blink/serial -> full sensor suite -> power-off shorts -> power rails",
+        "Power rails at 5 A -> flash OTA firmware -> inspect solder joints -> shorts"
+      ],
+      "correct_index": 1,
+      "explanation": "Rail-first progressive bring-up isolates every fault layer clearly so one bad subsystem cannot damage expensive downstream parts.",
+      "reteach_analogy": "Turn on breakers one room at a time instead of flipping every switch in the building at once.",
+      "trap_note": "Log readings beside the board serial number so comparisons across multiple boards stay honest.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_06_1",
+      "chapter_slug": "rob_ch04_l06",
+      "skill_id": "rob_04_06",
+      "question": "Why should you apply and verify a bodge-wire fix physically on Rev A BEFORE ordering Rev B PCBs?",
+      "options": [
+        "To prove the root-cause fix works and catch stacked bugs before Rev B",
+        "Because PCB manufacturers require photos of reworked boards for Rev B",
+        "To verify that 30 AWG wire lowers bus impedance compared to FR4 copper",
+        "To keep Rev A compliant with RoHS solder-mask thickness tolerances"
+      ],
+      "correct_index": 0,
+      "explanation": "Testing the rework on Rev A uncovers stacked bugs right away, eliminating costly Rev C respins and lost weeks.",
+      "reteach_analogy": "Patching a prototype wing with duct tape on the test stand before machining a whole new aluminum mold.",
+      "trap_note": "Strain-relieve thin 30 AWG bodge wires with Kapton tape or UV mask so pads do not lift.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_06_2",
+      "chapter_slug": "rob_ch04_l06",
+      "skill_id": "rob_04_06",
+      "question": "What essential info should EVERY row in a Rev A errata sheet capture?",
+      "options": [
+        "Date, assembler quote number, copper weight, and target shipping deadline",
+        "ID, symptom, root cause, bodge fix, proof, and exact Rev B design change",
+        "Only the Gerber filename, PCB lot code, and original schematic sheet name",
+        "A short note reading 'investigate and fix during Rev B layout review'"
+      ],
+      "correct_index": 1,
+      "explanation": "Structured errata rows prevent losing subtle fixes across weeks between bring-up and Rev B release.",
+      "reteach_analogy": "A mechanic's repair card notes both the weird rattle AND the exact bolt replaced to prove it stopped.",
+      "trap_note": "Also update the PCB silkscreen literally from `Rev A` to `Rev B` so boards never get confused on the bench.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_04_06_3",
+      "chapter_slug": "rob_ch04_l06",
+      "skill_id": "rob_04_06",
+      "question": "Why should you batch verified Rev A fixes into a single tagged Rev B release instead of re-spinning after every single bug?",
+      "options": [
+        "Batching cuts fab/shipping cost and lets full testing expose remaining bugs",
+        "Batching satisfies KiCad version rules preventing more than two board tags",
+        "Single-fix board spins violate Gerber RS-274X checksum versioning rules",
+        "Multiple changes lower board resistance and eliminate thermal via stitching"
+      ],
+      "correct_index": 0,
+      "explanation": "Each PCB spin adds fabrication, shipping, stencil, and assembly days; exhausting Rev A bring-up thoroughly makes Rev B far cleaner.",
+      "reteach_analogy": "Collect every typo on one proofread pass before sending the book back to the printing press.",
+      "trap_note": "Tag the exact Git commit (`hw-v1.1-revB`) alongside the matching exported Gerbers and BOM.",
+      "difficulty": 1
+    }
+  ]
+}

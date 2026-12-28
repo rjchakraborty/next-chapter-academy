@@ -1,0 +1,16 @@
+{
+  "name": "Next Chapter Academy",
+  "short_name": "NC Academy",
+  "description": "Free open-source interactive AI Engineer and Robotics / Physical AI handbook with live circuit, PCB, and robotics simulators.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#09090d",
+  "icons": [
+    {
+      "src": "/og-card.png",
+      "sizes": "1200x630",
+      "type": "image/png"
+    }
+  ]
+}

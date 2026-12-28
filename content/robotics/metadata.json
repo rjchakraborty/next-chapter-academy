@@ -1,0 +1,141 @@
+{
+  "id": "robotics",
+  "title": "Robotics, Embedded Systems & Physical AI",
+  "subtitle": "Electronics, ESP32, RTOS, PCB, PID, ROS 2, Gazebo, Nav2, CV & Physical AI",
+  "badge": "68 Lessons · 18 Labs",
+  "role_gates": [
+    {
+      "id": "embedded_firmware",
+      "role": "Embedded Firmware Engineer",
+      "chapters": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "chapters_label": "Ch 1-4",
+      "focus": "Electronics, ESP32 C/C++, interrupts, FreeRTOS, CAN/Modbus, PCB bring-up"
+    },
+    {
+      "id": "robotics_software",
+      "role": "Robotics Software Engineer",
+      "chapters": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "chapters_label": "Ch 5-8",
+      "focus": "PID motor control, kinematics, ROS 2, Gazebo simulation, SLAM & Nav2"
+    },
+    {
+      "id": "robotics_integration_field",
+      "role": "Robotics Integration & Field Engineer",
+      "chapters": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        11
+      ],
+      "chapters_label": "Ch 4-8 & 11",
+      "focus": "Power budgets, PCB bring-up, ros2_control, HIL testing, FMEA & OTA"
+    },
+    {
+      "id": "simulation_engineer",
+      "role": "Robotics Simulation Engineer",
+      "chapters": [
+        6,
+        7,
+        8
+      ],
+      "chapters_label": "Ch 6-8",
+      "focus": "URDF/Xacro, Gazebo physics, SIL fault injection, CI regression testing"
+    },
+    {
+      "id": "edge_ai_perception",
+      "role": "Edge AI & Perception Engineer",
+      "chapters": [
+        9
+      ],
+      "chapters_label": "Ch 9",
+      "focus": "Camera calibration, pinhole depth geometry, OpenCV & ONNX Runtime INT8"
+    },
+    {
+      "id": "physical_ai_manipulation",
+      "role": "Physical AI & Manipulation Engineer",
+      "chapters": [
+        10
+      ],
+      "chapters_label": "Ch 10",
+      "focus": "Arm FK/IK kinematics, MoveIt 2, hand-eye calibration & safe LLM-to-ROS gate"
+    }
+  ],
+  "official_refs": [
+    {
+      "name": "Wokwi",
+      "label": "Wokwi ESP32 & Electronics Simulator",
+      "url": "https://wokwi.com/"
+    },
+    {
+      "name": "Falstad",
+      "label": "Falstad Circuit Simulator",
+      "url": "https://www.falstad.com/circuit/"
+    },
+    {
+      "name": "ESP-IDF",
+      "label": "Espressif ESP-IDF Documentation",
+      "url": "https://docs.espressif.com/projects/esp-idf/en/stable/"
+    },
+    {
+      "name": "FreeRTOS",
+      "label": "FreeRTOS Official Documentation",
+      "url": "https://www.freertos.org/Documentation/RTOS_book.html"
+    },
+    {
+      "name": "KiCad",
+      "label": "KiCad EDA Official Documentation",
+      "url": "https://docs.kicad.org/"
+    },
+    {
+      "name": "ROS 2",
+      "label": "ROS 2 Official Documentation",
+      "url": "https://docs.ros.org/en/jazzy/"
+    },
+    {
+      "name": "Gazebo",
+      "label": "Gazebo Robotics Simulator Docs",
+      "url": "https://gazebosim.org/docs/"
+    },
+    {
+      "name": "Nav2",
+      "label": "Nav2 Autonomous Navigation Docs",
+      "url": "https://docs.nav2.org/"
+    },
+    {
+      "name": "MoveIt 2",
+      "label": "MoveIt 2 Manipulation Docs",
+      "url": "https://moveit.picknik.ai/main/index.html"
+    },
+    {
+      "name": "OpenCV",
+      "label": "OpenCV Official Documentation",
+      "url": "https://docs.opencv.org/4.x/"
+    },
+    {
+      "name": "ONNX Runtime",
+      "label": "ONNX Runtime Official Documentation",
+      "url": "https://onnxruntime.ai/docs/"
+    }
+  ],
+  "safety_rules": [
+    "Use low-voltage current-limited bench supplies (3.3V to 12V) with a set current limit before powering any new circuit.",
+    "Always drive DC motors, servos, and solenoids through rated motor drivers or MOSFETs with flyback diodes; never wire motors directly to microcontroller GPIO pins.",
+    "Protect power rails and battery packs with properly sized inline fuses and protected battery packs with BMS.",
+    "Disconnect all power sources (USB and battery) before rewiring, probing continuity, or soldering on any board.",
+    "Test moving robots on a clear floor or lifted off wheels first, keeping them away from kids, pets, stairs, and table edges.",
+    "Install an accessible physical emergency stop (E-stop) switch that cuts actuator power independently of firmware.",
+    "Never work on AC mains voltage (110V/230V) or build bare lithium battery chargers; use certified adapters and approved chargers only."
+  ]
+}

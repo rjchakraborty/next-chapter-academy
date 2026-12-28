@@ -1,0 +1,317 @@
+{
+  "chapters": [
+    {
+      "chapter_slug": "ch15_latency_streaming",
+      "chapter_num": 15,
+      "part_num": 5,
+      "part_title": "Part 5: Inference, Latency, and Cost",
+      "skill_id": "perf_latency_streaming",
+      "title": "TTFT vs TPOT, Streaming SSE, and Latency Engineering",
+      "subtitle": "Turning a sluggish 7-second dead-air chatbot into a snappy sub-second streaming experience.",
+      "estimated_min": 11,
+      "difficulty": 3,
+      "analogy_title": "How Soon the Starter Arrives vs How Fast Dinner Follows",
+      "analogy_body": "TTFT (Time To First Token) is how long you wait at a restaurant table before the waiter brings the starter bread. TPOT (Time Per Output Token) is how smoothly the rest of the meal keeps coming. Nobody sits happily staring at an empty table for 7 seconds, even if the chef cooks fast once started.",
+      "body_markdown": "When users call an AI app slow, they usually mean perceived wait time before anything moves on screen. Engineers split latency into two numbers: TTFT covers everything up to the very first visible token (routing, embedding, search, reranking, LLM prefill), while TPOT measures the average gap between subsequent streamed tokens (decode speed). Tokens per second simply equals 1000 divided by TPOT in milliseconds.\n\nNever guess where those 7 seconds went. Trace every span first with distributed tracing or simple timestamps: query rewrite, dense search, BM25 search, ACL check, reranker, and LLM prefill. In real teams, half the delay comes from accidentally running independent calls sequentially in a waterfall.\n\nHere are the five highest-impact levers to slice a 7-second TTFT down below 1.2 seconds:\n\n1. Parallelize independent I/O: run dense search, BM25 search, ACL lookup, and independent tools together using asyncio.gather.\n2. Stream immediately via Server-Sent Events (SSE) and send lightweight status events while tools execute so the UI stays alive.\n3. Trim bloated context: passing top 5 reranked chunks instead of 20 cuts LLM prefill time substantially.\n4. Reuse warm HTTP/2 connections and cache frequent query embeddings.\n5. Route easy queries to a smaller, faster model and use Prompt Caching for long static system prefixes.",
+      "production_failure": "A RAG assistant took 6.8 seconds before displaying word one. Span tracing showed it sequentially ran query rewrite (1.2s), embedding (0.4s), dense search (0.3s), BM25 (0.2s), rerank (0.9s), moderation (0.8s), and uncached prefill (3.0s). Running independent steps in parallel plus trimming chunks cut p95 TTFT to 1.4 seconds.",
+      "worked_example": "Request starts at t = 1.00s. First token lands at t = 1.40s -> TTFT = 400 ms. Next tokens arrive at 1.45s, 1.50s, 1.55s -> gaps are 50 ms each -> TPOT = 50 ms, which equals 1000 / 50 = 20 tokens per second.",
+      "interview_angles": [
+        "Always start with span profiling and p95/p99 latency rather than averages.",
+        "Separate TTFT fixes (parallelism, smaller prompt, prompt cache) from TPOT fixes (smaller model, quantization, speculative decoding).",
+        "Note that structured JSON outputs sometimes hide visible progress unless you stream partial fields or UI status pings."
+      ],
+      "visual_kind": "cost_latency_sim",
+      "visual_config": {
+        "mode": "latency"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "TTFT",
+        "TPOT",
+        "SSE",
+        "Prompt Caching"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch15_1",
+          "question": "A stream starts at t = 2.0s. Tokens arrive at 2.5s, 2.54s, 2.58s, and 2.62s. What are TTFT and tokens per second?",
+          "options": [
+            "TTFT = 40 ms, 2 tokens/sec",
+            "TTFT = 500 ms, 40 tokens/sec",
+            "TTFT = 620 ms, 20 tokens/sec",
+            "TTFT = 500 ms, 25 tokens/sec"
+          ],
+          "correct_index": 3,
+          "explanation": "First token took 2.5 - 2.0 = 0.5s (500 ms). Consecutive gaps are 40 ms each, so 1000 / 40 = 25 tokens per second.",
+          "reteach_analogy": "Half a second before the starter hits the table, then 25 bites per second after that.",
+          "trap_note": "Do not include TTFT inside the TPOT inter-token gap average.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch15_2",
+          "question": "What should be your very first step when a customer reports that your RAG assistant takes 7 seconds to answer?",
+          "options": [
+            "Fine-tune a smaller model right away",
+            "Profile each stage with span timestamps to find whether wait sits in retrieval, tools, or LLM prefill",
+            "Switch cloud regions blindly",
+            "Turn off streaming"
+          ],
+          "correct_index": 1,
+          "explanation": "You cannot optimize what you have not measured. Tracing usually reveals sequential waterfalls or one slow tool call.",
+          "reteach_analogy": "A mechanic plugs in the diagnostic scanner before replacing the engine.",
+          "trap_note": "Also track p95 and p99, because averages hide painful tail delays.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch15_3",
+          "question": "Why does trimming retrieved context from 20 chunks down to 5 reranked chunks often improve both TTFT and accuracy?",
+          "options": [
+            "It increases network packets",
+            "It forces temperature to 0",
+            "Shorter prompts cut quadratic prefill compute while removing distracting middle chunks",
+            "It skips the tokenizer"
+          ],
+          "correct_index": 2,
+          "explanation": "Smaller focused context slashes prefill time and fights Lost in the Middle noise simultaneously.",
+          "reteach_analogy": "Handing a surgeon the exact 2 relevant lab reports beats dumping a 200-page binder on the table.",
+          "trap_note": "Verify Recall@5 first so trimming does not drop needed facts.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch16_caching_routing_cost",
+      "chapter_num": 16,
+      "part_num": 5,
+      "part_title": "Part 5: Inference, Latency, and Cost",
+      "skill_id": "perf_caching_routing_cost",
+      "title": "Prompt Caching, Semantic Caching, Model Routing, and Unit Economics",
+      "subtitle": "Cutting a bloated $30,000/month LLM bill by 70 percent safely without hurting product quality.",
+      "estimated_min": 12,
+      "difficulty": 3,
+      "analogy_title": "Clinic Triage Desk Instead of Sending Every Fever to a Neurosurgeon",
+      "analogy_body": "You do not ask a brain surgeon to hand out paracetamol for a mild headache. A smart clinic sends 75 percent of routine cases to a fast, affordable nurse desk and escalates only complicated cases to the specialist. That single routing habit cuts hospital bills dramatically while keeping care sharp.",
+      "body_markdown": "Early AI prototypes send every single click straight to the most expensive frontier model. At 50 users that costs pocket change. At 50,000 users it turns into a $30,000/month bill burning your startup's margin on trivial classification and formatting tasks.\n\nThree safe levers drive 70 percent+ savings when backed by an offline eval gate:\n\n1. Tiered Model Routing: classify incoming requests cheaply (rules, regex, or a tiny router model). Route 70 to 80 percent easy tasks like tagging, simple FAQ lookups, and short extraction to a model that is 10x to 30x cheaper, escalating low-confidence or multi-step reasoning straight to the frontier model.\n2. Prompt Caching (prefix caching): keep static system instructions, tool schemas, and shared handbook docs STRICTLY at the very start of the prompt. Putting a dynamic timestamp or user name at line 1 destroys the shared prefix and wipes out 75 to 90 percent cache-read discounts.\n3. Exact and Semantic Caching: exact-match caching keys on (tenant_id, model_version, normalized_prompt) for deterministic repeats. Semantic caching skips the LLM when a new question looks very similar by cosine distance, BUT watch out for negation traps ('enable 2FA' vs 'disable 2FA' or 'Plan A refund' vs 'Plan B refund' can score >0.95 similarity!). Use semantic caching only for static public FAQs with high thresholds and tenant isolation.\n\nFor offline nightly tasks like bulk summarization or document tagging, provider Batch APIs routinely give an instant 50 percent discount simply for accepting asynchronous completion within 24 hours.\n\nWhen stakeholders ask whether to fine-tune a model on company docs instead, apply the Prompt vs RAG vs Fine-Tuning ladder: start with prompting plus structured outputs, use RAG whenever facts change or need per-user ACL permissions and citations, and reserve fine-tuning (LoRA/SFT or distilling a frontier model into a small 7B to 8B model) for consistent tone, strict formatting, or cutting inference cost once you have 1,000+ clean golden examples.",
+      "production_failure": "An engineer put 'Current UTC time: 2026-12-24 07:01:22' at the top of a 6,000-token system prompt. Every single request missed prefix prompt caching by 1 byte, quietly costing an extra $8,000 per month.",
+      "worked_example": "1M calls/month at $0.030 frontier cost = $30,000. Route 75 percent to a small model at $0.002 (750k x 0.002 = $1,500) + keep 25 percent on frontier (250k x 0.030 = $7,500). Total drops to $9,000 (70 percent saved) before even adding prompt caching or batch discounts.",
+      "interview_angles": [
+        "Lead with measuring spend per route and protecting quality with an offline golden eval set.",
+        "Always point out why dynamic timestamps belong at the END of prompts, never the prefix.",
+        "Give a concrete semantic cache failure ('cancel order' vs 'do not cancel order')."
+      ],
+      "visual_kind": "cost_latency_sim",
+      "visual_config": {
+        "mode": "cost"
+      },
+      "lab_id": "10_model_cost_router",
+      "jargon_terms": [
+        "Prompt Caching",
+        "Semantic Cache",
+        "Model Routing"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch16_1",
+          "question": "Why does placing the current timestamp on line 1 of a 5,000-token system prompt ruin provider Prompt Caching?",
+          "options": [
+            "Prefix caching matches from token 1 onward, so changing the first line invalidates cache hits for every token after it",
+            "Timestamps break JSON",
+            "Providers ban dates in prompts",
+            "Small models cannot read timestamps"
+          ],
+          "correct_index": 0,
+          "explanation": "Keep all static rules, tools, and docs first, and push dynamic timestamps or user IDs to the very end of the prompt.",
+          "reteach_analogy": "Like rewriting the title page of a textbook differently for every student so nobody can share the same photocopied chapter.",
+          "trap_note": "Ordering prompt sections carefully gives instant free savings.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch16_2",
+          "question": "Which query pair proves why Semantic Caching is dangerous on transactional or account-specific endpoints?",
+          "options": [
+            "'hi' and 'hello'",
+            "'privacy policy' and 'data policy'",
+            "'2+2' and 'two plus two'",
+            "'Cancel my order' and 'Do not cancel my order' can have very high embedding similarity despite opposite intent"
+          ],
+          "correct_index": 3,
+          "explanation": "Embeddings often struggle with negation words and small entity swaps (Plan A vs Plan B), risking catastrophic wrong cached replies.",
+          "reteach_analogy": "Two road signs differing by the single word 'NO' look 95 percent identical visually yet mean total opposites.",
+          "trap_note": "Always scope cache keys by tenant_id and model_version, and skip stateful queries.",
+          "difficulty": 3
+        },
+        {
+          "quiz_id": "q_ch16_3",
+          "question": "1M calls cost $30k on a frontier model ($0.03 each). If you route 70 percent to a $0.002 small model and keep 30 percent on frontier, what is the new monthly bill?",
+          "options": [
+            "$21,000",
+            "$2,000",
+            "$10,400",
+            "$15,000"
+          ],
+          "correct_index": 2,
+          "explanation": "700k x $0.002 = $1,400 plus 300k x $0.030 = $9,000, totaling $10,400 (about 65 percent saved).",
+          "reteach_analogy": "Simple back-of-the-envelope math wins system design rounds way faster than vague claims.",
+          "trap_note": "Always verify routed small-model accuracy against your golden eval set.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch17_asyncio_token_bucket",
+      "chapter_num": 17,
+      "part_num": 6,
+      "part_title": "Part 6: Hand-Coded AI and Python Patterns",
+      "skill_id": "code_python_asyncio_streaming",
+      "title": "Python Asyncio, Token Buckets, and SSE Parsing",
+      "subtitle": "Hand-coding the exact concurrency, rate-limiting, and streaming primitives tested in modern AI screens.",
+      "estimated_min": 14,
+      "difficulty": 3,
+      "analogy_title": "Chai Stall Waiter and a Smoothly Refilling Water Tank",
+      "analogy_body": "One sharp chai-stall waiter takes Table 1's order, hands the slip to the kitchen, and immediately serves Tables 2 through 10 while kettles boil (asyncio). Outside, a small tank with a steady drip tap controls bursts smoothly (Token Bucket) without letting two sharp rushes double-slam the kitchen at the minute mark.",
+      "body_markdown": "Modern AI coding rounds often skip binary tree puzzles and ask you to build a rate-limited, concurrent streaming LLM client by hand. Three clean building blocks cover almost every variant.\n\nFirst, Python asyncio runs one single-threaded Event Loop. Whenever a coroutine hits await on network I/O (an HTTP call to an LLM API), Python switches immediately to other waiting tasks. Calling 20 LLM endpoints of 1 second each drops from 20 seconds down to roughly 1 second. Watch the two big traps: calling sync time.sleep(1) or running a heavy CPU loop inside async def freezes the entire waiter so zero other tasks advance. Use await asyncio.sleep(1) and push heavy CPU work off-loop.\n\nSecond, Token Bucket rate limiting fixes Fixed Window's ugly boundary spike. A fixed 10 req/min counter resets at 1:00 sharp, letting a client fire 10 calls at 0:59 and 10 more at 1:00 (double the limit in 2 seconds!). A Token Bucket uses lazy refill with no background thread: tokens = min(capacity, tokens + max(0.0, now - last_refill) * rate). Always clamp elapsed time at 0 and move last_refill forward only so backwards NTP clock jumps never destroy or duplicate tokens.\n\nThird, SSE streaming sends text over TCP packets that cut randomly mid-JSON. Maintain a persistent string buffer, normalize CRLF to LF, split on double newlines (keeping the incomplete tail buffered), skip comment lines starting with ':' and the '[DONE]' sentinel, and parse each 'data:' JSON line safely. Add bounded queues for Backpressure when downstream clients read slower than upstream generates.",
+      "production_failure": "A developer wrote json.loads(chunk) directly inside an HTTP streaming loop. It worked on short local tests and crashed randomly in production whenever a TCP packet split a JSON object across two reads.",
+      "worked_example": "Chunk 1 brings 'data: {\"tok'. Buffer holds 'data: {\"tok' and returns []. Chunk 2 brings 'en\":\"Hi\"}\\r\\n\\r\\n'. Normalize CRLF -> LF, split on '\\n\\n', parse {'token': 'Hi'}, and leave buffer empty.",
+      "interview_angles": [
+        "Explain asyncio with semaphore limits plus exponential backoff and jitter for HTTP 429 retries.",
+        "Always check backwards timestamps inside TokenBucket.allow.",
+        "Note why jitter prevents the thundering herd when 20 clients retry simultaneously."
+      ],
+      "visual_kind": "concurrency_bucket_sim",
+      "visual_config": {
+        "mode": "bucket"
+      },
+      "lab_id": "04_token_bucket_streaming",
+      "jargon_terms": [
+        "Event Loop",
+        "Token Bucket",
+        "SSE",
+        "Backpressure"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch17_1",
+          "question": "What happens if you call time.sleep(2) inside an async def coroutine handling 20 concurrent LLM requests?",
+          "options": [
+            "Only that 1 request pauses while 19 keep running",
+            "The entire single-threaded event loop freezes for 2 seconds, blocking all 20 requests",
+            "Python automatically spawns 20 threads",
+            "It speeds up GPU prefill"
+          ],
+          "correct_index": 1,
+          "explanation": "time.sleep blocks the OS thread running the event loop. Always use await asyncio.sleep(2) inside async code.",
+          "reteach_analogy": "The single chai-stall waiter puts his head down on the counter for 2 minutes, leaving every table waiting.",
+          "trap_note": "Same freeze happens with heavy synchronous CPU loops.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch17_2",
+          "question": "With TokenBucket(cap=5, rate=2.0), tokens=0 at t=10.0. Now a skewed clock sends t=8.5. What should allow() do?",
+          "options": [
+            "Set tokens to -3.0",
+            "Move last_refill backward to 8.5",
+            "Clamp elapsed = max(0.0, now - last_refill) and keep last_refill at 10.0",
+            "Raise ZeroDivisionError"
+          ],
+          "correct_index": 2,
+          "explanation": "Clamping both elapsed and last_refill prevents negative token destruction and stops future free duplicate tokens when the clock returns to 10.0.",
+          "reteach_analogy": "If a shop clock accidentally rolls back 5 minutes, you do not claw back tea already sold or hand out free refills twice.",
+          "trap_note": "In real services use time.monotonic() whenever possible.",
+          "difficulty": 3
+        },
+        {
+          "quiz_id": "q_ch17_3",
+          "question": "Why does naive exponential backoff (1s, 2s, 4s) WITHOUT random jitter still cause retry storms?",
+          "options": [
+            "All 200 failed clients wake up and hammer the API again at the exact same millisecond",
+            "Powers of two crash Python",
+            "HTTP forbids even numbers",
+            "TCP drops retries"
+          ],
+          "correct_index": 0,
+          "explanation": "Adding random jitter spreads retries out over time so the recovering upstream server gets breathing room.",
+          "reteach_analogy": "When a lift door jams, everyone walking out at random seconds avoids crowding the doorway all at once.",
+          "trap_note": "Also honor the server Retry-After header on HTTP 429 when provided.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch18_dag_toposort_hand",
+      "chapter_num": 18,
+      "part_num": 6,
+      "part_title": "Part 6: Hand-Coded AI and Python Patterns",
+      "skill_id": "code_dag_algorithms_hand",
+      "title": "Hand-Coded Algorithms: Agent DAGs, Topological Sort, and Cycles",
+      "subtitle": "Running independent agent tasks in parallel waves while catching deadlocks before touching any API.",
+      "estimated_min": 12,
+      "difficulty": 3,
+      "analogy_title": "Cooking Dinner in Parallel Waves",
+      "analogy_body": "You do not boil water, wait 10 minutes, and only THEN start chopping vegetables. Chopping and boiling have zero dependency on each other, so both happen together in Wave 1. Cooking pasta waits for Wave 2. And if a silly recipe says 'start A after B, start B after A', you spot the impossible loop before lighting the stove.",
+      "body_markdown": "Agent orchestration frameworks look magical until you write one yourself in 30 lines of clean Python. Most structured workflows are simply Directed Acyclic Graphs (DAGs): each node is a task (fetch CRM, search docs, draft reply), and each edge says 'task B must wait for task A'.\n\nTo execute tasks cleanly in maximum parallel waves, use Kahn's Algorithm (BFS Topological Sort). Follow four simple steps:\n\n1. Validate every dependency exists in the task list (catch typos immediately).\n2. Compute in_degree[task], which counts how many unfinished prerequisites each task is waiting on.\n3. Collect every task whose in_degree equals 0 into your first ready wave. All tasks in one wave have zero mutual dependencies, so your async runtime can run them together with asyncio.gather.\n4. After a wave finishes, decrement in_degree for each dependent task. Any task dropping to 0 joins the next wave. Repeat until no ready tasks remain.\n\nHere is the safety proof: if total tasks scheduled across all waves is strictly LESS than total tasks given, a circular dependency (cycle) exists! Raise ValueError immediately BEFORE executing any external side effects or spending API credits.",
+      "production_failure": "A workflow builder let product managers wire custom step dependencies with zero cycle validation. One misconfigured rule created A -> B -> A, causing background workers to hang indefinitely until timeouts killed the queue.",
+      "worked_example": "Tasks [A, B, C, D] with C depending on [A, B] and D depending on [C]. Wave 1: [A, B] (in-degree 0, run in parallel). Wave 2: [C] (drops to 0 after A and B complete). Wave 3: [D]. Total scheduled = 4 == 4 (valid DAG!).",
+      "interview_angles": [
+        "Explain Kahn's algorithm time complexity clearly: O(V + E).",
+        "Highlight parallel wave grouping directly tied to cutting multi-tool agent latency.",
+        "Always validate both missing dependency names and cycle detection before running tasks."
+      ],
+      "visual_kind": "concurrency_bucket_sim",
+      "visual_config": {
+        "mode": "dag"
+      },
+      "lab_id": "11_agent_dag_scheduler",
+      "jargon_terms": [
+        "Topological Sort",
+        "DAG Workflow"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch18_1",
+          "question": "In Kahn's BFS topological sort, how do you reliably detect a cycle (circular dependency) in an agent DAG?",
+          "options": [
+            "Check if the number of tasks is odd",
+            "Run the tasks twice",
+            "Sort task names alphabetically",
+            "If total processed tasks across all waves is strictly less than total input tasks, a cycle blocked the remaining nodes"
+          ],
+          "correct_index": 3,
+          "explanation": "Nodes inside a cycle never reach in_degree 0, so the queue empties before all nodes are visited.",
+          "reteach_analogy": "If two people each wait for the other to sit down first, neither ever enters the ready list.",
+          "trap_note": "Always check processed_count < len(tasks) right after the while loop ends.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch18_2",
+          "question": "If tasks A and B both have zero prerequisites, and C depends on both A and B, what are the optimal parallel execution waves?",
+          "options": [
+            "[[A, B], [C]]",
+            "[[A], [B], [C]]",
+            "[[C], [A, B]]",
+            "[[A, B, C]]"
+          ],
+          "correct_index": 0,
+          "explanation": "A and B can run simultaneously in Wave 1, cutting wall time in half; C runs in Wave 2 once both finish.",
+          "reteach_analogy": "Boil water and chop veggies together, then toss pasta in once both are ready.",
+          "trap_note": "Group each full frontier level before pushing newly zeroed nodes to the next wave.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch18_3",
+          "question": "What is the time complexity of Kahn's topological sort for V tasks and E dependency edges?",
+          "options": [
+            "O(V^2)",
+            "O(V + E)",
+            "O(V log V * E)",
+            "O(2^V)"
+          ],
+          "correct_index": 1,
+          "explanation": "Every vertex enters and leaves the queue once, and every edge is inspected once when decrementing in-degrees.",
+          "reteach_analogy": "You visit each station once and cross off each arrow on the whiteboard once.",
+          "trap_note": "Note sorting inside each wave solely for deterministic output adds tiny O(V log V) overhead.",
+          "difficulty": 2
+        }
+      ]
+    }
+  ]
+}

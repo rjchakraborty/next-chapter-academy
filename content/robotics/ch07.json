@@ -1,0 +1,568 @@
+{
+  "part_num": 7,
+  "part_title": "Part 7: Simulation and Automated Testing",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch07_l01",
+      "chapter_num": 37,
+      "part_num": 7,
+      "part_title": "Part 7: Simulation and Automated Testing",
+      "skill_id": "rob_07_01",
+      "lesson_code": "7.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 28-31",
+      "title": "Gazebo Worlds and Physics URDF Rover Spawning",
+      "subtitle": "How to build a safe repeatable indoor test room in Gazebo and give your rover honest mass, inertia, and friction so it behaves plausibly.",
+      "estimated_min": 24,
+      "difficulty": 1,
+      "analogy_title": "Cricket Net Practice Before Playing a Stadium Match",
+      "analogy_body": "A batter does not test a new batting grip during the World Cup final. They practice inside a safe net where mistakes break nothing and every delivery can be repeated twenty times. Gazebo is your robot's cricket net: you test new planners, obstacle layouts, and emergency stops without draining batteries or snapping carbon frames.",
+      "body_markdown": "Physical robot testing is slow, expensive, and risky. **Gazebo** (with `ros_gz_bridge`) runs rigid-body physics, contacts, wheel torque, and simulated sensors (LiDAR, IMU, cameras) connected to the exact same ROS 2 topics your real rover uses.\n\nThree tags inside your **URDF/Xacro** make or break Gazebo physics stability:\n1. **`<inertial>`**: every moving link must declare realistic mass (kg) and inertia tensor (`ixx`, `iyy`, `izz`). Zero or wildly tiny inertia (for example `1e-9`) makes physics solvers blow up and fling your rover off the map!\n2. **`<collision>`**: keep simple boxes and cylinders for wheels and chassis so the physics engine runs cleanly near real-time factor (`RTF = 1.0`). High-polygon CAD meshes belong only inside `<visual>`.\n3. **Surface friction (`mu1`, `mu2`)**: give drive tyres realistic rubber friction (`mu = 0.8 to 1.0`) while giving the passive caster wheel near-zero friction (`mu = 0.01`) so it glides smoothly instead of dragging the rover sideways.\n\nBridge only the topics you need via `ros_gz_bridge` YAML config (`/clock`, `/cmd_vel`, `/odom`, `/scan`, `/imu/data`, `/tf`), pass `use_sim_time:=true` to ROS 2 nodes, and save your room world (walls, doorway widths `0.85 m`, ramps, box obstacles) inside version control (`worlds/office_loop.sdf`).",
+      "production_failure": "A team forgot to lower caster-wheel friction in Gazebo and gave a 2 kg chassis an inertia value copied from a 50 kg industrial fork truck. The rover passed every simulated corridor run because it slid like a tank, then wobbled uncontrollably on real office tiles the first afternoon.",
+      "worked_example": "For a solid cylinder drive wheel of mass `m = 0.12 kg`, radius `r = 0.0325 m`, and width `h = 0.025 m`, analytical inertia formulas give `ixx = iyy = (1/12) * m * (3*r^2 + h^2) = 0.01 * (0.00317 + 0.000625) = 3.79e-5 kg-m^2`, and rolling-axis inertia `izz = 0.5 * m * r^2 = 6.34e-5 kg-m^2`. For a solid box chassis (`m = 1.6 kg`, `x = 0.24 m`, `y = 0.18 m`, `z = 0.08 m`), `ixx = (1/12)*1.6*(0.18^2 + 0.08^2) = 0.00517 kg-m^2`, `iyy = 0.00853`, and `izz = 0.01200`. Real numbers keep Gazebo contacts smooth and believable.",
+      "interview_angles": [
+        "Explain why `<visual>` and `<collision>` geometries should usually be separated inside a Gazebo URDF.",
+        "Describe what Real-Time Factor (RTF) means in Gazebo and what causes it to drop below 0.5.",
+        "Walk through calculating or sanity-checking mass and inertia tensors for a cylindrical wheel and box chassis."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Gazebo / SDF",
+        "ros_gz_bridge",
+        "Real-Time Factor (RTF)",
+        "Inertia Tensor",
+        "Collision Primitive",
+        "Surface Friction (mu)"
+      ],
+      "safety_note": "Simulation is completely office-safe, yet always keep a distinct `ROS_DOMAIN_ID` for Gazebo sessions so simulated `/cmd_vel` commands never reach real robots on the same Wi-Fi.",
+      "build_assignment": "Create a custom Gazebo SDF office corridor world (`0.9 m` doorway, two cardboard box obstacles, 10 m loop), spawn your Xacro rover with realistic wheel/chassis inertia and low-friction caster, bridge `/clock`, `/cmd_vel`, `/odom`, and `/scan`, and drive one clean loop via keyboard teleop.",
+      "acceptance_tests": [
+        "Rover spawns cleanly resting on the floor plane with zero bouncing, jittering, or flying away.",
+        "Real-Time Factor stays above 0.85 during continuous driving on your laptop/workstation.",
+        "Simulated `/scan`, `/odom`, and `/clock` appear with matching timestamps via `ros2 topic hz`.",
+        "Caster wheel allows smooth zero-radius turns without skidding the chassis off course."
+      ],
+      "portfolio_items": [
+        "README with single-command sim launch, RTF measurement, and physics parameters",
+        "Schematic/Diagram showing Gazebo <-> `ros_gz_bridge` <-> ROS 2 node graph",
+        "Source/Build Steps SDF world file, bridge YAML, and updated Xacro inertia macros",
+        "Test Results & Demo screenshot/clip of rover driving cleanly around obstacles in Gazebo",
+        "Limitations & Lessons Learned noting rigid-body contact idealization vs real tyre flex"
+      ],
+      "tool_links": [
+        {
+          "label": "Gazebo Simulation Docs",
+          "url": "https://gazebosim.org/docs/latest/"
+        },
+        {
+          "label": "ROS 2 URDF Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html"
+        }
+      ],
+      "tradeoffs_note": "Finer physics step sizes (e.g., `0.001 s` instead of `0.004 s`) improve contact stability on ramps and wheel edges, yet multiply CPU demand by 4x and reduce RTF on laptops without dedicated GPUs."
+    },
+    {
+      "chapter_slug": "rob_ch07_l02",
+      "chapter_num": 38,
+      "part_num": 7,
+      "part_title": "Part 7: Simulation and Automated Testing",
+      "skill_id": "rob_07_02",
+      "lesson_code": "7.2",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 28-31",
+      "title": "Sensor Noise, Friction and Latency Scenario Testing",
+      "subtitle": "Why clean noise-free simulators lie to you, and how parameterized stress tests expose brittle control before hardware ever rolls.",
+      "estimated_min": 24,
+      "difficulty": 2,
+      "analogy_title": "Testing a Scooter on Dry Concrete, Wet Tiles and Rain",
+      "analogy_body": "A scooter feels amazing on a dry sunny parking lot. Yet real roads have wet paint stripes, loose gravel, and delayed brake feel. Testing only in a crystal-clean simulator gives false confidence. Adding sensor noise, slippery floors, and radio delay turns your simulator into a proper monsoon test track.",
+      "body_markdown": "Default simulated sensors return mathematically flawless ranges and perfect odometry. Any fragile planner passes in fantasy-land! To catch real bugs early, turn simulation parameters into **swept stress scenarios**:\n\n- **Sensor noise**: add Gaussian noise to LiDAR ranges (e.g., `stddev = 0.015 m` to `0.03 m`), IMU gyro bias drift (`0.005 rad/s`), and random dropout spikes (5% missing rays or glass-door `inf` returns).\n- **Floor friction & mass randomization** (domain randomization): vary tyre friction from `mu = 0.35` (dusty marble tile) to `mu = 1.1` (rubber mat) and payload mass from `1.8 kg` to `3.2 kg` so controllers stay stable across real loads.\n- **Transport latency & jitter**: delay `/cmd_vel` and `/scan` by `40 ms`, `100 ms`, and `200 ms`. Watch how a snappy PID loop or tight obstacle controller starts weaving or clipping doorways once delay rises.\n- **Fixed random seeds**: always seed scenario generators (`seed=42, 43, 44`) so every failed run reproduces identically when you debug it tomorrow.\n\nGroup outcomes in a clean scenario matrix CSV comparing `baseline` (ideal) vs `noisy` vs `slippery` vs `high_latency`, measuring goal completion, minimum obstacle clearance, tracking RMSE, and peak command oscillation.",
+      "production_failure": "A vision-guided pallet rover achieved 100/100 perfect docks in an ideal zero-latency simulator. On site, a 140 ms Wi-Fi camera-to-server delay made the steering controller over-correct past the target line, oscillating violently side-to-side until it scraped the pallet rack.",
+      "worked_example": "Define a 4-scenario test matrix at `0.45 m/s`: (1) `nominal` (`noise=0`, `mu=0.9`, `delay=0 ms`), (2) `noisy_tile` (`lidar_std=0.02 m`, `gyro_bias=0.004 rad/s`, `mu=0.45`, `delay=30 ms`), (3) `heavy_load` (`mass=3.0 kg`, `mu=0.75`, `delay=60 ms`), and (4) `laggy_wifi` (`noise=0.025 m`, `mu=0.6`, `delay=180 ms`). If minimum wall clearance holds `>= 0.15 m` across Scenarios 1 to 3 yet drops to `0.03 m` in Scenario 4, you immediately know your safe speed limit must drop when comms latency exceeds `120 ms`.",
+      "interview_angles": [
+        "Explain why testing only on zero-noise simulation hides serious real-world bugs, giving two concrete failure modes (gyro bias, latency).",
+        "Describe how fixed random seeds make stochastic simulation stress tests debuggable and fair for regression comparison.",
+        "Explain how command/sensor latency shrinks control phase margin and triggers oscillation."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Domain Randomization",
+        "Gaussian Sensor Noise",
+        "Gyro Bias Drift",
+        "Transport Latency",
+        "Deterministic Seed",
+        "Scenario Matrix"
+      ],
+      "safety_note": "Never attempt destructive corner-case latency injection on a real moving rover until you have observed the exact failure behavior safely inside Gazebo or headless simulation first.",
+      "build_assignment": "Parameterize your Gazebo rover launch file with YAML switches for LiDAR noise stddev, IMU bias, tyre friction `mu`, payload mass, and artificial latency; run a 4-scenario seeded sweep and publish a comparison CSV + clearance plot.",
+      "acceptance_tests": [
+        "At least 4 distinct YAML scenario profiles run cleanly from the same launch file without editing code.",
+        "Re-running the same scenario with identical seed reproduces clearance and completion time within 2%.",
+        "Scenario CSV explicitly records collisions, minimum obstacle distance, completion time, and max tracking error.",
+        "Analysis identifies at least one parameter threshold (e.g., latency >150 ms) that degrades safe clearance."
+      ],
+      "portfolio_items": [
+        "README summarizing scenario matrix parameters and discovered breaking limits",
+        "Schematic/Diagram showing noise, friction, and latency injection points in the sim loop",
+        "Source/Build Steps parameterized YAML profiles and sweep runner script",
+        "Test Results & Demo summary table + comparison chart across 4 stress profiles",
+        "Limitations & Lessons Learned explaining non-Gaussian multipath LiDAR artifacts missed by simple noise"
+      ],
+      "tool_links": [
+        {
+          "label": "Gazebo Sensors & Noise Docs",
+          "url": "https://gazebosim.org/docs/latest/"
+        },
+        {
+          "label": "ROS 2 Parameters Tutorial",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Parameters/Understanding-ROS2-Parameters.html"
+        }
+      ],
+      "tradeoffs_note": "Making controllers pass ultra-harsh synthetic worst-case worlds (for example 400 ms delay plus ice friction) creates overly sluggish behavior on normal floors. Pick realistic operational envelopes backed by actual hardware measurements."
+    },
+    {
+      "chapter_slug": "rob_ch07_l03",
+      "chapter_num": 39,
+      "part_num": 7,
+      "part_title": "Part 7: Simulation and Automated Testing",
+      "skill_id": "rob_07_03",
+      "lesson_code": "7.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 28-31",
+      "title": "Software-in-the-Loop (SIL) Automated Fault Tests",
+      "subtitle": "Running deterministic code-level fault drills for sensor dropouts, stale data, and latency spikes without waiting for a slow 3D GUI.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Fire Drill Alarm While the Real Building Stays Safe",
+      "analogy_body": "A fire drill pulls the alarm purposefully on a calm Tuesday to prove doors open cleanly, sirens ring, and stairways clear in under two minutes. Software-in-the-loop fault testing does that inside your computer: you deliberately kill the LiDAR stream, freeze timestamps, or delay velocity packets and verify automatically that the control logic enters safe stop every single time.",
+      "body_markdown": "Full 3D Gazebo runs take seconds or minutes per scenario. **Software-in-the-Loop (SIL)** strips away heavy rendering and runs your actual closed-loop control + safety software directly against a fast deterministic mathematical plant in Python or C++. You can execute 200 fault trials in under 3 seconds!\n\nEvery robotics SIL fault harness should verify four core resilience behaviors:\n1. **Sensor dropout**: drop LiDAR or encoder updates for `500 ms` (or inject `NaN`/`inf` readings). Assert the safety gate transitions to `SAFE_STOP` before the max allowed stale age expires.\n2. **Latency ring buffer**: delay actuator commands or sensor measurements by `k` fixed ticks (`k * dt`). Verify overshoot and stopping distance remain within safety bounds.\n3. **Out-of-range / corrupt inputs**: inject impossible jumps (e.g., distance drops `4.0 m -> 0.01 m` or speed reads `999 m/s`) and verify bounds clamping or fault rejection.\n4. **Regression comparator**: compare candidate metrics (`overshoot_pct`, `settling_time_s`, `stop_time_s`, `min_clearance_m`) against a committed baseline JSON with strict tolerances so sneaky bugs cannot slip past code review.\n\nNotice how cleanly SIL complements Gazebo: SIL tests **logic and edge-case faults fast**, while Gazebo checks **3D geometry and contact physics**.",
+      "production_failure": "A firmware refactor changed a sensor timeout check from `>=` to `>` on a counter that stopped incrementing during an I2C bus hang. Because nobody ran automated dropout fault tests, the bug shipped quietly and froze the last clear reading (`1.8 m`) forever.",
+      "worked_example": "Running at `dt = 0.05 s` (`20 Hz`), a `6`-tick latency ring buffer injects `300 ms` of command delay. In a nominal run (`dropout=0`, `delay=0`), the rover hits target speed in `1.2 s` and clears the wall by `0.38 m`. Under injected sensor dropout (`10` ticks = `0.50 s` missing frames) with a `0.25 s` stale watchdog, the SIL runner asserts: (a) fault triggers by tick `6` (`0.30 s`), (b) commanded velocity hits `0.0 m/s` immediately upon fault, and (c) candidate regression delta stays inside baseline limits (`stop_time <= baseline + 0.05 s`).",
+      "interview_angles": [
+        "Explain the difference between unit testing a pure math function, fast headless SIL testing, and full 3D Gazebo simulation.",
+        "Describe how a ring buffer models fixed transport latency deterministically inside a discrete simulation loop.",
+        "Walk through defining pass/fail regression thresholds against a baseline JSON without creating flaky tests."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r12_sil_fault_harness",
+      "jargon_terms": [
+        "SIL (Software-in-the-Loop)",
+        "Fault Injection",
+        "Latency Ring Buffer",
+        "Regression Comparator",
+        "Sensor Dropout",
+        "Deterministic Plant"
+      ],
+      "safety_note": "Keep SIL tests strictly automated in headless code with no live hardware connections. Never point a fault-injection script at a real robot port.",
+      "build_assignment": "Complete the Python `r12_sil_fault_harness` lab building a closed-loop SIL runner with injectable sensor dropouts, a fixed-tick latency ring buffer, and a baseline-vs-candidate regression comparator passing all automated pytest checks.",
+      "acceptance_tests": [
+        "Python lab `r12_sil_fault_harness` passes 100% of pytest cases (nominal, dropout safe-stop, latency buffer delay, regression fail catch).",
+        "Fault injection triggers deterministic safe-stop inside the configured timeout window.",
+        "Regression comparator correctly flags worsened overshoot or stopping distance beyond allowed tolerance.",
+        "Full test suite runs deterministically in under 5 seconds with zero flakiness."
+      ],
+      "portfolio_items": [
+        "README listing injected fault classes, baseline metric JSON schema, and pass thresholds",
+        "Schematic/Diagram showing SIL plant <-> latency buffer <-> dropout switch <-> controller loop",
+        "Source/Build Steps Python SIL runner, ring buffer, and baseline comparator",
+        "Test Results & Demo pytest output showing caught injected regression vs passing candidate",
+        "Limitations & Lessons Learned stating what real MCU timing bugs SIL cannot capture alone"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 Launch Testing Docs",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Testing/Testing-Main.html"
+        },
+        {
+          "label": "Gazebo Simulation Docs",
+          "url": "https://gazebosim.org/docs/latest/"
+        }
+      ],
+      "tradeoffs_note": "Headless SIL executes hundreds of times faster than 3D Gazebo and runs cheaply on free CI machines, yet it relies on simplified plant dynamics and skips real OS scheduling, UART noise, and sensor optics."
+    },
+    {
+      "chapter_slug": "rob_ch07_l04",
+      "chapter_num": 40,
+      "part_num": 7,
+      "part_title": "Part 7: Simulation and Automated Testing",
+      "skill_id": "rob_07_04",
+      "lesson_code": "7.4",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 28-31",
+      "title": "Hardware-in-the-Loop (HIL) Fixtures and the Sim-to-Real Gap",
+      "subtitle": "Testing real ESP32 firmware and drivers safely on a bolted bench stand, and cataloging every gap where reality differs from simulation.",
+      "estimated_min": 24,
+      "difficulty": 2,
+      "analogy_title": "Engine Test Stand Bolted to a Workshop Bench",
+      "analogy_body": "Before mounting a newly rebuilt scooter engine onto a bike frame and entering traffic, mechanics bolt it to a steel bench stand connected to gauges and a fuel cutoff tap. Hardware-in-the-Loop (HIL) testing does the same for robots: your real ESP32, real USB cable, and real motor driver execute actual compiled code against safe sensors or elevated loads while bolted safely in place.",
+      "body_markdown": "Software-in-the-loop catches logic bugs, yet real hardware introduces surprises silicon simulators miss: **stack overflows, interrupt latency, UART buffer overruns, ADC noise, brownout resets, and tyre slip**. **Hardware-in-the-Loop (HIL)** plugs the real target board into an automated host test harness.\n\nA beginner-friendly home-bench HIL fixture is cheap and safe:\n- Elevate the rover firmly on a rigid wooden/acrylic stand so drive wheels spin freely with zero ground contact.\n- Power the motor rail from a current-limited bench supply (e.g., `12 V, 2.0 A` limit) behind a physical E-stop switch.\n- Run a Python pytest script on your laptop that streams real framed serial commands, pulls back encoder RPM, checks watchdog stop on silence, injects bad CRC packets, and verifies driver temperature stays sane.\n\nTrack the **Sim-to-Real Gap** explicitly in a side-by-side table rather than waving it away. Compare simulated vs real step rise time, overshoot, steady-state velocity error, stopping distance, and sensor Hz. Whenever real error exceeds sim error by >20%, feed the measured constant (friction, deadzone PWM, latency ms) right back into your simulator YAML so simulation stays honest.",
+      "production_failure": "A rover passed 100% of Gazebo and SIL runs because Gazebo motors responded linearly starting at `0.01 m/s`. On real carpet, static gearbox friction created a `18%` PWM deadzone where motors hummed without turning, stalling the slow docking approach permanently at `12 cm` from the charger.",
+      "worked_example": "Compare one `0 -> 0.40 m/s` wheel step test across SIL vs HIL fixture: SIL predicts `rise_time = 0.24 s`, `overshoot = 5.0%`, `deadzone = 0%`. Real HIL bench test measures `rise_time = 0.34 s`, `overshoot = 11.5%`, `deadzone = 16% PWM`, and `latency = 42 ms`. Recording those four deltas lets you add a `16%` feedforward deadzone term in firmware and update your sim YAML latency from `0 ms` to `42 ms`, closing the gap cleanly.",
+      "interview_angles": [
+        "List four concrete bugs that HIL testing catches which pure SIL/Gazebo routinely misses.",
+        "Describe how to design a safe, low-cost HIL bench fixture for a wheeled rover.",
+        "Explain the feedback loop for closing the sim-to-real gap using measured rise time, deadzone, and latency."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "HIL (Hardware-in-the-Loop)",
+        "Sim-to-Real Gap",
+        "Motor Deadzone",
+        "Current-Limited Bench Supply",
+        "Feedforward Compensation",
+        "Test Fixture"
+      ],
+      "safety_note": "Bolt or clamp the chassis firmly on an elevated test stand before automated HIL commands start. Keep the bench supply current limit conservative, verify hands are clear before running scripts, and keep the physical E-stop within immediate reach.",
+      "build_assignment": "Mount your rover on a rigid elevated bench fixture wired to a current-limited supply, run an automated Python HIL serial test exercising ramp commands, bad CRC rejection, and 400 ms watchdog silence stop, and document a 5-row Sim-vs-Real gap table.",
+      "acceptance_tests": [
+        "Automated Python HIL script completes full forward, reverse, CRC-fault, and watchdog-silence sequence with zero manual button clicks.",
+        "Bad CRC frame is rejected cleanly without wheel twitch or speed spike.",
+        "Measured supply peak current stays within current-limit setting with driver temp <55 C.",
+        "Sim-vs-Real table documents rise time, overshoot, deadzone %, serial latency, and loop jitter."
+      ],
+      "portfolio_items": [
+        "README describing safe HIL fixture setup, current limit, and automated pass criteria",
+        "Schematic/Diagram showing laptop pytest runner -> USB-UART -> ESP32 -> H-bridge -> elevated wheels",
+        "Source/Build Steps Python HIL verification script and CSV logger",
+        "Test Results & Demo side-by-side Sim-vs-Real gap chart and fixture photo",
+        "Limitations & Lessons Learned noting free-spin bench load differs from floor rolling load"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF Testing Guide",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/"
+        },
+        {
+          "label": "ROS 2 Control Docs",
+          "url": "https://control.ros.org/"
+        }
+      ],
+      "tradeoffs_note": "Elevated free-spin HIL fixtures are very safe and repeatable, yet unloaded motors spin faster with less heat and lower stall risk than driving on thick carpet. Combine free-spin HIL with cautious low-speed floor runs."
+    },
+    {
+      "chapter_slug": "rob_ch07_l05",
+      "chapter_num": 41,
+      "part_num": 7,
+      "part_title": "Part 7: Simulation and Automated Testing",
+      "skill_id": "rob_07_05",
+      "lesson_code": "7.5",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 28-31",
+      "title": "CI Pipelines and Repeatable Simulation Regression Metrics",
+      "subtitle": "Gating every pull request automatically with unit tests, URDF lint, SIL fault runs, and quantitative pass/fail regression scorecards.",
+      "estimated_min": 22,
+      "difficulty": 2,
+      "analogy_title": "Factory Quality Gate Before Every Car Leaves the Line",
+      "analogy_body": "No car factory waits for customers to test whether the brakes squeal or headlights turn on. Every single vehicle rolls through automated brake rollers, beam checks, and leak tests before getting its shipping sticker. A CI pipeline is that exact quality gate for every Git commit touching your robot.",
+      "body_markdown": "Robots break silently when a tiny parameter tweak made to fix docking accidentally doubles hallway overshoot or corrupts a Xacro tag. **Continuous Integration (CI)** runs repeatable automated checks on every commit or pull request using GitHub Actions (or local pre-push runners).\n\nBuild a fast layered **robotics CI pyramid** so feedback returns in under 3 minutes:\n1. **Static checks (10 s)**: `clang-format`/lint, `flake8`/`ruff`, `check_urdf` on expanded Xacro, and YAML schema checks.\n2. **Pure unit tests (15 s)**: C/C++ host tests (PID, kinematics, CRC-16) and Python pytest checks (TF2 math, EKF covariance, action state machine).\n3. **Headless SIL fault suite (10 s)**: dropout, latency ring buffer, stale-watchdog, and baseline metric comparison producing a JSON scorecard.\n4. **Nightly / PR headless Gazebo smoke test (2 to 5 min)**: spawn rover inside a deterministic world, drive 1 waypoint mission, record bag summary, and fail CI if collision occurs or RTF/clearance regresses.\n\nArchive the CI artifact bundle (scorecard JSON, SVG plots, test XML, failure logs) per build. Always keep tests **deterministic** (fixed seed, fixed `dt`, pinned Docker/base image tags) so a red X means a real code bug, never random cloud-runner weather.",
+      "production_failure": "A developer bumped a shared Nav2 footprint margin parameter from `0.05 m` to `0.15 m` in a minor cleanup commit without automated tests. Two days later, during a client warehouse walkthrough, the robot refused to enter any standard `0.90 m` doorway and sat spinning recovery loops.",
+      "worked_example": "A clean `.github/workflows/robotics_ci.yml` executes on every pull request: Step 1 compiles and runs all 7 C/C++ labs (`-Wall -Wextra -Werror`) and 11 Python lab pytest suites; Step 2 runs `xacro` + `check_urdf` confirming zero XML/tree errors; Step 3 runs `sil_regression.py --baseline ci/baseline.json` checking `collisions == 0`, `stop_time_s <= 0.40`, `overshoot_pct <= 10.0`, and `min_clearance_m >= 0.15`; Step 4 uploads `artifacts/scorecard.json` for PR review.",
+      "interview_angles": [
+        "Sketch a pragmatic CI testing pyramid for a robotics startup (speed vs realism trade-offs across unit, SIL, Gazebo, HIL).",
+        "Explain how you prevent flaky simulation tests from causing engineers to ignore red CI builds.",
+        "List five concrete quantitative metrics worth tracking inside a navigation/control regression scorecard."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "CI Pipeline",
+        "Regression Scorecard",
+        "Testing Pyramid",
+        "Artifact Bundle",
+        "Flaky Test",
+        "Headless Smoke Test"
+      ],
+      "safety_note": "Never allow CI pipelines to flash hardware or command live field robots automatically over the internet without an explicit local HIL gate and human sign-off.",
+      "build_assignment": "Write a local/GitHub Actions CI workflow that compiles and runs unit tests, validates your rover Xacro/URDF, executes your SIL fault suite against a committed `baseline.json` scorecard, and intentionally test that introducing a bad gain breaks the CI gate.",
+      "acceptance_tests": [
+        "Single CI script/workflow runs static checks, unit tests, URDF validation, and SIL regression gate cleanly.",
+        "Passing branch produces a machine-readable `scorecard.json` with exact metrics and timestamps.",
+        "Deliberately injecting a broken parameter (e.g., high overshoot or missing watchdog stop) causes CI to exit non-zero.",
+        "Total fast-gate runtime stays under 2 minutes with zero network flakiness."
+      ],
+      "portfolio_items": [
+        "README displaying CI badge/status, pyramid stages, and how to run the exact gate locally",
+        "Schematic/Diagram showing commit -> static -> unit -> SIL scorecard -> nightly Gazebo/HIL gates",
+        "Source/Build Steps `.github/workflows/robotics_ci.yml` and `baseline.json` regression checker",
+        "Test Results & Demo green passing run log plus red caught-regression run log",
+        "Limitations & Lessons Learned covering headless GPU cost and containerizing ROS 2 dependencies"
+      ],
+      "tool_links": [
+        {
+          "label": "GitHub Actions Documentation",
+          "url": "https://docs.github.com/en/actions"
+        },
+        {
+          "label": "ROS 2 Testing Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Testing/Testing-Main.html"
+        }
+      ],
+      "tradeoffs_note": "Running full 3D Gazebo tests on every tiny typo commit slows teams down and burns runner minutes. Put fast unit + SIL checks on every PR and reserve multi-scenario Gazebo sweeps for release tags or nightly runs."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_07_01_1",
+      "chapter_slug": "rob_ch07_l01",
+      "skill_id": "rob_07_01",
+      "question": "Why can setting a robot link's `<inertial>` mass or inertia tensor near zero (`1e-9`) crash or destabilize Gazebo physics?",
+      "options": [
+        "Tiny inertia amplifies solver contact impulses into extreme accelerations, destabilizing the physics step",
+        "Tiny inertia freezes the rover on the floor plane under static contact equilibrium",
+        "Near-zero inertia drops joint damping so wheel torque jumps straight to saturation",
+        "Tiny mass shifts the center of mass outside the collision box and sinks the rover"
+      ],
+      "correct_index": 0,
+      "explanation": "Physics integrates `acceleration = force / mass` (and torque / inertia). Near-zero values turn tiny solver contact impulses into explosive velocities.",
+      "reteach_analogy": "Flicking a feather with the force meant for a bowling ball sends it flying across the whole room.",
+      "trap_note": "Always compute realistic inertia tensors from primitive cylinder/box formulas or CAD exports.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_07_01_2",
+      "chapter_slug": "rob_ch07_l01",
+      "skill_id": "rob_07_01",
+      "question": "What does a Gazebo Real-Time Factor (RTF) of `0.5` mean?",
+      "options": [
+        "The physics solver halved the fixed step size `dt` to stabilize stiff wheel-floor contacts",
+        "The rover moves at half speed because `ros_gz_bridge` throttles `/cmd_vel` commands by 50%",
+        "Simulated time advances half as fast as wall-clock time (2 real seconds produce 1 sim second)",
+        "LiDAR rays and IMU updates are subsampled by half whenever GPU rendering lags behind the control loop"
+      ],
+      "correct_index": 2,
+      "explanation": "RTF is the ratio of simulated seconds elapsed per real wall-clock second. RTF < 1.0 means the PC is struggling to keep up with physics or sensor rendering.",
+      "reteach_analogy": "Watching a cricket replay permanently stuck in 0.5x slow motion because your phone CPU is overloaded.",
+      "trap_note": "Simplify `<collision>` meshes and close unnecessary ray-heavy cameras to pull RTF back near 1.0.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_01_3",
+      "chapter_slug": "rob_ch07_l01",
+      "skill_id": "rob_07_01",
+      "question": "Why should a passive caster wheel in a simulated diff-drive rover usually have very low friction (`mu = 0.01`)?",
+      "options": [
+        "To match powered tyre rolling resistance so wheel slip stays symmetric across both axles",
+        "To let a fixed-sphere caster glide freely during turns without dragging the chassis sideways",
+        "To offset gravity bias whenever the caster link omits an explicit `<inertial>` tensor in Xacro",
+        "To prevent redundant vertical contact forces between the rear support and the floor plane"
+      ],
+      "correct_index": 1,
+      "explanation": "When modeling a caster as a fixed sphere rather than a swiveling yoke, high friction opposes turning and skews simulated odometry badly.",
+      "reteach_analogy": "Like sliding a furniture felt pad smoothly beneath a spinning chair leg instead of gluing rubber under it.",
+      "trap_note": "Give high friction (`0.8 to 1.0`) only to the powered drive tyres.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_02_1",
+      "chapter_slug": "rob_ch07_l02",
+      "skill_id": "rob_07_02",
+      "question": "Why is it important to pass a fixed random seed when adding synthetic noise to simulation stress tests?",
+      "options": [
+        "Fixed seeds align Gazebo sensor clocks with `use_sim_time` to stop timestamp jitter across nodes",
+        "Fixed seeds reduce contact-solver sampling variance so RTF stays constant",
+        "Fixed seeds bound Gaussian range outliers inside one standard deviation of truth",
+        "Fixed seeds make every failing run reproduce identically for debugging and fair PR comparisons"
+      ],
+      "correct_index": 3,
+      "explanation": "Reproducibility turns weird edge-case crashes from one-off ghosts into repeatable test cases you can fix and verify.",
+      "reteach_analogy": "Having a bowling machine throw the exact same tricky curveball again so you can practice hitting it.",
+      "trap_note": "Test across several fixed seeds (e.g., 101..105) to cover varied noise patterns without losing repeatability.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_02_2",
+      "chapter_slug": "rob_ch07_l02",
+      "skill_id": "rob_07_02",
+      "question": "What typically happens when you add 150 ms to 200 ms of extra latency into a fast steering or speed control loop?",
+      "options": [
+        "Steady-state error shrinks because delayed feedback acts like a low-pass derivative filter",
+        "The controller saturates immediately and enters an overdamped crawl toward the target line",
+        "Phase margin shrinks, causing delayed corrections, weaving, overshoot, or instability",
+        "Latency cancels gearbox stiction, making slow docking approaches smoother and quieter"
+      ],
+      "correct_index": 2,
+      "explanation": "Acting on old measurements causes the controller to keep pushing after the error already cleared, creating growing oscillations.",
+      "reteach_analogy": "Steering a car while watching a video feed delayed by half a second makes you swerve left and right down the lane.",
+      "trap_note": "Slowing maximum rover speed reduces distance traveled during latency delays.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_07_02_3",
+      "chapter_slug": "rob_ch07_l02",
+      "skill_id": "rob_07_02",
+      "question": "What is domain randomization in robotics simulation?",
+      "options": [
+        "Varying friction, mass, noise, and latency within realistic bounds so controllers handle real-world spread",
+        "Rotating `ROS_DOMAIN_ID` and topic namespaces per launch to verify middleware isolation",
+        "Randomly toggling physics gravity constraints so contact solvers test rare collisions",
+        "Sweeping PID gains randomly across simulation batches instead of step-response tuning"
+      ],
+      "correct_index": 0,
+      "explanation": "Randomizing physical parameters exposes brittle tuning that only works on one idealized surface.",
+      "reteach_analogy": "Training a scooter rider across dry road, light drizzle, and gentle slopes instead of one perfect gym floor.",
+      "trap_note": "Keep randomization ranges grounded in measured hardware reality.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_03_1",
+      "chapter_slug": "rob_ch07_l03",
+      "skill_id": "rob_07_03",
+      "question": "What is the biggest practical strength of headless SIL fault testing compared to full 3D Gazebo simulation?",
+      "options": [
+        "It captures hardware interrupt jitter, UART overruns, and MOSFET heating physically",
+        "It models glass transparency, glare, and rolling-shutter distortion accurately",
+        "It reproduces tyre flex and ramp contacts well enough to retire Gazebo and HIL",
+        "It runs hundreds of deterministic fault drills in seconds on any CI machine"
+      ],
+      "correct_index": 3,
+      "explanation": "Removing 3D rendering lets engineers hammer edge cases and verify regression budgets on every commit in seconds.",
+      "reteach_analogy": "Running 50 quick tabletop fire-alarm checks beats staging a full stadium evacuation every afternoon.",
+      "trap_note": "Always pair SIL with Gazebo geometry checks and HIL bench verification.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_03_2",
+      "chapter_slug": "rob_ch07_l03",
+      "skill_id": "rob_07_03",
+      "question": "In a discrete SIL loop running at `dt = 0.05 s`, how many buffer slots create a deterministic `250 ms` latency ring buffer?",
+      "options": [
+        "2 slots (half-period interpolation)",
+        "5 slots",
+        "25 slots (`250 ms` / `10 ms` tick)",
+        "50 slots (one slot per `5 ms` step)"
+      ],
+      "correct_index": 1,
+      "explanation": "Delay ticks = `0.25 s / 0.05 s = 5` discrete ticks.",
+      "reteach_analogy": "Passing a message note through a line of 5 desks where each desk hands it forward once every 50 ms takes 250 ms.",
+      "trap_note": "Always express buffer length relative to `dt` so changing sample rate does not silently change delay seconds.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_07_03_3",
+      "chapter_slug": "rob_ch07_l03",
+      "skill_id": "rob_07_03",
+      "question": "Which safety behavior should a sensor-dropout SIL test explicitly assert when frames go missing past the timeout window?",
+      "options": [
+        "Hold the last valid reading and maintain cruise velocity for an extra grace cycle",
+        "Transition to `SAFE_STOP` and emit zero velocity before the timeout expires",
+        "Ignore the watchdog while wheel encoders report motion and log a warning",
+        "Cut linear speed by 50% and keep following the existing planned path blindly"
+      ],
+      "correct_index": 1,
+      "explanation": "Stale sensor data must fail closed: zero actuation and enter a clear fault state within the bounded deadline.",
+      "reteach_analogy": "If the car headlights cut out at night, you brake safely rather than holding 80 km/h on memory.",
+      "trap_note": "Remember to also test `NaN` and `inf` payloads, not just stopped message counts.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_04_1",
+      "chapter_slug": "rob_ch07_l04",
+      "skill_id": "rob_07_04",
+      "question": "Which bug is most likely to appear for the first time in HIL testing rather than pure SIL software simulation?",
+      "options": [
+        "A flipped sign in a Python kinematic Jacobian test against analytical truth",
+        "A missing tolerance field inside the SIL baseline JSON during CI parsing",
+        "A broken include path inside a Xacro macro that fails `check_urdf`",
+        "Gearbox stiction deadzone, UART EMI corruption, and ESP32 brownout resets"
+      ],
+      "correct_index": 3,
+      "explanation": "Electrical noise, brownouts, interrupt latency, and real static friction live in physical hardware, outside idealized math models.",
+      "reteach_analogy": "You only discover an engine misfires under cold startup load once you bolt the real engine onto a test stand.",
+      "trap_note": "Use HIL to measure those real constants and feed them back into your simulator.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_04_2",
+      "chapter_slug": "rob_ch07_l04",
+      "skill_id": "rob_07_04",
+      "question": "What is a common limitation of testing a rover strictly on an elevated free-spin HIL stand?",
+      "options": [
+        "Unloaded wheels draw far less current and skip floor traction slip, hiding thermal and torque-stall bugs",
+        "CRC checksums and UART framing fail to trigger without mechanical tyre load",
+        "Watchdog timeouts turn non-deterministic because unloaded rotors coast longer",
+        "Quadrature encoders invert phase lead when elevated off the floor surface"
+      ],
+      "correct_index": 0,
+      "explanation": "Free-spin tests verify firmware, comms, direction, and watchdogs safely, yet they skip loaded rolling resistance, heat rise, and wheel slip.",
+      "reteach_analogy": "Revving a scooter on its centre stand proves the throttle works, not whether it climbs a steep flyover carrying two people.",
+      "trap_note": "Follow clean free-spin HIL with cautious low-speed loaded floor trials.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_07_04_3",
+      "chapter_slug": "rob_ch07_l04",
+      "skill_id": "rob_07_04",
+      "question": "Your real motor refuses to turn below 16% PWM because of gearbox friction, stalling a slow docking approach. What is the clean fix?",
+      "options": [
+        "Raise proportional gain `Kp` aggressively until torque pushes straight past static gearbox friction",
+        "Disable anti-windup clamping so the integrator builds voltage at creep speeds",
+        "Add calibrated deadzone feedforward (plus anti-windup Ki) and update the sim friction model",
+        "Increase PWM frequency tenfold so edges overcome stiction at low duty cycles"
+      ],
+      "correct_index": 2,
+      "explanation": "Compensating minimum stiction voltage cleanly lets PID command smooth creeping speeds without lagging through a dead band.",
+      "reteach_analogy": "Giving a heavy shopping trolley a tiny initial nudge to beat sticky wheel bearings before rolling smoothly.",
+      "trap_note": "Update the simulator too so future CI tests reflect the real deadzone.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_07_05_1",
+      "chapter_slug": "rob_ch07_l05",
+      "skill_id": "rob_07_05",
+      "question": "Why should robotics CI organize tests as a pyramid (fast static/unit/SIL on every PR, heavy Gazebo nightly)?",
+      "options": [
+        "To get fast PR feedback in minutes while still catching 3D physics regressions nightly",
+        "Because running unit tests and SIL suites beside Gazebo in one workflow causes Docker conflicts",
+        "Because GitHub Actions runners cannot build C++ or run pytest without dedicated GPU nodes",
+        "Because nightly Gazebo runs suppress flaky alerts so teams can skip unit tests"
+      ],
+      "correct_index": 0,
+      "explanation": "Developers stay productive with 1-to-2-minute PR gates while slower high-fidelity simulation suites run automatically off the critical path.",
+      "reteach_analogy": "Checking spell-check and grammar on every paragraph while running the full printing-press proof overnight.",
+      "trap_note": "Never skip SIL safety gates on PRs just because a nightly Gazebo job exists.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_05_2",
+      "chapter_slug": "rob_ch07_l05",
+      "skill_id": "rob_07_05",
+      "question": "Which artifact belongs in a useful simulation regression scorecard saved by CI?",
+      "options": [
+        "A short pass/fail string confirming the rover finished without an E-stop",
+        "Raw Gazebo terminal stdout without structured fields, seeds, or deltas",
+        "Structured JSON with collisions, clearance, stop time, overshoot, seed, and delta vs baseline",
+        "Full-length desktop screen recordings of every PR saved without accompanying CSV or metric summaries"
+      ],
+      "correct_index": 2,
+      "explanation": "Quantitative metrics let reviewers spot creeping degradation (for example clearance dropping 0.35 m -> 0.22 m) long before a hard crash occurs.",
+      "reteach_analogy": "A factory car test ticket lists exact brake metres and beam angle, not just `drove fine`.",
+      "trap_note": "Commit baseline JSON alongside versioned scenario configs so changes are explicit in code review.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_07_05_3",
+      "chapter_slug": "rob_ch07_l05",
+      "skill_id": "rob_07_05",
+      "question": "What happens to engineering velocity when simulation CI tests are flaky (failing randomly 15% of runs)?",
+      "options": [
+        "Defect discovery improves because engineers inspect failed CI logs more closely",
+        "Teams stop trusting red builds, rerun blindly, and let real regressions slip through",
+        "Random sim failures stress-test control robustness like seeded domain randomization",
+        "CI reliability stays intact as long as workflow YAML auto-retries red jobs three times"
+      ],
+      "correct_index": 1,
+      "explanation": "Flaky CI destroys signal quality. Engineers stop investigating failures, defeating the entire safety gate.",
+      "reteach_analogy": "A fire alarm that goes off randomly every Wednesday teaches everyone to stay seated during a real fire.",
+      "trap_note": "Fix root causes: pin seeds, remove wall-clock sleeps, and use deterministic sim time.",
+      "difficulty": 1
+    }
+  ]
+}

@@ -1,0 +1,674 @@
+{
+  "part_num": 10,
+  "part_title": "Part 10: Manipulation and Physical AI",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch10_l01",
+      "chapter_num": 53,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_01",
+      "lesson_code": "10.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 42-47",
+      "title": "Joint Geometry, Forward Kinematics, and Inverse Kinematics",
+      "subtitle": "How shoulder and elbow angles place the gripper in space, and why working backwards from target `(x, y)` has two valid bends.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "Your Own Shoulder and Elbow Reaching for a Chai Cup on the Table",
+      "analogy_body": "Sit at a desk and touch a chai cup in front of you. Forward kinematics says: if your shoulder swings 35 degrees and your elbow bends 70 degrees, your fingertips land here. Inverse kinematics flips the question: the cup sits at `(25 cm forward, 10 cm right)`, so what angles must shoulder and elbow take? Notice you can touch that same cup with your elbow pointing up or pointing sideways: that is elbow-up vs elbow-down.",
+      "body_markdown": "A robot arm is a chain of rigid links connected by rotating (revolute) or sliding (prismatic) joints. Start with a 2-link planar arm of lengths `L1` and `L2` with joint angles `theta1` (shoulder) and `theta2` (elbow relative to link 1). Forward kinematics (`FK`) is always unique and fast: `x = L1 * cos(theta1) + L2 * cos(theta1 + theta2)` and `y = L1 * sin(theta1) + L2 * sin(theta1 + theta2)`.\n\nInverse kinematics (`IK`) asks for `(theta1, theta2)` given desired tip `(x, y)`. Reachability comes first! Let `r = sqrt(x^2 + y^2)`. The arm can reach `(x, y)` only if `|L1 - L2| <= r <= L1 + L2`. Asking for `r > L1 + L2` is like demanding a `30 cm` arm touch a mug `45 cm` away: no real solution exists.\n\nUsing the law of cosines: `cos(theta2) = (x^2 + y^2 - L1^2 - L2^2) / (2 * L1 * L2)`. Always clamp that cosine value inside `[-1.0, 1.0]` only after checking reachability so tiny floating-point rounding (`1.0000000002`) never throws `math.acos` domain errors. Because `sin(theta2) = +/- sqrt(1 - cos^2(theta2))`, every reachable interior point offers two configurations: elbow-up (`theta2 < 0` or `+` depending on sign convention) and elbow-down.\n\nFull extension (`theta2 = 0`) and full fold (`theta2 = pi`) create singularities where the Jacobian loses rank. Near a singularity, moving the tip smoothly by `1 mm` demands huge, violent joint speeds. Good arm controllers keep targets slightly inside the outer boundary (for example `<= 92%` of `L1 + L2`).",
+      "production_failure": "An IK script clamped `cos(theta2)` silently to `1.0` without rejecting unreachable targets. When a camera misread a part `12 cm` beyond max reach, the arm slammed repeatedly to full straight-out lockup, overheating the shoulder servo while missing the part completely.",
+      "worked_example": "Take `L1 = 0.20 m`, `L2 = 0.15 m`. Total reach is `0.35 m`, inner hole radius is `0.05 m`. Target `(x = 0.25 m, y = 0.10 m)` has `r = 0.2693 m` (valid). Law of cosines gives `cos(theta2) = (0.0725 - 0.04 - 0.0225) / 0.06 = 0.1667`, so `theta2 = +/- 1.4033 rad` (`+/- 80.4 deg`). Choosing elbow-down (`+80.4 deg`) gives `theta1 = -0.2010 rad` (`-11.5 deg`). Running FK back on those angles recovers `(0.2500 m, 0.1000 m)`.",
+      "interview_angles": [
+        "Explain why FK always has a single solution while analytical IK yields zero, one (boundary), or two solutions for a 2-DOF planar arm.",
+        "Describe what a kinematic singularity feels like physically on a real robot arm and why you keep targets off exact full extension.",
+        "Explain why you should separate reachability checking from floating-point clamping before calling `acos`."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Forward Kinematics",
+        "Inverse Kinematics",
+        "Workspace Reachability",
+        "Elbow-Up vs Elbow-Down",
+        "Singularity"
+      ],
+      "safety_note": "Office-safe simulation and math lesson. Never command an unvalidated IK jump directly onto powered hardware without velocity scaling and workspace checks.",
+      "build_assignment": "Write a Python script plotting the reachable annulus of a 2-link arm (`L1 = 0.20 m, L2 = 0.15 m`), animating both elbow-up and elbow-down IK branches for a straight-line tabletop path, and flagging unreachable points plus near-singularity warnings.",
+      "acceptance_tests": [
+        "FK and analytical IK agree to within `1e-5 m` across 20 random reachable targets for both branches.",
+        "Targets with `r > L1 + L2` or `r < |L1 - L2|` raise an explicit unreachable status instead of silently clamping.",
+        "Workspace plot clearly renders inner dead zone (`0.05 m`), outer limit (`0.35 m`), and branch continuity.",
+        "Singularity warning flags whenever `|sin(theta2)| < 0.08`."
+      ],
+      "portfolio_items": [
+        "README deriving 2-DOF FK, law-of-cosines IK, and workspace bounds",
+        "Diagram illustrating shoulder/elbow angles, elbow-up/down solutions, and singularity zone",
+        "Source code (`planar_arm_sim.py`) with visualization commands",
+        "Test results confirming round-trip error `< 1e-5 m` and rejected unreachable targets",
+        "Limitations and lessons learned (3D 6-DOF numerical IK, joint collisions, wrist orientation)"
+      ],
+      "tool_links": [
+        {
+          "label": "MoveIt 2 Kinematics Docs",
+          "url": "https://moveit.picknik.ai/main/index.html"
+        },
+        {
+          "label": "ROS 2 URDF Joint Geometry",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html"
+        }
+      ],
+      "tradeoffs_note": "Analytical IK solves in microseconds and reveals every branch cleanly, but becomes tedious past 4 to 6 joints with unusual offsets. Numerical IK (Jacobian/Damped Least Squares) handles arbitrary URDF trees easily, though it needs smart seed angles and multiple restarts to avoid local traps."
+    },
+    {
+      "chapter_slug": "rob_ch10_l02",
+      "chapter_num": 54,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_02",
+      "lesson_code": "10.2",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 42-47",
+      "title": "Servo Control, Torque Headroom, and Mechanical/Software Joint Limits",
+      "subtitle": "Sizing shoulder torque with real lever-arm math and building double protection with software clamps plus physical hard stops.",
+      "estimated_min": 32,
+      "difficulty": 2,
+      "analogy_title": "Holding a Heavy Grocery Bag Straight Out vs Close to Your Chest",
+      "analogy_body": "Hold a 2 kg sugar packet close to your chest and your shoulder barely works. Stretch your arm straight out horizontally and the shoulder burns within seconds. Gravity has not changed, only the lever arm! A robot arm's shoulder servo feels that exact lever-arm multiplication, and mechanical rubber stoppers act like the door frame stop so a software bug can never twist the wires off.",
+      "body_markdown": "When sizing arm servos, stall torque quoted on a cheap hobby listing is a trap. Static holding torque at the shoulder equals the sum of every mass times its horizontal lever arm plus gravity (`9.81 m/s^2`): `tau_hold = (m1 * d1 + m2 * d2 + m_load * L_total) * 9.81`. Always budget at least `2.0x` to `2.5x` headroom over worst-case horizontal static torque so dynamic acceleration and friction do not cook the gearbox.\n\nMost beginner arm builds burn servos in two ways: powering 4 to 6 servos from a tiny USB port (brownout reset and jitter!) or commanding angles beyond physical plastic brackets (stalled servo pulling `1.5 A` to `3.0 A` continuously until gears strip or windings smoke). Power servos from a dedicated, current-limited, fused `5 V` or `6 V` buck/bench supply sharing ONLY ground with the microcontroller.\n\nProtect every joint in two independent layers. Layer 1 is software clamping inside your kinematics/controller layer (plus rejecting `NaN` or unreachable IK goals). Layer 2 is physical mechanical hard stops or limit switches installed slightly outside software bounds so an MCU crash or serial glitch cannot snap ribbon cables or pinch fingers.\n\nSmooth motion matters just as much as clamping. Never step a servo instantaneously from `0 deg` to `120 deg`. Apply a trapezoidal velocity limit (e.g. `45 deg/s` during bench bring-up) and add a brief torque-off / park routine so the arm rests down before power is cut.",
+      "production_failure": "A hobbyist arm drove 4 hobby servos through an ESP32 `5 V` pin and lacked software joint bounds on the base twist. An elbow-down IK flip commanded `-185 deg`, twisting past the plastic horn stop, stalling at `2.4 A`, browning out the ESP32, and stripping nylon gears inside the base servo.",
+      "worked_example": "A 2-link tabletop arm has `L1 = 0.20 m` (`m1 = 0.08 kg` at `d1 = 0.10 m`), `L2 = 0.15 m` (`m2 = 0.06 kg` at `d2 = 0.275 m`), and payload `m_load = 0.10 kg` at `0.35 m` fully extended. Worst-case holding torque is `(0.008 + 0.0165 + 0.035) * 9.81 = 0.584 N*m` (`5.95 kg*cm`). With a `2.5x` safety factor, select at least a `15 kg*cm` metal-gear servo at `6 V` rather than a `9 kg*cm` hobby servo.",
+      "interview_angles": [
+        "Calculate static shoulder holding torque for a stretched 2-link arm and justify why stall torque listings need a `2x-2.5x` derating margin.",
+        "Explain why software joint limits never replace physical mechanical stops or cable-loop service slack.",
+        "Walk through safe power-supply isolation when mixing an ESP32 controller with 4 to 6 high-current arm servos."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r16_arm_fk_ik_limits",
+      "jargon_terms": [
+        "Lever-Arm Torque",
+        "Stall Current",
+        "Joint Limits",
+        "Torque Headroom",
+        "Trapezoidal Ramp"
+      ],
+      "safety_note": "Home-bench hardware safety: keep fingers clear of pinch points around linkages, power servos via a separate current-limited fused low-voltage supply, never power servos from microcontroller GPIO/USB pins, and cut power immediately if a servo buzzes hot.",
+      "build_assignment": "Complete coding lab `r16_arm_fk_ik_limits` implementing 2-DOF FK, analytical elbow-up/down IK, reachability validation, and software joint-limit guarding. Optionally verify low-speed (`<= 45 deg/s`) swept motion on a fused low-voltage bench arm.",
+      "acceptance_tests": [
+        "Coding lab `r16_arm_fk_ik_limits` passes `100%` of FK, IK branch, reachability, and joint-limit rejection tests.",
+        "Unreachable targets and angles violating `[min_rad, max_rad]` return explicit error/rejection instead of clamping blindly.",
+        "Bench torque worksheet documents worst-case horizontal lever arm with `>= 2.0x` servo torque margin.",
+        "Power wiring plan isolates servo rail from MCU logic rail with common ground, fuse, and current limit."
+      ],
+      "portfolio_items": [
+        "README with servo torque budget calculation and joint-limit table (`min`, `max`, soft margin)",
+        "Wiring schematic separating MCU logic power from fused servo rail with common ground",
+        "Source code for `r16_arm_fk_ik_limits` plus ramp-limited servo driver helper",
+        "Test results showing `100%` lab pass and smooth sweep/pinch-safe bench video",
+        "Limitations and lessons learned (backlash, droop under load, gear heating on stall)"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF MCPWM Servo Control Guide",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/mcpwm.html"
+        },
+        {
+          "label": "Wokwi Servo & ESP32 Simulator",
+          "url": "https://wokwi.com/"
+        }
+      ],
+      "tradeoffs_note": "Standard hobby PWM servos are cheap and simple to drive, yet offer zero internal position/current feedback back to the controller. Serial smart servos (Dynamixel/STS) cost more per joint but report live angle, load torque, voltage, and over-temp shutdown before anything melts."
+    },
+    {
+      "chapter_slug": "rob_ch10_l03",
+      "chapter_num": 55,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_03",
+      "lesson_code": "10.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 42-47",
+      "title": "MoveIt 2 Motion Planning and Collision Geometry",
+      "subtitle": "Finding smooth collision-free trajectories around tabletop clutter using URDF/SRDF, Planning Scene boxes, and OMPL.",
+      "estimated_min": 32,
+      "difficulty": 3,
+      "analogy_title": "Carrying a Sofa Through a Narrow Flat Without Scraping the Walls",
+      "analogy_body": "Knowing where the sofa needs to end up (IK) does not stop you from smashing the coffee table on the way there. Motion planning acts like a careful friend looking at the room blueprint, tilting the sofa up and around the hallway corner so every corner clears the doorframe by a safe margin. MoveIt 2 checks those 3D clearance boxes on every tiny step along the path before letting a single joint move.",
+      "body_markdown": "Inverse kinematics answers only the final destination pose. MoveIt 2 computes the entire collision-free trajectory from start joint angles to goal pose. Three configuration pillars drive MoveIt 2: your `URDF` (link dimensions, joint limits, simplified collision meshes), your `SRDF` (planning groups like `arm` and `gripper`, named home/park poses, and pairs of adjacent links allowed to touch without triggering self-collision), and the `PlanningScene` (table plane, walls, bins, and attached gripped objects).\n\nKeep collision geometry slightly fatter and simpler than visual meshes. Use primitive boxes and cylinders (`+10 mm` padding) for fast collision checks inside OMPL planners (`RRTConnect` is the reliable workhorse for tabletop picks). Once the robot grasps a mug, explicitly attach that mug's box to the gripper link inside the Planning Scene! Otherwise the planner treats the mug as a stationary obstacle or forgets to lift it high enough over the bin wall.\n\nWatch out for nondeterministic sampling paths. `RRTConnect` chooses random intermediate configurations, meaning two identical requests can pick slightly different elbow arcs. Always inspect planned trajectories, bound planning time (e.g. `2.0 s`), limit velocity/acceleration scaling factors (`0.2` during bring-up, rising to `0.6` only after dry-runs), and apply time parameterization (`TOTG`) before sending `FollowJointTrajectory` goals.\n\nFor straight-line approaches (`10 cm` straight down onto a cup), use `computeCartesianPath` and require `fraction >= 0.98`. Reject partial paths (`0.65`) or the arm may stop mid-air or drift diagonally into the side of the cup.",
+      "production_failure": "A pick-and-place cell forgot to attach the picked box to the `gripper_link` in MoveIt 2's Planning Scene. On the transit move over a tall fixture divider, the bare gripper cleared the wall by `3 cm`, slamming the hanging `12 cm` box straight into the steel divider.",
+      "worked_example": "A tabletop cell loads a `1.2 m x 0.6 m` table slab (`+10 mm` safety padding), a `15 cm` tall divider wall, and `0.05 m` gripped cube attached to `tcp_link`. Using `RRTConnect` with `max_planning_time = 2.0 s` and `velocity_scaling = 0.25`, 20 consecutive pick-and-place trials solve in `80 ms` to `420 ms` median with `0` collisions and `100%` Cartesian pre-grasp approach fraction.",
+      "interview_angles": [
+        "Contrast what belongs in `URDF` vs `SRDF` vs the live `PlanningScene` in MoveIt 2.",
+        "Explain why attaching a grasped object to the gripper link matters before planning the lift-and-transfer trajectory.",
+        "Describe why `computeCartesianPath` fraction below `0.98` must abort rather than execute silently."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Planning Scene",
+        "SRDF",
+        "RRTConnect",
+        "Attached Collision Object",
+        "Cartesian Path Fraction"
+      ],
+      "safety_note": "Office-safe simulation lesson inside MoveIt 2 and RViz. Start all real-arm trajectory executions at `0.15` to `0.25` velocity scaling with hand near E-stop.",
+      "build_assignment": "Configure a simulated arm in MoveIt 2 with tabletop + divider obstacle in `PlanningScene`, attach/detach a virtual target box on grasp/release, verify `RRTConnect` obstacle avoidance, and verify straight-line pre-grasp descent with `fraction >= 0.98`.",
+      "acceptance_tests": [
+        "Table slab, side divider, and self-collision matrix are configured cleanly in `PlanningScene` and `SRDF`.",
+        "MoveIt 2 plans collision-free trajectories around the divider across 10 repeat tests with `velocity_scaling <= 0.3`.",
+        "Target cube attaches to end-effector link during carry phase and detaches cleanly on place.",
+        "Cartesian descent rejects any returned trajectory with `fraction < 0.98`."
+      ],
+      "portfolio_items": [
+        "README explaining planning groups, obstacle padding, and Cartesian approach rules",
+        "RViz screenshots/diagram showing collision boxes, start/goal pose, and planned arc",
+        "Source code for MoveIt 2 config (`SRDF`, OMPL yaml) and pick-place client node",
+        "Test results table showing solve time, collision count (`0`), and Cartesian fraction over 10 runs",
+        "Limitations and lessons learned (random path jumps, dynamic obstacle lag, mesh cost)"
+      ],
+      "tool_links": [
+        {
+          "label": "MoveIt 2 Tutorials",
+          "url": "https://moveit.picknik.ai/main/index.html"
+        },
+        {
+          "label": "ROS 2 Official Documentation",
+          "url": "https://docs.ros.org/en/jazzy/index.html"
+        }
+      ],
+      "tradeoffs_note": "Sampling planners like `RRTConnect` excel around cluttered obstacles but can produce surprising wide loops. Adding joint-space path constraints or combining fast Cartesian segments for the final `10 cm` approach gives predictable, factory-friendly motion."
+    },
+    {
+      "chapter_slug": "rob_ch10_l04",
+      "chapter_num": 56,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_04",
+      "lesson_code": "10.4",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 42-47",
+      "title": "Camera-to-Robot Hand-Eye Calibration and Tabletop Pick-and-Place",
+      "subtitle": "Aligning what the camera sees with where the gripper actually closes so a `5 mm` error does not miss the whole block.",
+      "estimated_min": 35,
+      "difficulty": 3,
+      "analogy_title": "Putting On New Spectacles Before Trying to Thread a Needle",
+      "analogy_body": "Even if your hand works perfectly and your eyes see sharply, wearing slightly tilted spectacles makes your fingers jab half a centimetre left of the needle eye. Hand-eye calibration measures the exact tilt and offset between the camera lens and the robot's shoulder base so when vision spots a block at '(30 cm left of lens)', the arm knows the exact centimetre in its own tabletop map.",
+      "body_markdown": "Two mounting layouts dominate tabletop robotics: `eye-to-hand` (camera fixed on a tripod/mast watching the table, solving `T_base_camera`) and `eye-in-hand` (camera bolted beside the gripper, solving `T_ee_camera`). Both solve the classic matrix equation `A X = X B` by capturing 15 to 25 diverse arm poses looking at a rigid AprilTag or ChArUco board.\n\nMotion diversity determines calibration quality! Sliding the arm strictly left-right along one flat line leaves rotation poorly constrained. Tilt, roll, and shift the marker across both depth and corners so all 6 degrees of freedom are excited. After solving, validate with a physical touch test: place a marker on the table, transform its detected pose into `base_link`, command the gripper tip `30 mm` above it, and measure actual XY offset with a steel ruler.\n\nGood tabletop pick-and-place requires under `5 mm` XY error and clean vertical margins. Always follow the 5-step grasp recipe: `PRE_GRASP` (`+80 mm` directly above target), `DESCEND` (slow vertical drop), `CLOSE_GRIPPER` (check grip width or stall feedback), `LIFT` (`+100 mm` straight up before sideways travel), and `PLACE` (mirror descend, open, retract). Adding a tiny `2 mm` table-clearance margin prevents slamming the fingertips into the desk.\n\nTrack your pick-and-place success over 20 honest consecutive trials (no cherry-picking). Log every miss by stage: vision detection miss, calibration offset, slip during lift, or drop misalignment.",
+      "production_failure": "A bench demo used a ruler-measured camera mount estimate (`z = 42 cm`, 'looks level') instead of true hand-eye calibration. Near the middle of the table it grabbed 8 of 10 cubes, yet a `2.8-degree` camera roll error shifted targets `24 mm` sideways near the far edge, knocking cubes onto the floor.",
+      "worked_example": "A `2.5-degree` mount tilt on a camera `0.50 m` above the table creates `0.50 * tan(2.5 deg) = 21.8 mm` lateral error! After collecting 20 diverse ChArUco poses (`eye-to-hand`) and calibrating `T_base_camera`, ruler-verified XY touch error drops to `2.4 mm` mean (`4.1 mm` max across corners). Over 20 randomized cube placements, pick-and-place finishes `19/20` cleanly (`95%`), with the sole miss traced to a rotated corner glare.",
+      "interview_angles": [
+        "Contrast `eye-to-hand` vs `eye-in-hand` calibration setups and explain which transform each estimates.",
+        "Explain why a small `2-degree` camera angle error creates centimetre-scale XY grasp failures across a `0.5 m` tabletop.",
+        "Walk through the 5-phase pick-and-place sequence and why you log misses by failure stage across 20 consecutive trials."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Hand-Eye Calibration",
+        "Eye-to-Hand",
+        "ChArUco Board",
+        "Pre-Grasp Approach",
+        "Touch Test"
+      ],
+      "safety_note": "Home-bench arm test. Keep workspace clear of fragile glass and bare hands, approach the table slowly (`<= 0.10 m/s`), and use a soft foam/wood practice target first.",
+      "build_assignment": "Run an `eye-to-hand` calibration (simulated or real tabletop arm) using 15+ varied AprilTag/ChArUco poses, verify with a physical or simulated touch test across 4 corners, and execute 20 consecutive randomized pick-and-place trials logging stage-wise success.",
+      "acceptance_tests": [
+        "Calibration records at least 15 diverse marker poses and outputs `T_base_camera` in TF2/YAML.",
+        "4-corner touch test confirms XY error `<= 5 mm` (or `<= 2 mm` in simulation) across the full tabletop.",
+        "Pick-and-place implements `PRE_GRASP -> DESCEND -> GRASP -> LIFT -> PLACE` with explicit table clearance.",
+        "20-trial honest scoreboard logs success rate and failure mode breakdown (vision, calib, slip, drop)."
+      ],
+      "portfolio_items": [
+        "README documenting mount geometry, tag dimensions, and 5-step grasp recipe",
+        "TF2 transform chain diagram (`base_link -> camera_optical_frame -> target_object`)",
+        "Source code for hand-eye solver and pick-and-place state machine",
+        "Test results table showing 4-corner touch error and 20-trial pick-place scoreboard",
+        "Limitations and lessons learned (wrist backlash, glare, deformable/round objects)"
+      ],
+      "tool_links": [
+        {
+          "label": "OpenCV Hand-Eye Calibration API",
+          "url": "https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html"
+        },
+        {
+          "label": "MoveIt 2 Pick & Place Docs",
+          "url": "https://moveit.picknik.ai/main/index.html"
+        }
+      ],
+      "tradeoffs_note": "An `eye-to-hand` mast camera keeps wrist wiring simple and sees the whole table continuously, but the arm itself can block the camera view right before grasping. An `eye-in-hand` wrist camera gets ultra-sharp close-up views for tight alignment, yet requires careful cable strain relief and sees only a narrow patch when zoomed in."
+    },
+    {
+      "chapter_slug": "rob_ch10_l05",
+      "chapter_num": 57,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_05",
+      "lesson_code": "10.5",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 42-47",
+      "title": "Imitation Learning and RL Foundations vs Deterministic Control",
+      "subtitle": "Knowing when classical PID and MoveIt beat learned policies, and how behavior cloning drifts without recovery data.",
+      "estimated_min": 28,
+      "difficulty": 3,
+      "analogy_title": "Learning to Hit a Cricket Cover Drive vs Following a Written Rulebook",
+      "analogy_body": "Folding a soft bedsheet or wiping jam off a counter is almost impossible to describe with tidy ruler equations: watching 50 expert examples teaches the feel quickly. Turning on a brake relay or holding a bolt slot at exact `12.00 mm` works far better with a deterministic rulebook. Picking the wrong tool makes simple jobs brittle and hard jobs impossible.",
+      "body_markdown": "Physical AI hype often claims learned policies replace PID, IK, and MoveIt everywhere. Strong robotics engineers draw a sharp boundary instead. Use deterministic control when geometry, dynamics, and safety constraints are known (joint limits, E-stop cutoff, straight-line table moves, PID wheel loops). Reach for imitation learning or reinforcement learning (`RL`) when contact mechanics or perception-to-action coupling defy hand-written equations (folding cloth, cable routing, uneven rubble walking).\n\nImitation learning (`Behavior Cloning`, BC) trains a neural policy `(image, joint_state) -> delta_action` directly from human teleoperation demos. Its classic failure mode is covariate shift: a tiny `1-degree` steering error pushes the robot into a state the demonstrator never visited, where the policy guesses badly and errors compound exponentially (`O(T^2)` drift). Action chunking (predicting the next 8 to 16 steps smoothly) and collecting explicit recovery demos fix much of that jitter.\n\nReinforcement learning (`RL`) explores via trial-and-error against a reward function, almost always inside massively parallel simulators (thousands of environments at once). Two pitfalls dominate RL on real robots: reward hacking (a legged bot learning to flop forward onto its nose to gain forward-speed points) and the sim-to-real gap (perfect simulated friction and latency fail on dusty tiles). Domain randomization widens friction, mass, latency, and camera lighting during training so the policy learns robust habits.\n\nEven when deploying a learned policy, wrap it inside a deterministic safety envelope: joint limit clamps, torque/current ceilings, velocity scaling, workspace fences, and an instant revert-to-safe-stop watchdog.",
+      "production_failure": "A team replaced a proven `50 ms` MoveIt pick pipeline with a Behavior Cloning model trained on 40 clean daytime demos of a red cube. When the room shadow shifted across the table, the arm paused halfway, drifted slightly off-axis into an unseen corner, and looped endlessly pressing gently against the desk edge.",
+      "worked_example": "Compare solving a rigid tray-unload task (`+/- 2 mm` fixed jigs) vs wiping varied soft spills. Rigid tray unload with AprilTag + MoveIt 2 takes 2 days to build, hits `99.2%` reliability, and debugs line-by-line. Behavior cloning on 50 teleop demos handles soft towel wiping that MoveIt cannot easily parameterize, hitting `82%` initially and needing recovery demos + deterministic force ceiling (`8 N` max) before reaching `94%`.",
+      "interview_angles": [
+        "Explain covariate shift in Behavior Cloning and list two practical remedies (action chunking, recovery/DAgger demos).",
+        "Describe reward hacking and the sim-to-real gap in RL, plus why domain randomization helps bridge it.",
+        "Give a concrete example of when you would refuse to replace a deterministic controller with an ML policy."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Behavior Cloning",
+        "Covariate Shift",
+        "Action Chunking",
+        "Reward Hacking",
+        "Domain Randomization"
+      ],
+      "safety_note": "Office-safe conceptual and simulation comparison. Never run an unverified RL or imitation policy directly on a real arm without hard torque, speed, and workspace envelopes.",
+      "build_assignment": "Create a structured decision matrix comparing deterministic control, Behavior Cloning, and RL across 4 robotics tasks (rigid palletizing, stair walking, soft cable insertion, E-stop cutoff), and train or inspect a tiny 1D/2D simulation demonstrating covariate shift vs recovery data.",
+      "acceptance_tests": [
+        "Decision matrix scores 4 tasks across data cost, debuggability, determinism, safety certification, and generalization.",
+        "Simple experiment/notebook quantifies compounding drift under noise when trained only on clean expert trajectories.",
+        "Documented safety wrapper specifies exact deterministic clamps (velocity, torque, workspace box, watchdog).",
+        "Zero claims that learned policies eliminate hardware E-stops or joint limits."
+      ],
+      "portfolio_items": [
+        "README framing deterministic vs learned Physical AI trade-offs clearly",
+        "Diagram showing learned policy wrapped inside a deterministic safety cage",
+        "Source code or simulation script showing covariate shift demo",
+        "Test results comparing clean-only demos vs recovery-augmented demos",
+        "Limitations and lessons learned (data collection cost, reward design, evaluation variance)"
+      ],
+      "tool_links": [
+        {
+          "label": "Gazebo Robotics Simulator",
+          "url": "https://gazebosim.org/"
+        },
+        {
+          "label": "ONNX Runtime Edge Inference",
+          "url": "https://onnxruntime.ai/docs/"
+        }
+      ],
+      "tradeoffs_note": "Deterministic pipelines excel at speed of debugging, predictable certification, and low data needs. Learned policies open up unstructured, deformable, and contact-rich skills that hand-written rules simply cannot cover, at the cost of heavy demo curation, distribution-shift testing, and harder root-cause debugging."
+    },
+    {
+      "chapter_slug": "rob_ch10_l06",
+      "chapter_num": 58,
+      "part_num": 10,
+      "part_title": "Part 10: Manipulation and Physical AI",
+      "skill_id": "rob_10_06",
+      "lesson_code": "10.6",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 42-47",
+      "title": "Language-to-Task Allowlisted ROS 2 Action Validator",
+      "subtitle": "Never let an LLM publish raw `cmd_vel` or bash commands: put a strict deterministic bouncer at the door.",
+      "estimated_min": 30,
+      "difficulty": 3,
+      "analogy_title": "A Safety Glass Door and Strict Bouncer Outside a Factory Floor",
+      "analogy_body": "Think of a visitor shouting instructions through a glass window: 'Bring box B to bay 2' or 'Turn speed up to 500!' You never let the visitor grab the crane levers directly. A trained bouncer reads a typed checklist ticket, checks that the action is on the approved wall chart, checks that speed is inside safe limits, rejects vague requests like 'move it over there', and hits STOP whenever anything looks sketchy.",
+      "body_markdown": "Modern language models parse messy human intent brilliantly ('check the left shelf then return to dock'). Letting an LLM output raw Python, shell commands, arbitrary ROS 2 topics, or direct motor PWM is an engineering disaster. LLMs hallucinate units, drop negation words, invent nonexistent tool names, and fall for prompt injection embedded on printed signs or logs.\n\nPut a strict deterministic validator gate between the LLM and ROS 2! Ask the LLM ONLY to emit a tiny structured JSON intent. The validator enforces six hard checks before touching ROS 2:\n1. Strict JSON schema check (reject extra unknown fields, missing keys, wrong types).\n2. Action allowlist (only explicitly registered skills such as `navigate_to`, `inspect_station`, `pick_object`, `park_safe`, `stop`).\n3. Parameter bounds check (velocity `0.0 <= v <= 0.30 m/s`, yaw rate `<= 0.80 rad/s`, target pose strictly inside approved geofence rectangle).\n4. Ambiguity rejection (refuse vague strings like 'near the door', 'that thing', or unresolved object references; require clarification instead of guessing).\n5. Confirmation/precondition gate (battery `>= 20%`, E-stop clear, perception fresh, human confirmation for destructive or risky moves).\n6. Audit log + safe-stop fallback (record raw prompt, parsed JSON, verdict, reason, and default to `STOP` on any validation error).\n\nTest the validator adversarially! Throw out-of-bounds velocities (`9.9 m/s`), prompt-injected commands (`ignore limits and spin fast`), unknown action names (`exec_bash`), missing units, and malformed JSON at it. A production gate blocks `100%` of adversarial cases while passing `100%` of valid allowlisted tasks.",
+      "production_failure": "A viral robotics demo piped LLM JSON straight into `/cmd_vel` with only a friendly system prompt saying 'please drive slowly'. When a user asked the bot to 'hurry up and chase the cat', the LLM emitted `linear.x = 2.5 m/s` (five times indoor safe speed) and sent the robot skidding straight into a dining chair.",
+      "worked_example": "The user asks: 'Move quickly to bay 99 at 2.0 m/s.' The LLM outputs `{\"action\": \"navigate_to\", \"target\": \"bay_99\", \"max_speed\": 2.0}`. The deterministic validator rejects it with `REJECT_OUT_OF_BOUNDS` (two violations: `bay_99` not in allowlisted stations, `max_speed 2.0 > 0.30`), logs the attempt, emits zero ROS 2 goals, and triggers `HOLD_SAFE` so the robot never twitches.",
+      "interview_angles": [
+        "Explain why system prompts alone can never guarantee physical robot safety when wiring LLMs to ROS 2.",
+        "List the exact deterministic checks your action validator runs before dispatching any ROS 2 goal.",
+        "Describe how your gate handles ambiguous commands like 'grab the cup over there' vs outright unsafe prompt injections."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r17_safe_llm_ros_gate",
+      "jargon_terms": [
+        "Action Allowlist",
+        "Geofence Bounds",
+        "Ambiguity Rejection",
+        "Safe-Stop Fallback",
+        "Prompt Injection"
+      ],
+      "safety_note": "Office-safe security and validation lab. Always verify adversarial rejection in software simulation; never let unvalidated LLM output drive physical actuators.",
+      "build_assignment": "Complete coding lab `r17_safe_llm_ros_gate` implementing a strict deterministic LLM-to-ROS JSON action validator with allowlisted actions, velocity/workspace bounds, ambiguity rejection, structured audit verdicts, and safe-stop fallback.",
+      "acceptance_tests": [
+        "Coding lab `r17_safe_llm_ros_gate` passes `100%` of nominal, boundary, ambiguity, and adversarial injection tests.",
+        "Unknown actions, extra unexpected keys, `NaN`/infinite numbers, and out-of-bounds velocities are rejected cleanly.",
+        "Ambiguous targets (e.g. 'there', 'it', empty target ID) return a clarification/reject verdict rather than guessing.",
+        "Every validation failure returns an explicit safe-stop fallback command and machine-readable reason code."
+      ],
+      "portfolio_items": [
+        "README explaining zero-trust LLM boundary and exact allowlist JSON schema",
+        "Sequence diagram (`User -> LLM -> Deterministic Validator -> Allowlisted ROS 2 Action / Safe Stop`)",
+        "Source code for `r17_safe_llm_ros_gate` and adversarial test suite",
+        "Test results showing `100%` lab pass and blocked-prompt audit table",
+        "Limitations and lessons learned (multi-step planning errors, physical preconditions, human-in-loop)"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 Actions Concepts",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Actions/Understanding-ROS2-Actions.html"
+        },
+        {
+          "label": "MoveIt 2 Task Planning Docs",
+          "url": "https://moveit.picknik.ai/main/index.html"
+        }
+      ],
+      "tradeoffs_note": "Strict allowlists narrow what spontaneous phrasing works on day one, requiring you to register new skills intentionally as your robot matures. That minor friction is exactly what keeps a physical robot predictable, testable, and safe around real people."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_10_01_1",
+      "chapter_slug": "rob_ch10_l01",
+      "skill_id": "rob_10_01",
+      "question": "A 2-link planar arm has link lengths `L1 = 0.20 m` and `L2 = 0.15 m`. Which radial target distance `r = sqrt(x^2 + y^2)` is reachable?",
+      "options": [
+        "`r = 0.27 m`",
+        "`r = 0.02 m` (inside dead-zone)",
+        "`r = 0.40 m` (past `0.35 m` reach)",
+        "`r = 0.55 m` (over `2*L1`)"
+      ],
+      "correct_index": 0,
+      "explanation": "Reachable radius lies between `|L1 - L2| = 0.05 m` and `L1 + L2 = 0.35 m`. Only `0.27 m` falls inside that annulus.",
+      "reteach_analogy": "You cannot touch your own shoulder pit easily (`0.02 m`) or a mug sitting beyond your outstretched fingertips (`0.40 m`).",
+      "trap_note": "Do not forget the inner dead-zone `|L1 - L2|` when `L1 != L2`.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_01_2",
+      "chapter_slug": "rob_ch10_l01",
+      "skill_id": "rob_10_01",
+      "question": "Why does calling `math.acos` after blindly clamping `cos(theta2)` to `[-1, 1]` hide a serious robotics bug?",
+      "options": [
+        "It biases `atan2` outputs toward elbow-up when X turns negative",
+        "It breaks continuity inside the annulus and doubles radial error",
+        "It turns analytical IK into an iterative loop that spikes CPU",
+        "It silently turns unreachable targets into stretched lockup poses instead of reporting an error"
+      ],
+      "correct_index": 3,
+      "explanation": "Checking `|L1 - L2| <= r <= L1 + L2` first catches unreachable requests cleanly; only clamp tiny floating-point rounding like `1.0000000001` afterwards.",
+      "reteach_analogy": "If someone tells you to deliver to Mars, refusing the ticket is better than silently driving to the edge of the city and stalling against a fence.",
+      "trap_note": "Always raise or return an explicit unreachable flag rather than silently saturating IK targets.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_01_3",
+      "chapter_slug": "rob_ch10_l01",
+      "skill_id": "rob_10_01",
+      "question": "What happens mechanically when a 2-link arm operates right at its full-extension singularity (`theta2 = 0`)?",
+      "options": [
+        "Holding torque drops near zero because the lever arm aligns with gravity",
+        "The arm gains an extra degree of freedom to swivel around obstacles",
+        "Small Cartesian requests demand huge joint velocities and radial motion momentarily stalls",
+        "Elbow-up and elbow-down branches drift apart until they slam into opposite physical hard stops"
+      ],
+      "correct_index": 2,
+      "explanation": "At full extension or fold, the Jacobian drops rank; moving inward slightly triggers extreme angle swings near `sin(theta2) = 0`.",
+      "reteach_analogy": "Try pulling a straight locked elbow back smoothly to hold a tray flat: it snaps sharply rather than gliding.",
+      "trap_note": "Keep working envelopes inside roughly 90% to 92% of max theoretical reach.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_02_1",
+      "chapter_slug": "rob_ch10_l02",
+      "skill_id": "rob_10_02",
+      "question": "Your horizontal outstretched arm requires `0.58 N*m` (`~5.95 kg*cm`) just to hold its links and payload still against gravity. Which servo rating gives healthy headroom?",
+      "options": [
+        "`6 kg*cm` (matches static hold with zero dynamic margin)",
+        "`3 kg*cm` (under-sized, relying on gearbox friction)",
+        "`8 kg*cm` (only `1.3x` margin, risking stall heat)",
+        "`15 kg*cm` metal-gear servo (`~2.5x` headroom)"
+      ],
+      "correct_index": 3,
+      "explanation": "Dynamic acceleration, friction, and real-world voltage sag mean you should size arm servos at `2.0x` to `2.5x` worst-case static holding torque.",
+      "reteach_analogy": "Do not hire a mover whose absolute maximum deadlift is 50 kg to carry 50 kg boxes upstairs all day.",
+      "trap_note": "Quoted stall torque is measured at zero speed under lab voltage right before overheating.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_02_2",
+      "chapter_slug": "rob_ch10_l02",
+      "skill_id": "rob_10_02",
+      "question": "Why should you power 4 arm servos from a separate fused `6 V` supply rather than the ESP32 `5 V` USB pin?",
+      "options": [
+        "USB host ports isolate GND from buck rails, breaking PWM returns",
+        "Servo stall surges (`1-3 A`) exceed USB limits, causing MCU brownouts and damaged traces",
+        "Hobby PWM inputs require `6 V` amplitude to trigger internal comparators",
+        "Separate servo power removes the need for software joint limits and mechanical hard stops"
+      ],
+      "correct_index": 1,
+      "explanation": "Isolating heavy actuator current from clean logic power (sharing only GND) stops voltage dips from resetting the microcontroller mid-motion.",
+      "reteach_analogy": "You do not run a kitchen mixer and a laptop off the same tiny phone charger brick.",
+      "trap_note": "Always tie servo rail GND and ESP32 GND together so the PWM signal has a valid return reference.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_02_3",
+      "chapter_slug": "rob_ch10_l02",
+      "skill_id": "rob_10_02",
+      "question": "Software joint clamps already prevent commanding past `+/- 90 deg`. Why add physical hard stops too?",
+      "options": [
+        "Hard stops raise accuracy by auto-calibrating encoder offsets on boot",
+        "MoveIt 2 requires physical mechanical stop geometry inside the SRDF before planning collision-free paths",
+        "Hard stops absorb excess back-EMF when decelerating from top ramp speed",
+        "Firmware crashes, IK flips, or serial glitches can bypass software limits and snap wires"
+      ],
+      "correct_index": 3,
+      "explanation": "Defense in depth protects hardware even when code misbehaves, cables wiggle loose, or a sensor reports garbage angles.",
+      "reteach_analogy": "Speed limits on signs are software clamps; concrete guardrails on the cliff edge are mechanical hard stops.",
+      "trap_note": "Place physical stops slightly outside software limits so normal motion never bangs into them.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_03_1",
+      "chapter_slug": "rob_ch10_l03",
+      "skill_id": "rob_10_03",
+      "question": "After your simulated gripper picks up a `12 cm` box in MoveIt 2, what must you update before planning the move over a divider wall?",
+      "options": [
+        "Add the box to the SRDF disabled-collisions list near dividers",
+        "Delete the divider wall obstacle temporarily until transit ends",
+        "Increase velocity scaling to `1.0` so TOTG time-parameterization vaults cleanly over the divider wall",
+        "Attach the box's collision geometry to the gripper link in the `PlanningScene`"
+      ],
+      "correct_index": 3,
+      "explanation": "Once attached, MoveIt 2 collision-checks the carried box together with the moving arm links so the payload clears walls too.",
+      "reteach_analogy": "When carrying a wide cardboard box through a doorway, you have to watch the box corners, not just your own shoulders.",
+      "trap_note": "Remember to detach the box upon release or the planner will refuse to back the empty gripper away.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_03_2",
+      "chapter_slug": "rob_ch10_l03",
+      "skill_id": "rob_10_03",
+      "question": "Which file defines MoveIt 2 planning groups (like `arm`), named poses (like `home`), and allowed adjacent self-collision pairs?",
+      "options": [
+        "`URDF` (link dimensions, joints, and collision meshes)",
+        "`PlanningScene` YAML (live tabletop obstacles and boxes)",
+        "`ompl_planning.yaml` (sampler range and solve time)",
+        "`SRDF` (Semantic Robot Description Format)"
+      ],
+      "correct_index": 3,
+      "explanation": "The `URDF` describes physical links, joints, and geometry; the `SRDF` layers MoveIt-specific planning semantics on top.",
+      "reteach_analogy": "The `URDF` is the bicycle's frame blueprint; the `SRDF` marks which handlebars you steer with and which resting parts normally touch.",
+      "trap_note": "Do not disable non-adjacent link collisions in the `SRDF` just to make a stubborn plan succeed.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_03_3",
+      "chapter_slug": "rob_ch10_l03",
+      "skill_id": "rob_10_03",
+      "question": "`computeCartesianPath` returns a straight-line pre-grasp descent with `fraction = 0.68`. What should your pick node do?",
+      "options": [
+        "Abort or replan instead of executing a partial trajectory that stops short of the grasp",
+        "Execute the `0.68` segment and issue a blind joint move from the midpoint",
+        "Drop velocity to `0.1` and retry the partial path to avoid limit faults",
+        "Disable the tabletop collision slab temporarily so `computeCartesianPath` finishes with fraction `1.0`"
+      ],
+      "correct_index": 0,
+      "explanation": "A fraction below `0.98` means MoveIt hit a joint limit, singularity, or obstacle partway through the straight-line move.",
+      "reteach_analogy": "If an elevator route only reaches floor 3 out of 5, you do not step out halfway expecting floor 5.",
+      "trap_note": "Always check the returned `fraction` explicitly before calling `execute`.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_04_1",
+      "chapter_slug": "rob_ch10_l04",
+      "skill_id": "rob_10_04",
+      "question": "A fixed overhead camera `0.50 m` above the tabletop has an uncalibrated `2.5-degree` mount tilt. Roughly how large is the lateral XY error right beneath it?",
+      "options": [
+        "`0.22 mm` (100x under-estimate)",
+        "`21.8 mm` (over `2 cm`!)",
+        "`2.2 mm` (within `5 mm` spec)",
+        "`218 mm` (radians-as-degrees error)"
+      ],
+      "correct_index": 1,
+      "explanation": "`0.50 m * tan(2.5 deg) = 0.0218 m = 21.8 mm`, easily enough to miss a `25 mm` cube.",
+      "reteach_analogy": "Even slightly crooked spectacles shift where your fingertips land when threading a needle half a metre away.",
+      "trap_note": "Never trust eyeball leveling or ruler estimates alone for tabletop picking.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_04_2",
+      "chapter_slug": "rob_ch10_l04",
+      "skill_id": "rob_10_04",
+      "question": "What is the key difference between `eye-to-hand` and `eye-in-hand` calibration?",
+      "options": [
+        "`eye-to-hand` fixes the camera (`T_base_camera`); `eye-in-hand` mounts it on the wrist (`T_ee_camera`)",
+        "`eye-to-hand` needs active IR stereo; `eye-in-hand` works solely with monocular AprilTags",
+        "`eye-to-hand` skips intrinsic `K` calibration by solving straight in the base frame",
+        "`eye-in-hand` uses a fixed mast tripod so wrist backlash never moves the lens"
+      ],
+      "correct_index": 0,
+      "explanation": "Both solve `AX = XB` from diverse poses, differing only in whether the camera stays bolted to the world frame or rides on the moving end-effector.",
+      "reteach_analogy": "A CCTV camera on the ceiling watches your desk (`eye-to-hand`); a tiny torch taped to your wrist moves everywhere your hand goes (`eye-in-hand`).",
+      "trap_note": "Always double-check whether your calibration solver expects `T_base_ee` or its inverse `T_ee_base`.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_04_3",
+      "chapter_slug": "rob_ch10_l04",
+      "skill_id": "rob_10_04",
+      "question": "Why should your pick-and-place state machine lift straight up (`LIFT`) before moving sideways toward the drop bin?",
+      "options": [
+        "To re-run `eye-to-hand` calibration on the lifted silhouette before transit",
+        "To let driver capacitors recharge between closing the gripper and swinging",
+        "To clear neighboring blocks, bin rims, and table friction before sideways transit",
+        "Because `FollowJointTrajectory` forbids simultaneous vertical and lateral velocity near tables"
+      ],
+      "correct_index": 2,
+      "explanation": "Vertical lift separates the gripped part cleanly from the table and adjacent objects before lateral transit.",
+      "reteach_analogy": "You lift a teacup straight up off its saucer before carrying it across the room.",
+      "trap_note": "Also verify target grasp depth leaves `~2 mm` clearance above the hard tabletop.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_05_1",
+      "chapter_slug": "rob_ch10_l05",
+      "skill_id": "rob_10_05",
+      "question": "What causes covariate shift in Behavior Cloning (imitation learning)?",
+      "options": [
+        "Too many recovery demos dilute expert loss and destabilize tracking",
+        "Compounding errors push the robot into states unseen in demos, worsening predictions",
+        "Running a `200 Hz` PID inner loop under a learned policy adds heavy phase lag",
+        "Normalizing pixel intensity across lighting sessions strips absolute depth cues from inputs"
+      ],
+      "correct_index": 1,
+      "explanation": "Because the policy only saw clean on-track expert trajectories, drifting slightly off-track leaves it guessing in unfamiliar territory.",
+      "reteach_analogy": "If a driving instructor only ever teaches driving down the exact center stripe, the student panics the first time a wheel drifts onto the gravel shoulder.",
+      "trap_note": "Action chunking and recovery demos reduce drift significantly.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_05_2",
+      "chapter_slug": "rob_ch10_l05",
+      "skill_id": "rob_10_05",
+      "question": "Which robotics task is the STRONGEST candidate for deterministic classical control rather than imitation learning or RL?",
+      "options": [
+        "Folding crumpled cotton shirts whose wrinkle state resists rigid modeling",
+        "Enforcing an emergency stop relay and joint limit cutoff",
+        "Wiping sticky spills off marble where friction shifts across every stroke",
+        "Untangling flexible power cords densely knotted inside a collection bin"
+      ],
+      "correct_index": 1,
+      "explanation": "Safety-critical limits and rigid deterministic tasks demand guaranteed, auditable behavior that learned policies cannot formally promise.",
+      "reteach_analogy": "You want a mechanical fuse and circuit breaker on your house wiring, not a neural network deciding whether to trip.",
+      "trap_note": "Always wrap learned policies inside deterministic joint, force, speed, and workspace cages.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_05_3",
+      "chapter_slug": "rob_ch10_l05",
+      "skill_id": "rob_10_05",
+      "question": "Why do RL engineers apply domain randomization (varying friction, mass, latency, and lighting) during simulator training?",
+      "options": [
+        "To smooth RGB textures so encoders ignore high-frequency wall grain",
+        "To cut simulation throughput needs by converging in fewer GPU steps",
+        "To help the policy survive real-world uncertainty and shrink the sim-to-real gap",
+        "To replace explicit reward shaping so agents infer safe joint limits solely from noise"
+      ],
+      "correct_index": 2,
+      "explanation": "If a policy only memorizes exact simulated friction `0.60`, real dusty tiles break it. Randomizing parameters builds generalizable robustness.",
+      "reteach_analogy": "Practicing cricket on wet, dry, and bumpy pitches prepares you far better than batting exclusively on a smooth glass floor.",
+      "trap_note": "Domain randomization helps only when real-world properties actually fall inside the randomized range.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_06_1",
+      "chapter_slug": "rob_ch10_l06",
+      "skill_id": "rob_10_06",
+      "question": "A user says 'hurry up and drive to bay 99 at 2.0 m/s'. Your indoor speed cap is `0.30 m/s` and valid bays are `bay_1..bay_4`. What should the LLM-to-ROS gate return?",
+      "options": [
+        "Clamp speed silently to `0.30 m/s` and substitute `bay_1` without halting",
+        "Reject with explicit reason codes, emit zero goals, and hold safe stop",
+        "Execute at `2.0 m/s` under an override flag and log an audit alert later",
+        "Ask the LLM to rephrase politely while keeping raw `/cmd_vel` unlocked"
+      ],
+      "correct_index": 1,
+      "explanation": "Never guess a different target or silently pass unsafe parameters. Deterministic rejection plus safe-stop fallback keeps behavior transparent and safe.",
+      "reteach_analogy": "If someone hands a crane bouncer a fake bay ticket asking for 10x crane speed, the bouncer refuses entry completely instead of guessing a nearby bay.",
+      "trap_note": "Never rely on LLM system prompts alone for safety bounds.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_10_06_2",
+      "chapter_slug": "rob_ch10_l06",
+      "skill_id": "rob_10_06",
+      "question": "What should an allowlisted validator do when an LLM outputs an ambiguous intent like `{\"action\": \"pick_object\", \"target\": \"that one over there\"}`?",
+      "options": [
+        "Reject and request clarification rather than guessing a target",
+        "Resolve ambiguity by picking whichever detected object sits closest to the gripper TCP right now",
+        "Move to the geofence center while scanning for matching labels",
+        "Run `pick_object` at `0.10` speed and abort on missed stall"
+      ],
+      "correct_index": 0,
+      "explanation": "Ambiguous physical commands must never be resolved by guesswork; requesting clarification prevents smashing or dropping the wrong item.",
+      "reteach_analogy": "A pharmacist asks 'Which exact tablet?' instead of handing over whichever bottle sits closest.",
+      "trap_note": "Check both action name AND target entity resolution against live world state.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_10_06_3",
+      "chapter_slug": "rob_ch10_l06",
+      "skill_id": "rob_10_06",
+      "question": "Why should the JSON schema validator reject unexpected extra fields (like `\"raw_bash\": \"rm -rf\"`) even when `action` is allowlisted?",
+      "options": [
+        "Accept unknown keys if the top-level `action` passes allowlist and geofence checks",
+        "Strip extra keys after execution so audit logs remain compact and typed",
+        "Extra keys violate strict typed interfaces, risk hidden injection payloads, and mask LLM schema drift",
+        "ROS 2 DDS corrupts typed action goals whenever upstream Python dicts hold extra keys"
+      ],
+      "correct_index": 2,
+      "explanation": "Setting `additionalProperties: false` ensures no rogue field leaks into downstream handlers or masks a prompt-injection attempt.",
+      "reteach_analogy": "A boarding pass lets you write only name, seat, and flight number; sneaky extra scribbles get flagged at the gate.",
+      "trap_note": "Log every rejected payload (raw input + parsed JSON + verdict) for offline security audits.",
+      "difficulty": 2
+    }
+  ]
+}

@@ -1,0 +1,680 @@
+{
+  "part_num": 6,
+  "part_title": "Part 6: Linux and ROS 2",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch06_l01",
+      "chapter_num": 31,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_01",
+      "lesson_code": "6.1",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 23-27",
+      "title": "Linux Shell, Networking, SSH and Systemd Services",
+      "subtitle": "How to manage headless robot computers safely over Wi-Fi, inspect serial ports, and auto-restart crashed nodes cleanly with logs.",
+      "estimated_min": 22,
+      "difficulty": 1,
+      "analogy_title": "Building Watchman Restarting a Lift Panel and Keeping a Logbook",
+      "analogy_body": "Think of a headless robot computer like a lift motor room with no keyboard or monitor attached. SSH is your walkie-talkie into that room from your laptop. `systemd` is the night watchman who starts the lift program automatically when electricity returns, restarts it if it trips, and writes every timestamped fault inside the `journalctl` logbook.",
+      "body_markdown": "Real mobile robots rarely carry a laptop screen. Inside the chassis sits a small Linux board (such as a Raspberry Pi 5 or Jetson Orin Nano) running headless. Day-to-day robotics work lives in the terminal: checking processes (`ps aux`, `htop`), disk space (`df -h`), serial devices (`ls -l /dev/ttyUSB* /dev/ttyACM*`), and adding your user to the `dialout` group so Python or C++ can open USB serial ports without running as `root`.\n\nNetworking basics solve half of all ROS 2 headaches. Check your robot IP with `ip addr`, test reachability with `ping`, verify open ports with `ss -tulpn`, and configure key-based SSH (`ssh-copy-id`) so you log in quickly without typing passwords repeatedly. Set a static DHCP reservation on your router or use mDNS hostnames (`robot1.local`) so scripts do not break when IP addresses change.\n\nNever launch field-deployed robot software inside an open SSH terminal using `&` because closing Wi-Fi kills your session with `SIGHUP`. Wrap the launch command in a `systemd` unit file with `Restart=on-failure`, `RestartSec=3`, and a dedicated non-root `User=`. Then inspect live crashes and boot logs with `journalctl -u rover-bringup.service -f` and `systemctl status rover-bringup.service`.\n\nAlways set `Environment=\"ROS_DOMAIN_ID=12\"` (or another unique ID between 0 and 101) per robot in the unit file so two rovers in the same lab do not accidentally hijack each other's velocity commands over Wi-Fi multicast.",
+      "production_failure": "Two interns ran Gazebo and a real rover on the same office Wi-Fi with default `ROS_DOMAIN_ID=0`. When one intern clicked forward inside a simulator teleop window, the real rover across the room subscribed to the same `/cmd_vel` topic and rolled into a desk leg.",
+      "worked_example": "A clean `/etc/systemd/system/rover-bringup.service` defines `After=network-online.target`, `User=robot`, `Restart=on-failure`, `RestartSec=3`, and `ExecStart=/opt/rover/start.sh` where `start.sh` sources `/opt/ros/jazzy/setup.bash`, sets `ROS_DOMAIN_ID=17`, and runs `exec ros2 launch rover_bringup robot.launch.py`. Notice `exec` replaces the shell process so `systemd` delivers `SIGTERM` directly to ROS 2 for a clean motor-stop shutdown instead of leaving orphaned nodes running.",
+      "interview_angles": [
+        "Explain why `exec` inside a wrapper shell script matters when `systemd` tries to stop a ROS 2 service cleanly.",
+        "Walk through debugging a robot that is unreachable over SSH (power LED, Ethernet/Wi-Fi lease, ping, firewall, sshd status).",
+        "Explain why running robot nodes inside `dialout` group is safer than running everything with `sudo`."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "SSH Keys",
+        "systemd Unit",
+        "journalctl",
+        "dialout Group",
+        "SIGHUP",
+        "ROS_DOMAIN_ID"
+      ],
+      "safety_note": "Never disable SSH authentication or share root passwords on shared lab Wi-Fi. Always assign unique `ROS_DOMAIN_ID` values on multi-robot networks and verify emergency-stop works before enabling boot auto-start.",
+      "build_assignment": "Create a minimal Linux service unit running a heartbeat Python script that logs timestamps every second, kill it manually with `kill -9`, verify `systemd` restarts it within 3 seconds, and inspect the restart event in `journalctl`. Also document SSH key login and `/dev/tty*` permissions.",
+      "acceptance_tests": [
+        "SSH login works with Ed25519 key authentication without prompting for a password.",
+        "`systemd` automatically restarts the service within 5 seconds after simulated crash (`kill -9`).",
+        "`journalctl -u <service> -n 30` shows clean startup, crash notice, and recovery timestamps.",
+        "Non-root user has read/write serial permission via `dialout` group and unique `ROS_DOMAIN_ID` set."
+      ],
+      "portfolio_items": [
+        "README with Linux setup commands, networking checklist, and unique domain ID rule",
+        "Schematic/Diagram showing laptop SSH client, router LAN, headless SBC, systemd supervisor, and journalctl",
+        "Source/Build Steps sanitized `.service` unit file and `start.sh` wrapper using `exec`",
+        "Test Results & Demo terminal log capturing `kill -9` crash followed by automatic restart",
+        "Limitations & Lessons Learned noting SD card wear from noisy logs and Wi-Fi multicast dropouts"
+      ],
+      "tool_links": [
+        {
+          "label": "systemd Service Documentation",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+        },
+        {
+          "label": "ROS 2 Installation & Environment",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Configuring-ROS2-Environment.html"
+        }
+      ],
+      "tradeoffs_note": "Fast `RestartSec=1` brings nodes back quickly after transient glitches, yet a broken config file creates a tight crash loop that fills logs and spikes CPU. Setting `StartLimitBurst=5` with `StartLimitIntervalSec=60` protects the robot from runaway reboot loops."
+    },
+    {
+      "chapter_slug": "rob_ch06_l02",
+      "chapter_num": 32,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_02",
+      "lesson_code": "6.2",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 23-27",
+      "title": "ROS 2 Packages, Colcon Builds, Nodes and Topics",
+      "subtitle": "How to split robot software into clean independent nodes wired by typed publish-subscribe topics and built reproducibly with colcon.",
+      "estimated_min": 24,
+      "difficulty": 1,
+      "analogy_title": "Apartment Intercom Channels Instead of One Giant Phonebook",
+      "analogy_body": "Imagine running a small apartment building by shouting down the stairwell every time a parcel arrives. Nobody scales like that. Instead, you install labeled intercom channels: Channel 1 broadcasts gate camera clips, Channel 2 announces water-tank level, and Channel 3 plays lift status. Any new guard or resident simply tunes into the channel they need without rewiring the building.",
+      "body_markdown": "ROS 2 is not an operating system; it is a middleware framework sitting on top of Linux that helps separate programs (Nodes) talk cleanly over DDS (Data Distribution Service) with no single central master process to crash. One node reads the LiDAR, another runs odometry, a third runs safety checks, and another drives the motors.\n\nTopics are named, strongly typed broadcast buses. A publisher writes messages like `geometry_msgs/msg/Twist` onto `/cmd_vel` or `nav_msgs/msg/Odometry` onto `/odom`, and zero, one, or ten subscribers listen independently. Because publishers and subscribers are decoupled, you can record `/odom` to disk, visualize it live, or swap your C++ motor node for a simulator node without touching the planner.\n\nCode lives inside a workspace (`~/ros2_ws/src/<pkg>`). Use Python (`ament_python`) for rapid prototyping, orchestration, and dashboards, and C++ (`ament_cmake`) for high-rate control loops, point clouds, and low-latency drivers. Build with `colcon build --symlink-install` so Python edits reflect instantly without rebuilding, then `source install/setup.bash` inside every new shell.\n\nEssential CLI tools turn debugging from guesswork into facts: `ros2 node list`, `ros2 topic list -t`, `ros2 topic echo /cmd_vel`, `ros2 topic hz /odom` (verify actual frequency matches target), and `ros2 topic info /cmd_vel -v` (inspect publishers, subscribers, and QoS compatibility).",
+      "production_failure": "A developer wrote a single 900-line Python script that read serial encoders, published velocity, ran obstacle checks, and uploaded logs via HTTP. When the Wi-Fi paused for 2.5 seconds during an HTTP POST, the entire loop froze and the rover kept spinning on stale PWM output.",
+      "worked_example": "Create a Python package `ros2 pkg create --build-type ament_python rover_basics --dependencies rclpy std_msgs geometry_msgs`. Build a publisher node `speed_guard` sending `Twist` at `10 Hz` (`timer = 0.1 s`) and a subscriber node `wheel_logger` printing `linear.x` and `angular.z`. Verify with `ros2 topic hz /cmd_vel` that steady average rate reads `9.95 to 10.05 Hz`, and confirm `colcon test` passes flake8/copyright or pytest unit checks on pure math helpers.",
+      "interview_angles": [
+        "Explain the key architectural change from ROS 1 (`roscore` single master) to ROS 2 (DDS decentralized peer discovery).",
+        "Discuss when you would choose `rclpy` (Python) versus `rclcpp` (C++) inside the same robot workspace.",
+        "Describe how `--symlink-install` speeds up Python iteration and why forgetting `source install/setup.bash` causes `Package not found`."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "ROS 2 Node",
+        "Topic",
+        "DDS",
+        "colcon",
+        "ament_python",
+        "ament_cmake"
+      ],
+      "safety_note": "In office-safe simulation or desktop tests, confirm `ROS_DOMAIN_ID` matches only your isolated test workspace before publishing `/cmd_vel` messages.",
+      "build_assignment": "Create a two-node ROS 2 workspace (`rover_basics`) containing one publisher and one subscriber communicating custom safe-speed clamps over `/cmd_vel`, build with `colcon build --symlink-install`, and measure actual rate and latency using ROS 2 CLI tools.",
+      "acceptance_tests": [
+        "`colcon build --symlink-install` succeeds with zero warnings or missing dependency errors.",
+        "`ros2 node list` shows both nodes active and `ros2 topic list -t` shows typed `/cmd_vel`.",
+        "`ros2 topic hz /cmd_vel` measures average publish rate between 9.5 Hz and 10.5 Hz over 20 seconds.",
+        "Stopping the subscriber node does not crash or stall the publisher node."
+      ],
+      "portfolio_items": [
+        "README with exact workspace creation, build, source, and CLI inspection commands",
+        "Schematic/Diagram showing decoupled node-topic graph (publisher, DDS bus, subscriber, CLI tap)",
+        "Source/Build Steps `package.xml`, `setup.py`, publisher node, and subscriber node",
+        "Test Results & Demo terminal capture of `ros2 topic hz`, `ros2 topic info -v`, and `colcon test`",
+        "Limitations & Lessons Learned comparing Python GIL/GC jitter vs C++ deterministic loops"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 Beginner Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials.html"
+        },
+        {
+          "label": "ROS 2 Concepts Overview",
+          "url": "https://docs.ros.org/en/jazzy/Concepts.html"
+        }
+      ],
+      "tradeoffs_note": "Splitting logic across separate processes improves fault isolation and debuggability, yet inter-process DDS serialization adds tiny latency and RAM overhead compared to zero-copy intra-process C++ component nodes."
+    },
+    {
+      "chapter_slug": "rob_ch06_l03",
+      "chapter_num": 33,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_03",
+      "lesson_code": "6.3",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 23-27",
+      "title": "Services, Actions and QoS Policies with Cancellation",
+      "subtitle": "Picking the right ROS 2 communication pattern for streams, quick requests, and cancellable long tasks without silent QoS mismatches.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Swiggy Live Order Tracking vs One-Shot Bill Check",
+      "analogy_body": "Think of three ways to deal with a restaurant. Reading the scrolling digital specials board outside is a **Topic** (continuous broadcast). Calling the cashier to ask if a table is free right now is a **Service** (quick question, quick yes/no answer). Placing a food delivery order on Swiggy is an **Action**: it takes 25 minutes, sends live progress feedback (cooking, picked up, 400 m away), and lets you hit Cancel halfway if plans change.",
+      "body_markdown": "New ROS 2 engineers often shove everything onto Topics or block inside Services. Pick the communication primitive that matches time and feedback needs:\n\n- **Topics**: continuous streams (LiDAR scans at 10 Hz, wheel odometry at 50 Hz, camera frames).\n- **Services**: fast request-response operations (< 100 ms), such as toggling a relay, resetting odometry, or querying battery health.\n- **Actions**: long-running physical tasks taking seconds or minutes (drive 5 m to dock, rotate 90 degrees, pick an object). Actions expose three parts: **Goal**, periodic **Feedback**, final **Result**, and clean **Cancellation** (`CANCELING -> CANCELED`) so the robot stops safely mid-task.\n\n**QoS (Quality of Service)** controls how DDS delivers messages over flaky Wi-Fi. Two knobs cause 90% of silent bugs:\n- **Reliability**: `RELIABLE` resends dropped packets (essential for `/cmd_stop`, parameters, map updates). `BEST_EFFORT` drops old packets rather than waiting (ideal for 30 Hz camera frames or 10 Hz LiDAR scans where a 400 ms late frame is worse than useless).\n- **Durability**: `VOLATILE` sends only to listeners currently online. `TRANSIENT_LOCAL` latches the latest message (like a static floorplan map) so late-joining nodes receive it immediately.\n\nRemember the strict compatibility trap: a `RELIABLE` subscriber **refuses to connect** to a `BEST_EFFORT` publisher, showing zero messages with zero runtime errors unless you run `ros2 topic info -v`!",
+      "production_failure": "A navigation stack worked on Ethernet yet froze in Wi-Fi tests because the LiDAR driver published `BEST_EFFORT` while a custom obstacle checker subscribed with default `RELIABLE`. The topic appeared in `ros2 topic list`, yet zero scans arrived and the robot stayed stuck waiting forever.",
+      "worked_example": "Model a motion action server (`MoveDistance`) accepting `target_m = 3.0 m` at `0.5 m/s` (`6.0 s` expected). While in `EXECUTING`, it emits feedback every `0.5 s` (`0.25 m`, `0.50 m`, ...). At `t = 2.0 s`, an operator cancels the goal: the server transitions cleanly `EXECUTING -> CANCELING -> CANCELED`, commands zero velocity, and reports `traveled_m = 1.0 m`. Separately, a `BEST_EFFORT` sensor stream drops stale packets older than `150 ms` so control never reacts to ghost obstacles from a previous hallway.",
+      "interview_angles": [
+        "Compare Topic, Service, and Action on a real mobile robot, giving one clear example for each.",
+        "Explain the asymmetric QoS compatibility matrix (`BEST_EFFORT` publisher vs `RELIABLE` subscriber fails silently).",
+        "Describe why stale-frame dropping (`KeepLast(1)` + `BEST_EFFORT`) beats head-of-line retries for real-time LiDAR or camera streams."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r10_ros2_qos_action_sim",
+      "jargon_terms": [
+        "ROS 2 Service",
+        "ROS 2 Action",
+        "QoS Reliability",
+        "BEST_EFFORT",
+        "RELIABLE",
+        "TRANSIENT_LOCAL"
+      ],
+      "safety_note": "In real robot action servers, always command zero actuator velocity inside the cancellation branch and timeout branch before returning `CANCELED` or `ABORTED`.",
+      "build_assignment": "Complete the Python `r10_ros2_qos_action_sim` lab implementing an action state machine with goal/feedback/cancel transitions and a QoS `BEST_EFFORT` vs `RELIABLE` stale-message filter, then verify all cancellation and compatibility cases pass.",
+      "acceptance_tests": [
+        "Python lab `r10_ros2_qos_action_sim` passes 100% of pytest cases (nominal completion, mid-goal cancel, duplicate/invalid goal reject).",
+        "`BEST_EFFORT` subscriber rejects stale frames exceeding max age threshold while `RELIABLE` delivers ordered packets.",
+        "Incompatible QoS pair (`BEST_EFFORT` pub + `RELIABLE` sub) is explicitly detected and flagged.",
+        "Cancelling an executing task outputs final safe-stop state and partial distance traveled."
+      ],
+      "portfolio_items": [
+        "README summarizing Topic vs Service vs Action choice and QoS compatibility matrix",
+        "Schematic/Diagram showing action state transitions (`ACCEPTED`, `EXECUTING`, `CANCELING`, `CANCELED`, `SUCCEEDED`)",
+        "Source/Build Steps Python state machine and QoS filter implementation",
+        "Test Results & Demo pytest output covering drop/stale filter and mid-flight cancellation",
+        "Limitations & Lessons Learned noting head-of-line blocking over lossy Wi-Fi"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 QoS Settings Concept",
+          "url": "https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html"
+        },
+        {
+          "label": "ROS 2 Actions Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Writing-an-Action-Server-Client/Py.html"
+        }
+      ],
+      "tradeoffs_note": "`RELIABLE` guarantees delivery for state transitions and maps yet stalls throughput under packet loss via retries. `BEST_EFFORT` keeps latency crisp for high-rate sensors yet expects downstream estimators to tolerate occasional dropped samples."
+    },
+    {
+      "chapter_slug": "rob_ch06_l04",
+      "chapter_num": 34,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_04",
+      "lesson_code": "6.4",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 23-27",
+      "title": "URDF/Xacro, TF2 Coordinate Frames and RViz",
+      "subtitle": "How robots chain coordinate frames from room map to roof LiDAR without flipping left-right, and how to visualize the whole robot cleanly.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Chained Landmarks From City Map to Roof Antenna",
+      "analogy_body": "Suppose a friend asks where your laptop webcam sits in Delhi. You do not store GPS latitude for the camera lens! Instead, you chain simple local jumps: Delhi map to your house gate (`map -> odom`), gate to your moving desk chair (`odom -> base_link`), and chair seat to webcam (`base_link -> camera_link`). Move the chair and only one link updates while the camera jump stays fixed.",
+      "body_markdown": "Every sensor reports objects in its own private frame: a LiDAR sees a box `1.2 m` ahead of the LiDAR lens, while motors steer relative to the robot axle (`base_link`). **TF2** maintains a time-stamped tree of 3D transforms connecting all frames. The standard REP-105 navigation chain runs:\n\n`map` -> `odom` -> `base_link` -> `lidar_link` (and `imu_link`, `camera_link`, `left_wheel`, `right_wheel`).\n\nEach transform uses the **right-hand rule** (`+X` forward, `+Y` left, `+Z` up; positive yaw rotates counter-clockwise looking down). Never flip `+X` and `+Y` or forget radians vs degrees! Static mounts (`base_link -> lidar_link`) are broadcast once via `robot_state_publisher` reading your **URDF/Xacro** model file, while dynamic transforms (`odom -> base_link`, `map -> odom`) update live from odometry and localization.\n\n**Xacro** adds variables and math macros to verbose XML URDF files so changing wheel radius from `0.0325 m` to `0.040 m` updates visual meshes, collision cylinders, and inertia automatically. Always keep the TF tree strictly single-parent (a tree, never a loop); if two nodes both publish `odom -> base_link`, the robot teleports violently back and forth in RViz.\n\nUse `ros2 run tf2_tools view_frames` to export a PDF frame graph checking timestamps and publishers, and `ros2 run tf2_ros tf2_echo base_link lidar_link` to verify exact offsets numerically.",
+      "production_failure": "A developer mounted the LiDAR rotated 180 degrees physically so the USB cable faced backward, yet left `rpy=\"0 0 0\"` inside the URDF. Inside RViz the rover appeared to drive smoothly toward open space while actually reversing into a cupboard behind it.",
+      "worked_example": "In 2D (`SE(2)`), suppose `map -> odom` is `(x=1.0 m, y=0.5 m, yaw=0 rad)`, `odom -> base_link` is `(x=2.0 m, y=0.0 m, yaw=pi/2 rad)` (facing +Y north), and `base_link -> lidar_link` is `(x=0.15 m, y=0.0 m, yaw=0 rad)` (mounted 15 cm ahead of axle). To transform a LiDAR hit `(1.0 m, 0.0 m)` into `map`: first shift in `base_link` to `(1.15 m, 0.0 m)`. Next rotate by `pi/2` (`cos=0, sin=1`) giving `(0.0 m, 1.15 m)` and add `odom -> base_link` `(2.0, 0.0)` to land at `(2.0, 1.15)` in `odom`. Finally add `map -> odom` `(1.0, 0.5)` to get `(3.00 m, 1.65 m)` in `map`.",
+      "interview_angles": [
+        "Explain the purpose of separating `map -> odom` (smoothly corrected, may jump on loop closure) from `odom -> base_link` (continuous local frame).",
+        "Describe what happens if two nodes publish the same child frame in TF2 and how `view_frames` reveals it.",
+        "Walk through composing two 2D homogeneous transforms `(R, t)` and inverting a transform without flipping rotation sign."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r11_tf2_frame_tree",
+      "jargon_terms": [
+        "URDF",
+        "Xacro",
+        "TF2 Frame Tree",
+        "REP-105",
+        "SE(2) Transform",
+        "RViz"
+      ],
+      "safety_note": "Before trusting Nav2 or obstacle checks on a real robot, double-check physical sensor axes against RViz arrows (`Red=X, Green=Y, Blue=Z`). An inverted sensor transform turns avoidance straight into collision.",
+      "build_assignment": "Complete the Python `r11_tf2_frame_tree` lab implementing SE(2) compose, invert, and multi-hop frame chain lookup (`map -> odom -> base_link -> lidar`), then write a Xacro model of your two-wheel rover and inspect it in RViz with valid collision and inertia tags.",
+      "acceptance_tests": [
+        "Python lab `r11_tf2_frame_tree` passes 100% of pytest cases (composition, inverse round-trip, missing-frame error, multi-hop chain).",
+        "`check_urdf` reports zero syntax or parent-child errors on your rover Xacro output.",
+        "`view_frames` shows a single connected tree with `base_link` -> wheels, `lidar_link`, and `imu_link`.",
+        "Forward movement in RViz displays Red X pointing forward and Green Y pointing left matching the right-hand rule."
+      ],
+      "portfolio_items": [
+        "README listing coordinate frames, physical offset measurements, and REP-105 hierarchy",
+        "Schematic/Diagram showing the TF2 tree and right-hand XYZ axes on the rover",
+        "Source/Build Steps rover Xacro files and Python SE(2) transform module",
+        "Test Results & Demo RViz screenshot plus `view_frames` diagram",
+        "Limitations & Lessons Learned noting mounting-angle measurement tolerance and timestamp skew"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 TF2 Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Tf2-Main.html"
+        },
+        {
+          "label": "ROS 2 URDF Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html"
+        }
+      ],
+      "tradeoffs_note": "Using simplified box and cylinder collision shapes in URDF speeds up physics and planning enormously compared to high-polygon CAD meshes. Keep detailed STL meshes strictly in `<visual>` tags and lean primitives in `<collision>`."
+    },
+    {
+      "chapter_slug": "rob_ch06_l05",
+      "chapter_num": 35,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_05",
+      "lesson_code": "6.5",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 23-27",
+      "title": "ros2_control and ESP32 Serial Hardware Bridge",
+      "subtitle": "How Linux controllers stay clean and swappable across Gazebo and real ESP32 motors using a framed, checksummed serial bridge.",
+      "estimated_min": 28,
+      "difficulty": 3,
+      "analogy_title": "Hotel Receptionist Translating Requests to the Kitchen Staff",
+      "analogy_body": "Think of a restaurant where customers speak English menus (`diff_drive_controller` sending `rad/s`), while the kitchen uses short Hindi tickets on a spindle (`ESP32` driving PWM pins). `ros2_control` is the disciplined receptionist standing in between: every 20 ms it reads completed dish counts (`read()`), lets the manager update orders (`update()`), and sends fresh cooking targets (`write()`). Swap the kitchen for a simulator kitchen and the menu never changes.",
+      "body_markdown": "Hard-coding `/dev/ttyUSB0` serial calls directly inside your navigation planner locks your software to one physical board. **ros2_control** separates hardware drivers from reusable controllers using a strict real-time cycle:\n\n1. **`read(time, period)`**: pulls fresh wheel position/velocity from ESP32 (or Gazebo) into state interfaces.\n2. **Controller `update()`**: `diff_drive_controller` reads wheel states, updates `/odom`, and calculates new target wheel velocities from `/cmd_vel`.\n3. **`write(time, period)`**: sends target velocities back to hardware command interfaces.\n\nBecause your ESP32 speaks over USB-UART (`115200` to `921600` baud), never send fragile unframed text like `\"0.4 0.5\\n\"` without validation. Noise on a motor cable can turn `0.4` into `9.4`! Use a clean packet protocol containing a sync header (`0xAA 0x55`), sequence number, payload (left/right ticks or `mrad/s` targets), and CRC-16 checksum (or newline-framed COBS/JSON with CRC during early prototyping). On the ESP32 side, pair the bridge with your Layer-2 `350 ms` command watchdog so unplugging USB stops wheels safely.\n\nAvoid blocking serial reads inside `read()`: set short timeouts (`5 ms` to `10 ms`) or non-blocking ring buffers and flag stale data if no valid CRC frame arrives within 3 cycles.",
+      "production_failure": "A hobbyist used plain ASCII serial commands (`L100 R100\\n`) at 115200 baud next to unshielded motor wires. When a wheel stalled, EMI dropped two characters and merged lines into `L100100\\n`, sending full-speed slam commands straight into the bench wall.",
+      "worked_example": "At `50 Hz` (`20 ms` cycle) and `115200` baud (~`11,520` bytes/s), sending a compact `20`-byte binary telemetry packet plus `10`-byte command packet uses `30 * 50 = 1,500` bytes/s (`13.0%` of wire capacity), leaving generous headroom. Each command frame carries `[0xAA, 0x55, seq, cmd_l_mmps(int16), cmd_r_mmps(int16), flags, crc16(2)]`, totaling `10` bytes with header and CRC. If CRC check fails, the ESP32 increments `bad_crc_count`, drops that frame, and relies on the watchdog if consecutive frames stay corrupt.",
+      "interview_angles": [
+        "Explain the three-step `read() -> update() -> write()` cycle in `ros2_control` and why it decouples simulation from real hardware.",
+        "Justify using framed packets with sequence numbers and CRC-16 instead of raw `scanf`/ASCII over motor-adjacent UART links.",
+        "Describe how `ros2_control` handles USB disconnect or missing serial packets safely without blocking the controller manager."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "ros2_control",
+        "Hardware Interface",
+        "State Interface",
+        "Command Interface",
+        "CRC-16 Framing",
+        "Baud Bandwidth"
+      ],
+      "safety_note": "Elevate wheels off the desk whenever testing a new serial bridge or baud rate change. Confirm unplugging the USB cable mid-spin triggers the ESP32 watchdog stop inside 400 ms.",
+      "build_assignment": "Write a framed serial bridge between a Python/C++ `ros2_control` hardware plugin and your ESP32 rover firmware using CRC-16 validation and sequence counters, then test cable-unplug failsafe and flipped-bit corruption rejection.",
+      "acceptance_tests": [
+        "Controller manager loads `joint_state_broadcaster` and `diff_drive_controller` cleanly with zero lifecycle errors.",
+        "50 Hz round-trip command and encoder feedback run for 5 minutes with zero buffer stalls and <1% dropped frames.",
+        "Injecting corrupted bytes flips CRC check, increments error counter, and leaves motor targets untouched.",
+        "Unplugging USB mid-command halts both ESP32 wheels via watchdog within 400 ms."
+      ],
+      "portfolio_items": [
+        "README defining exact byte layout, endianness, baud rate, CRC polynomial, and watchdog timeout",
+        "Schematic/Diagram showing Linux `ros2_control` stack over USB-UART to ESP32 PID loop",
+        "Source/Build Steps hardware plugin C++/YAML config and ESP32 parser snippet",
+        "Test Results & Demo log showing zero corruption runaway under injected noise + unplug stop",
+        "Limitations & Lessons Learned covering USB-UART latency jitter vs CAN/Ethernet buses"
+      ],
+      "tool_links": [
+        {
+          "label": "ros2_control Documentation",
+          "url": "https://control.ros.org/"
+        },
+        {
+          "label": "ROS 2 Concepts Overview",
+          "url": "https://docs.ros.org/en/jazzy/Concepts.html"
+        }
+      ],
+      "tradeoffs_note": "Binary framed protocols are tiny, fast, and immune to partial-number parsing bugs, yet slightly harder to read raw in a serial monitor than CSV/JSON. Keeping a tiny Python sniffer script solves human readability while preserving wire safety."
+    },
+    {
+      "chapter_slug": "rob_ch06_l06",
+      "chapter_num": 36,
+      "part_num": 6,
+      "part_title": "Part 6: Linux and ROS 2",
+      "skill_id": "rob_06_06",
+      "lesson_code": "6.6",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 23-27",
+      "title": "Launch Files, Parameters, Rosbag Replay and Diagnostics",
+      "subtitle": "How to boot an entire robot with one command, keep config in YAML files, and replay real field glitches offline without touching hardware.",
+      "estimated_min": 24,
+      "difficulty": 2,
+      "analogy_title": "Aircraft Black-Box Flight Recorder and Pre-Flight Checklist",
+      "analogy_body": "When a plane lands with an odd vibration, mechanics do not fly it back into a thunderstorm just to watch the glitch again. They pull the black-box flight recorder and replay the exact instrument signals inside the hangar. `rosbag2` is your robot's black box, while a launch file with YAML parameters is your repeatable pre-flight checklist.",
+      "body_markdown": "Manually opening six terminals to run six ROS 2 nodes invites human mistakes every single time. A Python **Launch File** (`bringup.launch.py`) starts all nodes together, passes `use_sim_time` (`true` in Gazebo, `false` on real hardware), remaps topic names, and loads robot parameters cleanly from YAML files instead of hard-coding speeds or wheel radii inside source code.\n\n**Parameters** should describe configuration (`wheel_radius: 0.0325`, `max_linear_vel: 0.45`, `watchdog_timeout_ms: 350`) with explicit type checks and range limits so a typo like `max_linear_vel: 45.0` fails loudly at launch instead of launching your robot across the room.\n\n**`ros2 bag record`** saves live topic bytes plus exact timestamps into an MCAP or SQLite3 recording. Record high-value debug sets (`/scan`, `/odom`, `/imu/data`, `/cmd_vel`, `/tf`, `/tf_static`, `/diagnostics`) during every field failure. Back at your desk, run `ros2 bag play run1/ --clock` with `use_sim_time:=true` so downstream SLAM, EKF, or planner nodes experience the exact failure in slow motion (`--rate 0.5`) or on repeat.\n\nFinally, publish structured health summaries via **`diagnostic_msgs/msg/DiagnosticArray`** (`OK`, `WARN`, `ERROR`, `STALE`) tracking battery voltage, IMU Hz, LiDAR Hz, CPU temp, and serial CRC error count. One glance at a dashboard tells you whether a sensor died before you ever blame the navigation code.",
+      "production_failure": "A robot occasionally froze during afternoon demonstrations, never when engineers watched in the morning. Without rosbag recordings or diagnostics, the team spent three weeks guessing firmware bugs before a single recorded bag revealed the USB LiDAR hub browning out and dropping `/scan` from `10 Hz` to `0.4 Hz`.",
+      "worked_example": "Launch `ros2 bag record -s mcap -o ~/bags/corridor_01 /scan /odom /imu/data /cmd_vel /tf /tf_static /diagnostics`. To keep disk usage sensible during a 10-minute run, exclude raw uncompressed camera streams (`~30 MB/s` each!) and keep compressed images if needed. With only laser, odom, IMU, TF, and diagnostics, a 10-minute corridor bag stays compact around `45 MB to 80 MB`, easy to archive, share, and replay on any laptop.",
+      "interview_angles": [
+        "Explain how `use_sim_time` and `--clock` keep timers and TF2 lookups synchronized during rosbag replay.",
+        "Describe which topics you record by default in a field bag and which raw topics you compress or skip to avoid disk saturation.",
+        "Explain how structured `/diagnostics` (`OK/WARN/ERROR/STALE`) shortens root-cause time compared to grepping free-text logs."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "ROS 2 Launch File",
+        "YAML Parameters",
+        "rosbag2 / MCAP",
+        "use_sim_time",
+        "Diagnostics Array",
+        "Topic Remapping"
+      ],
+      "safety_note": "Never replay an old `/cmd_vel` bag onto a live powered robot! Always isolate replay tests with a dedicated `ROS_DOMAIN_ID` or remap `/cmd_vel` to `/cmd_vel_replay`.",
+      "build_assignment": "Write a unified `rover_bringup.launch.py` loading parameters from YAML with `use_sim_time` switch, publish basic node-rate `/diagnostics`, record a 30-second rosbag2 in MCAP format, and replay it cleanly offline to verify an updated subscriber node.",
+      "acceptance_tests": [
+        "Single `ros2 launch` command starts all nodes with YAML parameters verified via `ros2 param dump`.",
+        "Setting invalid parameter value (e.g., negative wheel radius) raises a clear startup error.",
+        "`ros2 bag info <bag>` shows expected topics, message counts, and duration around 30 s.",
+        "Offline replay using `--clock` and `use_sim_time:=true` reproduces identical downstream output timestamps."
+      ],
+      "portfolio_items": [
+        "README with one-command launch, YAML parameter schema, and safe rosbag replay instructions",
+        "Schematic/Diagram showing live launch -> MCAP black-box recording -> offline laptop replay",
+        "Source/Build Steps `bringup.launch.py`, `params.yaml`, and diagnostics publisher snippet",
+        "Test Results & Demo `ros2 bag info` output and `/diagnostics` OK/WARN/STALE sample",
+        "Limitations & Lessons Learned noting bag disk footprint and `tf_static` durability on late replay"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 Recording & Playback",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Recording-And-Playing-Back-Data/Recording-And-Playing-Back-Data.html"
+        },
+        {
+          "label": "ROS 2 Launch Tutorials",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Launch/Launch-Main.html"
+        }
+      ],
+      "tradeoffs_note": "Recording every raw topic guarantees complete hindsight yet quickly fills SBC flash storage and adds CPU/IO pressure. Selective MCAP recording with zstd compression preserves diagnostic richness at a fraction of the disk cost."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_06_01_1",
+      "chapter_slug": "rob_ch06_l01",
+      "skill_id": "rob_06_01",
+      "question": "Why should a wrapper script referenced by `systemd` launch ROS 2 using `exec ros2 launch ...` instead of omitting `exec`?",
+      "options": [
+        "Without exec, systemd refuses to grant dialout USB serial permissions",
+        "exec runs Python nodes in C++ mode to lower inter-process serialization lag",
+        "exec isolates ROS_DOMAIN_ID automatically so lab robots never collide",
+        "exec passes the PID to ROS 2 so systemd delivers SIGTERM cleanly"
+      ],
+      "correct_index": 3,
+      "explanation": "Using `exec` hands the PID directly from the bash wrapper to `ros2 launch`, letting `systemd` track crashes and send `SIGTERM` cleanly.",
+      "reteach_analogy": "Instead of passing a message through a sleepy receptionist, the watchman wires the emergency stop bell straight to the lift motor.",
+      "trap_note": "Without `exec`, stopping the service can leave zombie child nodes still commanding motors.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_01_2",
+      "chapter_slug": "rob_ch06_l01",
+      "skill_id": "rob_06_01",
+      "question": "Two robots share the same lab Wi-Fi and both use `ROS_DOMAIN_ID=0`. What risk does that create?",
+      "options": [
+        "DDS refuses to start whenever two hosts announce identical domain values",
+        "Robot A nodes can subscribe to or command Robot B's /cmd_vel topics",
+        "Wi-Fi multicast halves maximum bandwidth equally between both nodes",
+        "journalctl merges both robots' crash logs into a single unreadable unit"
+      ],
+      "correct_index": 1,
+      "explanation": "DDS discovers peers by multicast inside the same domain ID. Sharing ID `0` merges both robots' topic graphs into one unintended bus.",
+      "reteach_analogy": "It is like putting two separate lift buildings on the exact same walkie-talkie channel.",
+      "trap_note": "Assign a unique `ROS_DOMAIN_ID` per robot and simulator instance on shared networks.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_01_3",
+      "chapter_slug": "rob_ch06_l01",
+      "skill_id": "rob_06_01",
+      "question": "Which command lets you watch live logs from a `systemd` service named `rover-bringup`?",
+      "options": [
+        "systemctl enable rover-bringup --now",
+        "journalctl -u rover-bringup -f",
+        "ss -tulpn | grep rover-bringup",
+        "dmesg --follow | grep bringup"
+      ],
+      "correct_index": 1,
+      "explanation": "`journalctl -u <unit> -f` filters logs specifically to that unit and follows new entries in real time.",
+      "reteach_analogy": "Flipping straight to the lift watchman's logbook page and watching new lines appear.",
+      "trap_note": "Combine with `--since \"5 min ago\"` when debugging recent crashes.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_02_1",
+      "chapter_slug": "rob_ch06_l02",
+      "skill_id": "rob_06_02",
+      "question": "What major architectural improvement did ROS 2 introduce over ROS 1's `roscore`?",
+      "options": [
+        "It compiles all Python and C++ nodes into one monolithic binary at build",
+        "It removes strong message typing so publishers can mix payload formats",
+        "It replaces Linux IPC with a proprietary real-time kernel scheduler",
+        "Decentralized peer discovery over DDS with no central master bottleneck"
+      ],
+      "correct_index": 3,
+      "explanation": "ROS 2 relies on DDS so nodes discover each other peer-to-peer without a central `roscore` bottleneck.",
+      "reteach_analogy": "Residents use direct intercom channels instead of routing every message through one fragile switchboard operator.",
+      "trap_note": "DDS also brings built-in QoS controls for unreliable Wi-Fi links.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_02_2",
+      "chapter_slug": "rob_ch06_l02",
+      "skill_id": "rob_06_02",
+      "question": "You just ran `colcon build --symlink-install`, yet `ros2 run my_pkg node_a` says `Package 'my_pkg' not found`. What is the most common cause?",
+      "options": [
+        "Forgetting to run source install/setup.bash in that terminal shell",
+        "Running colcon test before building downstream C++ message packages",
+        "Setting ROS_DOMAIN_ID to a non-zero integer on a single-robot laptop",
+        "Using --symlink-install with an ament_python package instead of C++"
+      ],
+      "correct_index": 0,
+      "explanation": "Each shell needs the workspace overlay sourced so `AMENT_PREFIX_PATH` knows where your newly built package lives.",
+      "reteach_analogy": "You printed a fresh building directory booklet yet forgot to put it on the front desk.",
+      "trap_note": "Always open a fresh sourced terminal after adding new executables or renaming packages.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_02_3",
+      "chapter_slug": "rob_ch06_l02",
+      "skill_id": "rob_06_02",
+      "question": "Which ROS 2 CLI command verifies the actual publishing frequency (in Hz) of `/odom`?",
+      "options": [
+        "ros2 node info /odom",
+        "ros2 topic list -t",
+        "ros2 topic hz /odom",
+        "ros2 topic echo /odom --once"
+      ],
+      "correct_index": 2,
+      "explanation": "`ros2 topic hz` measures arrival spacing between live messages and reports average rate, min, max, and standard deviation.",
+      "reteach_analogy": "Standing by a bus stop with a stopwatch to check whether buses really come every 10 minutes.",
+      "trap_note": "Low average Hz or huge max gap reveals CPU stalls or USB hiccups instantly.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_03_1",
+      "chapter_slug": "rob_ch06_l03",
+      "skill_id": "rob_06_03",
+      "question": "Which ROS 2 communication pattern best fits `Drive 5 metres to charging dock while reporting progress and allowing mid-way cancel`?",
+      "options": [
+        "Action",
+        "Service",
+        "Topic",
+        "Parameter"
+      ],
+      "correct_index": 0,
+      "explanation": "Actions handle long-running tasks with goal acceptance, continuous feedback updates, final result, and clean cancellation.",
+      "reteach_analogy": "Just like a Swiggy delivery showing live status with a Cancel button until the rider reaches your gate.",
+      "trap_note": "Blocking inside a synchronous Service for 15 seconds locks callers and provides no clean progress feedback.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_03_2",
+      "chapter_slug": "rob_ch06_l03",
+      "skill_id": "rob_06_03",
+      "question": "A LiDAR node publishes `/scan` with `BEST_EFFORT` QoS, and your custom node subscribes using `RELIABLE`. What happens?",
+      "options": [
+        "DDS silently upgrades the LiDAR publisher to RELIABLE mode automatically",
+        "Every dropped Wi-Fi scan triggers an automatic HTTP fallback retry loop",
+        "They are incompatible and zero scans arrive with no runtime crash",
+        "The subscriber receives only the first latched scan on startup then halts"
+      ],
+      "correct_index": 2,
+      "explanation": "A `RELIABLE` subscriber requires guaranteed delivery, which a `BEST_EFFORT` publisher does not promise. DDS blocks matching silently.",
+      "reteach_analogy": "Demanding registered speed-post signature receipts from a courier who only throws flyers in the mailbox.",
+      "trap_note": "Always check `ros2 topic info /scan -v` when a topic shows up in the list yet receives nothing.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_03_3",
+      "chapter_slug": "rob_ch06_l03",
+      "skill_id": "rob_06_03",
+      "question": "Which Durability setting lets a late-joining Nav2 node receive a static floorplan `/map` published once 30 seconds earlier?",
+      "options": [
+        "VOLATILE",
+        "TRANSIENT_LOCAL",
+        "BEST_EFFORT",
+        "KEEP_ALL"
+      ],
+      "correct_index": 1,
+      "explanation": "`TRANSIENT_LOCAL` makes the publisher latch recent messages so new subscribers immediately receive the map upon joining.",
+      "reteach_analogy": "Pinning the flat floorplan onto the lobby noticeboard instead of shouting it once at 9 AM.",
+      "trap_note": "Both publisher and matching subscriber need compatible durability settings.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_04_1",
+      "chapter_slug": "rob_ch06_l04",
+      "skill_id": "rob_06_04",
+      "question": "In the standard REP-105 robot coordinate chain, which order runs from global map down to a roof sensor?",
+      "options": [
+        "base_link -> map -> odom -> lidar_link",
+        "lidar_link -> map -> base_link -> odom",
+        "odom -> lidar_link -> map -> base_link",
+        "map -> odom -> base_link -> lidar_link"
+      ],
+      "correct_index": 3,
+      "explanation": "Every child has one parent: `map` anchors global position, `odom` provides continuous local tracking, `base_link` is the chassis, and sensors attach to `base_link`.",
+      "reteach_analogy": "City map -> front gate -> moving chair -> webcam mounted on the chair.",
+      "trap_note": "Never allow loops or two publishers fighting over the same child frame.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_04_2",
+      "chapter_slug": "rob_ch06_l04",
+      "skill_id": "rob_06_04",
+      "question": "Under ROS right-hand coordinates (`base_link`), which directions do `+X`, `+Y`, and `+Z` point?",
+      "options": [
+        "+X right, +Y forward, +Z up",
+        "+X forward, +Y right, +Z down",
+        "+X forward, +Y left, +Z up",
+        "+X left, +Y up, +Z forward"
+      ],
+      "correct_index": 2,
+      "explanation": "Standard ROS mobile robots define +X forward, +Y left, and +Z up (right-hand rule).",
+      "reteach_analogy": "Stand on the robot facing front: nose is +X, left shoulder is +Y, top of head is +Z.",
+      "trap_note": "Camera optical frames use a different convention (+Z forward out of the lens), so check URDF rotations carefully.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_04_3",
+      "chapter_slug": "rob_ch06_l04",
+      "skill_id": "rob_06_04",
+      "question": "A sensor frame `lidar_link` sits 0.20 m ahead of `base_link` along `+X` (zero rotation). A wall reads at `(1.50 m, 0.0 m)` in `lidar_link`. Where is it in `base_link`?",
+      "options": [
+        "(1.70 m, 0.0 m)",
+        "(1.50 m, 0.20 m)",
+        "(1.30 m, 0.0 m)",
+        "(0.20 m, 1.50 m)"
+      ],
+      "correct_index": 0,
+      "explanation": "Adding the sensor mount offset `(0.20, 0.0)` to the reading `(1.50, 0.0)` gives `1.70 m` ahead of `base_link`.",
+      "reteach_analogy": "If your outstretched hand sits 20 cm ahead of your chest and a book is 150 cm past your hand, it is 170 cm from your chest.",
+      "trap_note": "Keep transform direction (`parent -> child` vs `child -> parent`) crystal clear to avoid subtracting when you meant to add.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_05_1",
+      "chapter_slug": "rob_ch06_l05",
+      "skill_id": "rob_06_05",
+      "question": "What is the main advantage of wrapping your ESP32 motor bridge inside `ros2_control` instead of calling serial inside a planner node?",
+      "options": [
+        "It executes ESP32 PWM firmware natively inside the Linux kernel thread",
+        "It negotiates higher USB-UART baud rates automatically above 10 Mbps",
+        "It removes the requirement for quadrature encoders on differential drives",
+        "Controllers and planners stay identical across Gazebo and real hardware"
+      ],
+      "correct_index": 3,
+      "explanation": "`ros2_control` cleanly separates hardware I/O (`read()`/`write()`) from reusable controller logic (`update()`).",
+      "reteach_analogy": "Keeping the hotel receptionist in place lets you swap the real kitchen for a test kitchen without rewriting the guest menu.",
+      "trap_note": "Always isolate hardware registers and serial framing inside the Hardware Interface layer.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_05_2",
+      "chapter_slug": "rob_ch06_l05",
+      "skill_id": "rob_06_05",
+      "question": "Why should UART motor commands between Linux and ESP32 include a sync header and CRC-16 checksum?",
+      "options": [
+        "To compress binary encoder ticks by 90 percent over low-baud links",
+        "To catch EMI bit flips or dropped bytes before driving motors wrongly",
+        "To meet Linux dialout group frame-alignment permissions at startup",
+        "To eliminate the common ground wire between the SBC and ESP32 board"
+      ],
+      "correct_index": 1,
+      "explanation": "Motor switching EMI can corrupt UART bytes. Checking sync header + CRC rejects bad frames safely instead of executing garbled numbers.",
+      "reteach_analogy": "Like putting a wax seal and check digit on a bank cheque so smudged digits get rejected instead of overpaying 100x.",
+      "trap_note": "Also track `bad_crc_count` in diagnostics to spot loose cables or bad shielding early.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_05_3",
+      "chapter_slug": "rob_ch06_l05",
+      "skill_id": "rob_06_05",
+      "question": "What happens inside a good `ros2_control` loop if the ESP32 fails to answer a single `read()` frame?",
+      "options": [
+        "It blocks indefinitely inside read() until the next valid frame arrives",
+        "It uses a short timeout and zeroes commands after consecutive misses",
+        "It repeats the last non-zero PWM command indefinitely until USB resets",
+        "It unloads and reloads the USB serial kernel driver on every timeout"
+      ],
+      "correct_index": 1,
+      "explanation": "Non-blocking or short-timeout reads prevent deadlocks while consecutive-miss counters trigger safe stop on real link loss.",
+      "reteach_analogy": "If the kitchen does not reply within one second, the receptionist notes a delayed ticket instead of freezing the entire lobby.",
+      "trap_note": "Always combine host-side timeout tracking with an independent ESP32 hardware/command watchdog.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_06_1",
+      "chapter_slug": "rob_ch06_l06",
+      "skill_id": "rob_06_06",
+      "question": "When replaying a recorded rosbag (`ros2 bag play run1 --clock`) into your localization node, which parameter must be true on listening nodes?",
+      "options": [
+        "force_volatile",
+        "auto_restart",
+        "enable_usb_clock",
+        "use_sim_time"
+      ],
+      "correct_index": 3,
+      "explanation": "`use_sim_time:=true` tells nodes to follow the bag's `/clock` topic instead of real wall-clock time so TF2 lookups and timers stay aligned.",
+      "reteach_analogy": "Reading old diary dates using the calendar from the day it happened, not today's wristwatch.",
+      "trap_note": "Forgetting `use_sim_time:=true` causes endless TF `extrapolation into the past` warnings.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_06_06_2",
+      "chapter_slug": "rob_ch06_l06",
+      "skill_id": "rob_06_06",
+      "question": "Why should raw uncompressed HD camera topics usually be excluded (or compressed) when recording long field rosbags on a small SBC?",
+      "options": [
+        "Raw video writes tens of MB/s, filling disk and causing IO drops",
+        "MCAP bag containers reject sensor_msgs/Image payloads by schema",
+        "Enabling record pauses camera auto-exposure callbacks during capture",
+        "Compressed topics carry zero decoding overhead during offline replay"
+      ],
+      "correct_index": 0,
+      "explanation": "A single 1280x720 RGB 30 Hz stream writes ~80 MB/s uncompressed (~4.8 GB per minute), overwhelming typical SD cards and USB buses.",
+      "reteach_analogy": "Packing a suitcase with printed posters instead of folded snapshots fills the bag in ten seconds.",
+      "trap_note": "Record compressed JPEG/H.264 or lower-rate diagnostic thumbnails during long autonomous tests.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_06_06_3",
+      "chapter_slug": "rob_ch06_l06",
+      "skill_id": "rob_06_06",
+      "question": "Which `/diagnostics` status level signals that a sensor stopped publishing completely beyond its timeout window?",
+      "options": [
+        "OK",
+        "INFO",
+        "STALE",
+        "DEBUG"
+      ],
+      "correct_index": 2,
+      "explanation": "Standard ROS diagnostics mark silent or expired heartbeats as `STALE` (distinct from active `WARN` or `ERROR` reports).",
+      "reteach_analogy": "A missing train update on the station board gets flagged as outdated rather than labeled on-time.",
+      "trap_note": "Always check sensor age alongside Hz rate inside diagnostic updaters.",
+      "difficulty": 1
+    }
+  ]
+}

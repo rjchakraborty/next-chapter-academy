@@ -1,0 +1,674 @@
+{
+  "part_num": 11,
+  "part_title": "Part 11: Product Engineering and Field Readiness",
+  "chapters": [
+    {
+      "chapter_slug": "rob_ch11_l01",
+      "chapter_num": 59,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_01",
+      "lesson_code": "11.1",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 48-52+",
+      "title": "CAD Tolerances, Mounting, Enclosure, and Cable Strain Relief",
+      "subtitle": "Why a `5.0 mm` hole designed in CAD fails to fit a `5.0 mm` bolt off a 3D printer, and why tugged wires break before motors do.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Tailoring a Shirt Collar With Breathing Room and Stitching a Heavy Loop",
+      "analogy_body": "A tailor never cuts a shirt collar to the exact millimetre of your neck; you need a seam allowance so you can actually button it and breathe. 3D-printed enclosures need that exact clearance tolerance around bolts, bearings, and PCBs. And cable strain relief acts like a knotted cord loop inside a kettle plug: even if someone trips on the wire, the knot catches the yank instead of ripping copper pads off the circuit board.",
+      "body_markdown": "Desktop prototypes taped to cardboard survive 10 minutes; real products survive 10,000 vibrations. When designing enclosures in CAD (FreeCAD, Fusion, or Onshape), add realistic manufacturing clearances. On standard FDM 3D printers (`0.4 mm` nozzle), printed holes shrink slightly inward: design `+0.2 mm` to `+0.4 mm` diametric clearance for sliding/bolt fits (so an `M3` clearance hole is `3.4 mm`, not `3.0 mm`), and `+0.5 mm` around PCB snap pockets.\n\nNever thread metal bolts repeatedly straight into soft PLA plastic! Use brass heat-set inserts or captive hex nut traps so technicians can open the lid 30 times during debugging without stripping threads. Put standoffs beneath every PCB so solder joints never kiss aluminum chassis walls or rub against stray metal screws.\n\nLeave room for heat and hands. Add vent louvers (high and low for natural convection) away from splash paths, route noisy motor wires on the opposite side from I2C/camera harnesses, and verify with a CAD tool-clearance check that a hex driver actually fits straight onto every recessed screw.\n\nFinally, assume every wire will get tugged. Clamp harnesses with zip-tie saddles, P-clips, or rubber grommets BEFORE they reach fragile JST/Dupont headers. Leave a small service loop (`30-50 mm` slack) on moving joints so flexing bends a long curve instead of snapping copper strands right at a stiff solder joint.",
+      "production_failure": "A field robot mounted its USB-C camera wire straight into a naked PCB socket with zero strain relief. During normal corridor bump vibrations, 6 hours of subtle cable sway fatigued the connector pads right off the motherboard, dropping the robot blind mid-shift.",
+      "worked_example": "A `90x65 mm` PCB mounts inside an FDM PETG box using four `M3` brass heat-set inserts (`4.6 mm` boss hole, `10 mm` tall standoffs). Cable entry passes through a `10 mm` rubber grommet clamped by a bolted saddle before plugging into the board with a `40 mm` service loop. Lid-off servicing takes under `90 seconds` using a single `2.5 mm` hex driver with zero tool interference.",
+      "interview_angles": [
+        "State typical FDM 3D-printing clearance rules for `M3` bolt holes, press fits, and snap-in PCB pockets.",
+        "Explain why brass heat-set inserts or captive nuts beat tapping bolts directly into PLA/PETG for serviceable robots.",
+        "Describe two practical rules for cable strain relief and motor-vs-signal wire routing inside compact enclosures."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Clearance Tolerance",
+        "Heat-Set Insert",
+        "Strain Relief",
+        "Service Loop",
+        "Standoff"
+      ],
+      "safety_note": "Home-bench mechanical work. Deburr sharp drilled edges, wear eye protection when cutting/drilling enclosures, and ensure metal standoffs cannot short adjacent PCB traces.",
+      "build_assignment": "Design a printable enclosure or mounting plate for your robot controller PCB featuring `+0.3 mm` FDM hole clearances, `M3` captive-nut or heat-set bosses, PCB standoffs, vent slots, and zip-tie strain-relief saddles; print or dry-fit and verify with a 10-cycle assembly/disassembly check.",
+      "acceptance_tests": [
+        "CAD model includes explicit clearance tolerances (e.g. `3.4 mm` for `M3` pass-through) and `>= 5 mm` PCB standoff lift.",
+        "Every external cable passes through a strain-relief anchor/grommet before terminating on a board connector.",
+        "Tool-access check confirms one standard hex driver opens and closes the lid cleanly without scraping components.",
+        "Tug test (`10 N` gentle hand pull on external harness) transfers load to chassis anchor, zero movement at PCB header."
+      ],
+      "portfolio_items": [
+        "README documenting material choice (PETG/ABS vs PLA), clearance table, and fastener list",
+        "Exploded CAD diagram labeling standoffs, inserts, vents, and strain-relief anchors",
+        "CAD source / STEP / STL files and print settings",
+        "Test results showing fit measurements, 10-cycle lid test, and strain-relief pull check",
+        "Limitations and lessons learned (thermal softening in PLA near motors, print warping)"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Mechanical Board Export Docs",
+          "url": "https://docs.kicad.org/"
+        },
+        {
+          "label": "ROS 2 URDF Mesh & Collision Docs",
+          "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html"
+        }
+      ],
+      "tradeoffs_note": "PLA prints easily on home benches but softens around `55-60 C`, warping under warm motor mounts or parked cars in Indian summers. PETG resists heat (`~75-80 C`) and flexes slightly without snapping, while machined aluminum excels for rigid bearing mounts at higher cost and machining lead time."
+    },
+    {
+      "chapter_slug": "rob_ch11_l02",
+      "chapter_num": 60,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_02",
+      "lesson_code": "11.2",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 48-52+",
+      "title": "Power Budget, Protected Battery Runtime, and Safe Shutdown",
+      "subtitle": "Predicting real-world runtime honestly with derating margins and shutting down computers cleanly before voltage collapses.",
+      "estimated_min": 30,
+      "difficulty": 2,
+      "analogy_title": "Your Home UPS Backup Battery Beeping Before the Lights Cut Out",
+      "analogy_body": "A good home UPS does not wait until the battery is stone dead and yank the plug out of your desktop PC, corrupting half-saved files. It estimates remaining juice, sounds an amber warning at 25 percent, and triggers a polite shutdown while enough reserve stays to save state and turn off safely. A robot's protected battery management system (BMS) and Linux shutdown daemon do that exact job on wheels.",
+      "body_markdown": "To size runtime honestly, never divide sticker amp-hours (`Ah`) by average idle current! Work in Watt-hours (`Wh`) so rails at `5 V`, `12 V`, and `24 V` add apples-to-apples, and apply real conversion efficiency plus usable-capacity derating. Usable energy of a protected pack is roughly `Wh_usable = V_nom * Ah * 0.80` (reserving 20 percent buffer for cell longevity and aging).\n\nSum every subsystem honestly: `P_total = (P_compute + P_sensors + P_motors_avg) / buck_efficiency`. Typical buck efficiency sits around `0.85` to `0.90` (LDO regulators waste huge power as heat!). Also check PEAK current (boot spike + motor stall surge + LiDAR spin-up) separately from AVERAGE power so your fuse, BMS, wire gauge, and buck converters never trip during a sudden stop-and-turn.\n\nChoose protected battery packs with a properly rated built-in BMS (over-voltage, under-voltage, over-current, short-circuit, and thermal cutoff) plus an external blade/cartridge fuse sized right near the battery positive terminal. Never wire bare unprotected lithium cells or DIY chargers onto a bench robot.\n\nProtect your filesystem from sudden brownouts! On SBCs (Raspberry Pi / Jetson), yanking power at `10.0 V` corrupts SD cards and half-written rosbags. Poll pack voltage with hysteresis (debounce for `10 s` so a brief motor turn spike does not trigger fake shutdown): warn at `20%` (pause new missions, drive to dock), and execute graceful `shutdown -h now` + cut non-essential rails at `12%`.",
+      "production_failure": "A field rover sized a `3S 3000 mAh` pack (`33.3 Wh`) using idle compute numbers (`8 W`) and claimed '4 hours runtime'. In real patrols with two drive motors (`18 W` avg), LiDAR, SBC, and buck loss (`0.85`), draw hit `38 W`, killing the pack (80% usable capacity) in `42 minutes` and corrupting the Linux SD card twice via abrupt BMS cutoff.",
+      "worked_example": "Suppose a protected `3S` Li-ion pack (`11.1 V` nominal, `5.0 Ah`) holds `55.5 Wh` nameplate and `44.4 Wh` usable (`0.80` derating). Rail loads: compute `10 W`, LiDAR + camera `4 W`, average drive motors `14 W`. Total load `28 W / 0.88` converter efficiency = `31.8 W`. Honest runtime = `44.4 / 31.8 = 1.40 hours` (`84 minutes`), keeping `20%` reserve for safe return-to-dock and clean Linux shutdown.",
+      "interview_angles": [
+        "Explain why power budgets must sum in Watts across voltage rails rather than directly adding milliamps at `5 V` and `12 V`.",
+        "Differentiate average power (runtime calculation) from peak surge current (fuse, BMS, wire gauge, and buck rating).",
+        "Describe hysteresis/debouncing in low-battery shutdown so a 1-second motor climb does not prematurely kill Linux."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Watt-Hour Budget",
+        "Protected BMS",
+        "Buck Efficiency",
+        "Peak Surge Current",
+        "Hysteresis Shutdown"
+      ],
+      "safety_note": "Home-bench battery safety: use ONLY commercial protected packs with certified chargers, install an inline fuse immediately at the battery positive lead, never short terminals, never puncture/crush packs, and never build bare lithium chargers.",
+      "build_assignment": "Create a spreadsheet/markdown power budget for your robot (average + peak per rail, converter losses, wire gauge, fuse rating, `0.80` derated runtime) and implement a debounced voltage monitor script triggering `WARN` at `20%` and graceful shutdown simulation at `12%`.",
+      "acceptance_tests": [
+        "Power budget sums all rails in Watts with explicit buck efficiency (`<= 0.90`) and `0.80` usable-Wh derating.",
+        "Fuse rating sits above max continuous load and safely below wire/BMS continuous rating.",
+        "Low-voltage monitor applies `>= 5 s` debounce + hysteresis so brief `1 s` sag spikes do not trigger shutdown.",
+        "Simulated discharge sweep cleanly emits `WARN_RETURN_DOCK` then `SAFE_SHUTDOWN` with zero abrupt kill."
+      ],
+      "portfolio_items": [
+        "README presenting average vs peak rail budgets and battery protection rules",
+        "Power tree diagram showing battery -> fuse -> E-stop -> bucks -> rails",
+        "Source code for voltage monitor / graceful shutdown daemon",
+        "Test results comparing predicted runtime vs measured bench discharge curve",
+        "Limitations and lessons learned (cold-weather sag, pack aging, SD card read-only overlay)"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad Schematic & Power Rails Docs",
+          "url": "https://docs.kicad.org/"
+        },
+        {
+          "label": "Falstad Circuit Simulator",
+          "url": "https://www.falstad.com/circuit/"
+        }
+      ],
+      "tradeoffs_note": "Reserving 20 percent usable battery margin cuts sticker runtime slightly but dramatically extends cell cycle life and saves stranded field recoveries. Adding a read-only Linux overlay filesystem costs minor setup time yet eliminates almost all sudden-power-loss corruption."
+    },
+    {
+      "chapter_slug": "rob_ch11_l03",
+      "chapter_num": 61,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_03",
+      "lesson_code": "11.3",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 48-52+",
+      "title": "Low-Voltage Docking Alignment and Approved Charging Safety",
+      "subtitle": "Helping a tired robot line up cleanly on low-voltage contacts without shorts, sparks, or DIY charger hazards.",
+      "estimated_min": 28,
+      "difficulty": 2,
+      "analogy_title": "Setting an Electric Cordless Kettle Onto Its Molded Base Ring",
+      "analogy_body": "You never plug a cordless kettle by aiming two naked needles at a live wall socket. Its flared plastic guide ring funnels the kettle down straight even if you drop it slightly crooked, and the recessed base pads stay cold and safe until proper seating engages power. A robot charging dock follows those exact principles: wide physical funnel guides, low-voltage contact gating, and an approved off-the-shelf charger tucked safely inside.",
+      "body_markdown": "Autonomous docking turns a demo robot into a 24/7 appliance. Treat docking as two tightly paired halves: mechanical forgiveness and electrical safety. Never demand `+/- 1 mm` accuracy from Nav2 on slippery floors! Build a wide flared mechanical funnel (`+/- 35 mm` capture mouth, `+/- 15 deg` yaw lead-in) paired with spring-loaded pogo pins or wiping brass pads so small wheel slips self-center cleanly.\n\nUse a two-stage approach sequence. Nav2 handles coarse navigation to a staging pose `0.60 m` directly in front of the dock. Then a local high-rate sensor (AprilTag, reflective IR strip, or bumper + LiDAR V-notch shape) guides slow creeping backup (`<= 0.08 m/s`). Verify seating mechanically via a microswitch or dual contact sense before declaring `DOCKED`.\n\nElectrical safety on exposed dock contacts is non-negotiable. Keep the dock pads strictly dead (`0 V`, open relay/MOSFET) when no robot is seated! Only enable the low-voltage output (`<= 24 V DC` current-limited, certified commercial charger upstream, zero exposed AC mains anywhere) after a handshake check (resistor divider / contact sense / polarity check). Include reverse-polarity protection (ideal diode or P-MOSFET) on the robot side so touching a stray metal broom handle across dock contacts creates zero fireworks.\n\nAdd timeout and retry bounds: if docking fails alignment after 3 attempts, stop `0.5 m` clear, park safely, and alert the operator rather than ramming the wall 40 times.",
+      "production_failure": "A prototype dock wired `12 V` straight onto bare exposed copper strips with no presence-switch gating or reverse-polarity protection. A dropped stainless washer bridged the strips on the warehouse floor, welding itself glowing hot and blowing the dock fuse before anyone noticed.",
+      "worked_example": "A low-voltage bench dock (`16.8 V` max, certified commercial CC/CV brick enclosed inside) presents two recessed spring pads behind a `70 mm` wide tapered funnel (`+/- 35 mm` capture). Coarse Nav2 brings the rover within `+/- 25 mm` and `+/- 10 deg`; slow AprilTag servoing docks at `0.06 m/s`. A sense resistor confirms seating for `1.5 s` before energizing the charge relay. Across 10 trials, `10/10` dock cleanly (`0` false sparks, `3-attempt` retry limit tested via deliberate offset).",
+      "interview_angles": [
+        "Explain why exposed docking contacts must stay de-energized until a robot seating/handshake check passes.",
+        "Describe how mechanical funnel geometry reduces the required Nav2 pose accuracy on real dusty floors.",
+        "Walk through the two-stage coarse-Nav2 plus fine-local-alignment docking state machine and retry cutoff."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Mechanical Funnel",
+        "Pogo Contacts",
+        "Contact Handshake",
+        "Reverse-Polarity Protection",
+        "Two-Stage Docking"
+      ],
+      "safety_note": "Home-bench safety: strictly low-voltage DC (`<= 24 V`) using an approved commercial charger brick with its AC plug unmodified. Never build mains-voltage docks, expose bare AC, or bypass a battery pack's certified charger/BMS.",
+      "build_assignment": "Design a mock low-voltage docking alignment fixture (mechanical V-funnel + contact seating microswitch/sense pin) and write the two-stage docking state machine (`STAGE -> FINE_ALIGN -> CONTACT_VERIFY -> CHARGE_ENABLE`, max 3 retries) tested with a bench multimeter/LED indicator before any real charger hookup.",
+      "acceptance_tests": [
+        "Exposed dock pads read `0 V` when un-docked; indicator/relay enables only after valid seating handshake.",
+        "Mechanical lead-in funnel tolerates at least `+/- 25 mm` lateral offset and `+/- 10 deg` yaw offset.",
+        "State machine creeps at `<= 0.08 m/s` on final approach and aborts cleanly after `3` failed attempts.",
+        "Reverse-polarity and accidental pad-short cases are explicitly mitigated in schematic and test checklist."
+      ],
+      "portfolio_items": [
+        "README documenting electrical safety boundaries, approved charger spec, and retry policy",
+        "CAD/sketch of flared funnel alignment and electrical handshake schematic",
+        "Source code for docking state machine (`dock_controller`)",
+        "Test results showing 10-trial alignment hit rate and de-energized pad multimeter check",
+        "Limitations and lessons learned (dusty pad oxidation, wheel slip on smooth tiles)"
+      ],
+      "tool_links": [
+        {
+          "label": "Nav2 Docking Docs",
+          "url": "https://docs.nav2.org/"
+        },
+        {
+          "label": "Falstad Low-Voltage Circuit Sim",
+          "url": "https://www.falstad.com/circuit/"
+        }
+      ],
+      "tradeoffs_note": "Pogo contacts are cheap, efficient, and deliver higher charge current cleanly, though dust or bent pins require occasional wiping. Inductive wireless pads eliminate bare metal contacts entirely, at lower efficiency (`70-80%`), extra heat, tighter alignment tolerances, and higher BOM cost."
+    },
+    {
+      "chapter_slug": "rob_ch11_l04",
+      "chapter_num": 62,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_04",
+      "lesson_code": "11.4",
+      "study_mode": "home_bench",
+      "week_range": "Weeks 48-52+",
+      "title": "Reliability, FMEA, Fault Injection, and Endurance Testing",
+      "subtitle": "Finding failures on your workbench deliberately before a customer discovers them on Friday night.",
+      "estimated_min": 30,
+      "difficulty": 3,
+      "analogy_title": "An Aeroplane Pre-Flight Checklist and Controlled Engine-Out Drill",
+      "analogy_body": "Pilots do not wait for an actual Atlantic storm to find out what happens if one fuel pump quits. They write down every scary failure beforehand (FMEA), rank how bad and how likely it is, and practice controlled drills inside a safe simulator. Endurance testing runs your robot loop long enough for lazy memory leaks, overheating regulators, and loose bolts to expose themselves honestly.",
+      "body_markdown": "A robot that works 'once on video' is a magic trick. Field-ready hardware survives boring hours of repetition and messy faults gracefully. Start with a concise Failure Mode and Effects Analysis (`FMEA`) table before running field trials. For each subsystem (battery, motors, MCU, Wi-Fi, camera, LiDAR, E-stop), list: failure mode, effect, Severity (`1-10`), Occurrence (`1-10`), Detection (`1-10`), Risk Priority Number (`RPN = S * O * D`), and concrete mitigation.\n\nNever leave high-severity failures (`S >= 8`, like runaway motors or overheating batteries) protected solely by software logs! Add hardware mitigations (E-stop cutting motor rail, watchdog, fuse, mechanical stops).\n\nNext, execute deliberate fault-injection drills on the bench while restrained (wheels lifted off the table first!): unplug the LiDAR USB cable mid-run, kill the ROS 2 perception node, block Wi-Fi access, inject a corrupted serial frame, and press E-stop. Confirm the robot transitions deterministically to `SAFE_STOP` within your deadline (e.g. `<= 500 ms`), logs the exact fault code, and does NOT auto-resume unexpectedly when plugged back in.\n\nFinally, run an endurance soak test (e.g. 2 to 4 hours continuous cycling or 50 simulated/bench missions). Graph free RAM (catching memory leaks!), CPU temperature (catching thermal throttling!), loop jitter, reconnect count, and fastener tightness after vibration. Fix the top 2 surprises discovered during the soak before shipping.",
+      "production_failure": "A clean inspection robot passed twenty 3-minute bench demos flawlessly. On its first 3-hour customer endurance pilot, an unclosed OpenCV frame buffer leaked `12 MB` every minute, triggering the Linux OOM killer at hour `2.2` and stranding the robot sideways in the middle of a forklift aisle.",
+      "worked_example": "A 6-row FMEA flags 'USB camera disconnect' (`S=6, O=5, D=3, RPN=90`) and 'Motor driver stuck ON / MCU hang' (`S=9, O=3, D=4, RPN=108`). Adding hardware watchdog + E-stop coil cut drops Detection/Severity risk cleanly. Fault injection confirms wheels stop in `180 ms` on LiDAR pull and `0 ms` delay on E-stop. A 2-hour soak test logs flat RAM (`412 MB` -> `416 MB`), steady `58 C` CPU temp, and catches one loose `M3` motor mount screw.",
+      "interview_angles": [
+        "Explain how FMEA prioritizes mitigations using Severity, Occurrence, and Detection (`RPN = S * O * D`) and why `S >= 8` gets special attention.",
+        "List 4 fault-injection tests you run on a mobile robot with wheels lifted before clearing it for floor demos.",
+        "Describe what metrics you graph during a 2-hour endurance soak test to uncover silent bugs like memory leaks or thermal creep."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "FMEA",
+        "Risk Priority Number",
+        "Fault Injection",
+        "Endurance Soak Test",
+        "Memory Leak"
+      ],
+      "safety_note": "Home-bench test safety: ALWAYS elevate drive wheels off the bench/floor during fault-injection tests involving motor commands, hangs, or sensor disconnects. Keep E-stop immediately accessible.",
+      "build_assignment": "Author a 10-row FMEA table covering power, drive, sensors, comms, and software; execute 5 controlled fault-injection drills (wheels raised!) recording stop latency and recovery behavior; run a 60+ minute soak test graphing RAM, CPU temp, and loop jitter.",
+      "acceptance_tests": [
+        "FMEA contains at least 10 realistic failure modes with `S`, `O`, `D`, `RPN`, and concrete hardware/software mitigations.",
+        "All 5 fault-injection tests trigger `SAFE_STOP` within `<= 500 ms` with zero unexpected auto-restart on reconnection.",
+        "60+ minute soak log records RAM, CPU temperature, and error/drop counters proving flat memory (`< 5%` drift).",
+        "Post-soak mechanical inspection checks screw tightness, cable wear, and connector seating."
+      ],
+      "portfolio_items": [
+        "README summarizing test philosophy, safety setup, and pass/fail criteria",
+        "FMEA spreadsheet/markdown table sorted by `RPN` and Severity",
+        "Fault-injection runner script and soak telemetry logger",
+        "Test results with latency log table and RAM/temperature soak charts",
+        "Limitations and lessons learned (defects caught by soak, vibration threadlocker plan)"
+      ],
+      "tool_links": [
+        {
+          "label": "ROS 2 Diagnostics & Lifecycle Nodes",
+          "url": "https://docs.ros.org/en/jazzy/index.html"
+        },
+        {
+          "label": "FreeRTOS Watchdog & Reliability Docs",
+          "url": "https://www.freertos.org/Documentation/RTOS_book.html"
+        }
+      ],
+      "tradeoffs_note": "Endurance soaking and fault injection feel slower than adding shiny new features, yet catching one memory leak or loose screw before a live customer pilot saves days of embarrassment and hardware damage."
+    },
+    {
+      "chapter_slug": "rob_ch11_l05",
+      "chapter_num": 63,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_05",
+      "lesson_code": "11.5",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 48-52+",
+      "title": "Security, Authenticated Diagnostics, and Signed OTA Rollback",
+      "subtitle": "Locking down field robots with verified parcels, anti-rollback version numbers, and automatic A/B recovery when an update fails to boot.",
+      "estimated_min": 32,
+      "difficulty": 3,
+      "analogy_title": "A Wax-Sealed Courier Parcel With a Spare Door Key Waiting Inside",
+      "analogy_body": "Never let a stranger slip an unlabeled floppy disk into your shop till. A signed OTA update behaves like a courier parcel stamped with an unforgeable wax seal (HMAC/signature) and a printed bill number strictly higher than last week's (anti-rollback). Better still, the robot installs it into spare room B while keeping working room A untouched: if room B fails to wake up properly, the door automatically flips back to room A.",
+      "body_markdown": "Robots shipped outside your desk share Wi-Fi with offices, warehouses, and untrusted routers. Leaving SSH on password `ubuntu/ubuntu`, opening unauthenticated ROS 2 diagnostic HTTP ports, or flashing raw unsigned `.bin` files invites bricked hardware and safety tampering.\n\nHarden field access in three crisp moves. First, disable password SSH (`PasswordAuthentication no`, SSH keys only) and restrict diagnostic dashboards to authenticated localhost/VPN tunnels. Second, never hardcode API keys or OTA signing secrets inside firmware Git repos. Third, authenticate every firmware update with a signed manifest containing `version` (strictly monotonic integer), `sha256` payload digest, `hardware_id` target check, and cryptographic signature (`HMAC-SHA256` for symmetric lab builds, asymmetric `Ed25519`/`ECDSA` in production).\n\nAlways pair signed updates with anti-rollback AND A/B atomic rollback. Anti-rollback rejects older signed firmware (`manifest.version <= current_version`) so an attacker cannot replay an old buggy release. A/B partitioning writes the new image strictly to the inactive slot (`slot_b` while running `slot_a`), flips `pending_verify`, and reboots. Only after the new firmware passes self-tests (sensors up, watchdog fed, healthy comms) does it mark itself `confirmed`. If it crashes or drops power mid-boot, the bootloader automatically rolls straight back to `slot_a`!\n\nKeep the safety boundary crystal clear: NEVER apply an OTA update while motors are armed or a robot is driving. Gate updates strictly on `PARKED + SAFE_STOP + BATTERY >= 40%`.",
+      "production_failure": "A small fleet pushed an unverified unsigned patch over cellular HTTP without A/B rollback. A dropped byte corrupted the single flash slot across 14 units overnight, forcing engineers to travel onsite with USB-UART cables to hand-reflash every single robot.",
+      "worked_example": "Running `slot_a` at `version = 12`. An update manifest arrives for `version = 13` targeting `rover_v2`. Verifier checks: (1) valid HMAC-SHA256 signature, (2) `hardware_id == 'rover_v2'`, (3) `version 13 > 12` (monotonic pass), (4) image SHA-256 matches manifest. It writes `slot_b` and enters `pending_verify`. Boot self-test crashes once -> bootloader automatically reverts active slot back to `slot_a (v12)` and logs `OTA_ROLLBACK_BOOT_FAIL`.",
+      "interview_angles": [
+        "Explain the difference between verifying a SHA-256 hash alone versus verifying a cryptographic signature on an OTA manifest.",
+        "Walk through why monotonic anti-rollback version checks matter even when firmware images are validly signed.",
+        "Describe the A/B slot state transition (`IDLE -> FLASHING -> PENDING_VERIFY -> CONFIRMED` vs `ROLLBACK`) during a mid-boot crash."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": "r18_signed_ota_rollback",
+      "jargon_terms": [
+        "Signed Manifest",
+        "HMAC-SHA256",
+        "Anti-Rollback",
+        "A/B Slot Update",
+        "Atomic Rollback"
+      ],
+      "safety_note": "Office-safe security lab. Never store real production private signing keys in code repositories, and always block OTA flashing whenever actuators are energized or battery is below safe threshold.",
+      "build_assignment": "Complete coding lab `r18_signed_ota_rollback` implementing HMAC-SHA256 signed manifest verification, monotonic version anti-rollback rejection, payload digest check, and A/B slot automatic rollback when `boot_self_test` fails.",
+      "acceptance_tests": [
+        "Coding lab `r18_signed_ota_rollback` passes `100%` of signature, tamper, downgrade, and boot-fail rollback tests.",
+        "Tampered payloads or invalid signatures are rejected before touching the inactive flash slot.",
+        "Valid older-version manifests (`version <= current_version`) are blocked by anti-rollback policy.",
+        "Failed boot health check atomically flips active boot target back to the last confirmed working slot."
+      ],
+      "portfolio_items": [
+        "README explaining OTA threat model, precondition gates (`PARKED`, battery `>= 40%`), and key separation",
+        "State diagram illustrating A/B partition flash, `PENDING_VERIFY`, `CONFIRMED`, and `ROLLBACK`",
+        "Source code for `r18_signed_ota_rollback` and manifest generator helper",
+        "Test results showing `100%` lab pass across tamper/downgrade/power-loss simulations",
+        "Limitations and lessons learned (symmetric HMAC vs asymmetric Ed25519 key storage on MCU)"
+      ],
+      "tool_links": [
+        {
+          "label": "ESP-IDF Over-The-Air Updates Docs",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html"
+        },
+        {
+          "label": "ESP-IDF App Rollback Mechanism",
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html#app-rollback"
+        }
+      ],
+      "tradeoffs_note": "Symmetric HMAC is simple for offline lab demos, yet every robot holds the shared secret! In real shipped fleets, always move to asymmetric signatures (`Ed25519` or `ECDSA P-256`) so robots only store the public verification key and never hold the signing private key."
+    },
+    {
+      "chapter_slug": "rob_ch11_l06",
+      "chapter_num": 64,
+      "part_num": 11,
+      "part_title": "Part 11: Product Engineering and Field Readiness",
+      "skill_id": "rob_11_06",
+      "lesson_code": "11.6",
+      "study_mode": "office_safe",
+      "week_range": "Weeks 48-52+",
+      "title": "Supplier Matrix, Assembly SOP, QC Checklist, and Costed BOM",
+      "subtitle": "Turning a one-off prototype into a repeatable kit anyone can source, assemble, inspect, and price accurately.",
+      "estimated_min": 26,
+      "difficulty": 2,
+      "analogy_title": "A Factory QC Clipboard and Recipe Sheet So Any Cook Makes the Same Dish",
+      "analogy_body": "A great chef cooking by memory makes one brilliant meal. A restaurant chain writes down exact gram weights, supplier substitutes, cooking steps, and a final taste check so ten branches serve the exact same plate every day. Your BOM, supplier matrix, assembly SOP, and QC checklist do the exact same thing for robots: no 'mystery module from that market lane' left inside your build.",
+      "body_markdown": "Prototypes hide expensive surprises: one-off eBay sensors, skipped torque checks, and forgotten shipping/GST costs. A clean Costed Bill of Materials (`BOM`) separates part number, manufacturer, description, qty, unit price (include `10%` spares/attrition), lead time, primary supplier, AND an approved secondary alternate so one out-of-stock board never halts assembly.\n\nPair the BOM with a concise Assembly SOP (Standard Operating Procedure). Write numbered steps with exact tool sizes, fastener threadlocker rules, wire colors, torque hints, and photo checkpoints BEFORE sealing the enclosure. A good test: hand your SOP to a friend and watch silently where they hesitate; every hesitation exposes an unwritten assumption.\n\nFinish with a printable QC (Quality Control) checklist that logs unit serial number, continuity/short check BEFORE battery plug-in, rail voltages (`3.3 V`, `5.0 V`, `12.0 V` with tolerance bounds), sensor self-tests, motor direction sanity check, E-stop cutoff pass, signed firmware version, and reviewer initials/date.\n\nUnderstand unit-economics basics too: prototype cost (`1 unit` with air shipping + GST) is rarely pilot cost (`10 units`) or batch cost (`100 units`). Track hardware BOM separately from assembly labor hours, packaging, test fixture depreciation, and warranty reserve (`~5-10%`) so interviews see real product maturity.",
+      "production_failure": "A robotics startup built 3 hand-wired demos using an obscure clone IMU with zero alternate supplier recorded. When a client ordered 12 pilot units, the original seller vanished, forcing an emergency PCB respin, new mounting brackets, and a 7-week slip.",
+      "worked_example": "A compact mobile inspection kit BOM lists 22 line items summing to `Rs 18,400` parts (`10%` spares buffer -> `Rs 20,240`), `4.5 hrs` assembly + QC labor, and `2` approved distributors per critical IC/sensor (MCU, motor driver, IMU, buck converter). The 18-point QC sheet rejects Unit #04 immediately when the `5 V` rail measures `4.55 V` under load due to a loose crimp before any camera gets plugged in.",
+      "interview_angles": [
+        "Explain what distinguishes a production-ready Costed BOM and supplier matrix from a rough hobby shopping cart.",
+        "Describe how an incoming pre-power continuity and rail-voltage QC check catches assembly mistakes before smoke escapes.",
+        "Explain how you track BOM cost vs assembly labor, spares, and warranty reserve at `1` vs `10` vs `100` unit scale."
+      ],
+      "visual_kind": "a2ui",
+      "visual_config": {},
+      "lab_id": null,
+      "jargon_terms": [
+        "Costed BOM",
+        "Supplier Matrix",
+        "Assembly SOP",
+        "QC Checklist",
+        "Alternate Part"
+      ],
+      "safety_note": "Office-safe documentation lesson. Always include a mandatory pre-power short/continuity check and polarity verification as Step 1 of every assembly QC sheet.",
+      "build_assignment": "Produce a complete release pack for one robot build: Costed BOM CSV (with alternates, lead times, and unit/10-unit pricing), Supplier Matrix, numbered Assembly SOP with photo placeholders, and a 15+ point printable QC checklist.",
+      "acceptance_tests": [
+        "Costed BOM lists part numbers, quantities, unit cost, extended cost, lead time, and primary + alternate suppliers for critical items.",
+        "Assembly SOP orders steps cleanly from mechanical base -> harness -> pre-power check -> first power -> lid close.",
+        "QC checklist records numeric pass/fail bounds (rail voltages, E-stop cutoff, firmware version, serial number, sign-off).",
+        "Total unit cost separates parts, spares buffer, packaging, and estimated assembly/test labor hours."
+      ],
+      "portfolio_items": [
+        "README tying BOM, SOP, and QC docs together as a manufacturing release pack",
+        "Visual build-flow diagram (Sub-assemblies -> Pre-power QC -> Functional Test -> Burn-in -> Pack)",
+        "BOM CSV + Supplier Matrix + SOP Markdown + QC Checklist template",
+        "Example completed QC sheet for Unit #01 with actual measured rail voltages",
+        "Limitations and lessons learned (lead-time bottlenecks, single-source risks, labor cost)"
+      ],
+      "tool_links": [
+        {
+          "label": "KiCad BOM Export Tools",
+          "url": "https://docs.kicad.org/"
+        },
+        {
+          "label": "ROS 2 Official Documentation",
+          "url": "https://docs.ros.org/en/jazzy/index.html"
+        }
+      ],
+      "tradeoffs_note": "Maintaining alternate suppliers and strict QC sheets feels heavy for a solo 1-off prototype, yet even at 3 units it pays for itself immediately by preventing blown boards, mystery pinouts, and last-minute parts shortages."
+    }
+  ],
+  "quizzes": [
+    {
+      "quiz_id": "q_rob_11_01_1",
+      "chapter_slug": "rob_ch11_l01",
+      "skill_id": "rob_11_01",
+      "question": "On a standard FDM 3D printer (`0.4 mm` nozzle), why do you model an `M3` bolt clearance hole around `3.3-3.4 mm` instead of exactly `3.0 mm`?",
+      "options": [
+        "CAD exporters round internal bolt hole diameters down to the nearest `0.5 mm`",
+        "FDM holes shrink inward slightly, so exact `3.0 mm` binds the `M3` shank",
+        "Standard `M3` cap screws actually measure `3.3 mm` across outer thread crests",
+        "Extra `0.4 mm` slack leaves room for silicone sealant on non-waterproof seams"
+      ],
+      "correct_index": 1,
+      "explanation": "Plastic thermal contraction and extruded line polygons reduce inside hole diameters by roughly `0.2-0.4 mm`, requiring positive clearance allowance.",
+      "reteach_analogy": "A tailor cuts a buttonhole slightly wider than the button so it actually slides through smoothly.",
+      "trap_note": "Test-print a tiny calibration coupon block whenever switching filament brands or printers.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_01_2",
+      "chapter_slug": "rob_ch11_l01",
+      "skill_id": "rob_11_01",
+      "question": "What is the main purpose of clamping a wiring harness to the enclosure wall (strain relief) before plugging into a PCB JST header?",
+      "options": [
+        "To lower conductor resistance and crosstalk along motor ribbon paths",
+        "To bond the chassis to earth and shunt ESD away from `3.3 V` logic",
+        "To transfer accidental tugs and vibration to the chassis instead of PCB solder pads",
+        "To keep harness insulation from softening near high-current inline blade fuse holders"
+      ],
+      "correct_index": 2,
+      "explanation": "PCB headers are mechanically weak; anchors take the pull force so conductors stay motionless inside the connector crimp.",
+      "reteach_analogy": "Just like the molded strain collar inside a kettle plug catches a tripped-over cord before it yanks the inner wires loose.",
+      "trap_note": "Add a `30-50 mm` service loop on flexing joints so wires bend gently over a wide arc.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_01_3",
+      "chapter_slug": "rob_ch11_l01",
+      "skill_id": "rob_11_01",
+      "question": "Why are brass heat-set inserts or captive hex nuts strongly preferred over tapping screws directly into PLA plastic on serviceable panels?",
+      "options": [
+        "Direct-tapped plastic screws loosen mainly because metal expands faster than PLA",
+        "Brass inserts isolate adjacent aluminium standoffs from chassis ground loops",
+        "Plastic threads strip after a few openings, whereas brass threads survive repeated servicing",
+        "Standard `M3` machine bolts cannot bite directly into FDM layers without first drilling oversized pilot bores"
+      ],
+      "correct_index": 2,
+      "explanation": "Field debugging opens lids constantly. Metal threads keep reliable clamping force over repeated disassembly cycles.",
+      "reteach_analogy": "Using real zipper teeth instead of taping your backpack shut every single morning.",
+      "trap_note": "Also prefer PETG over PLA near warm motors, since PLA softens around `55-60 C`.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_02_1",
+      "chapter_slug": "rob_ch11_l02",
+      "skill_id": "rob_11_02",
+      "question": "A protected `3S` pack (`11.1 V, 5.0 Ah`) uses `0.80` usable derating (`44.4 Wh`). Load is `28 W` behind an `88%` efficient buck converter (`31.8 W` drawn). Roughly how long is honest runtime?",
+      "options": [
+        "`0.50 hours` (wrong derating factor)",
+        "`1.40 hours` (`~84 minutes`)",
+        "`1.59 hours` (skips buck efficiency)",
+        "`1.75 hours` (skips `0.80` derating)"
+      ],
+      "correct_index": 1,
+      "explanation": "`44.4 Wh / 31.8 W = 1.40 hours`. Always compute in Watt-hours with both usable-pack derating and converter loss.",
+      "reteach_analogy": "A 50 L fuel tank keeps a reserve cushion so you head to the petrol pump before the engine coughs dry.",
+      "trap_note": "Never divide pack `Ah` directly by `5 V` rail current without converting through Watts and efficiency.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_02_2",
+      "chapter_slug": "rob_ch11_l02",
+      "skill_id": "rob_11_02",
+      "question": "Why must your battery voltage monitor apply debouncing and hysteresis (e.g. `5-10 s` timer) before triggering low-battery Linux shutdown?",
+      "options": [
+        "To let the protected BMS rebalance individual cells during steep turning maneuvers on indoor ramps",
+        "To let Linux `fsck` finish background writes between voltage polls",
+        "To give the daemon time to throttle CPU clocks before reading voltage",
+        "To stop brief `1 s` motor acceleration sag from falsely triggering shutdown"
+      ],
+      "correct_index": 3,
+      "explanation": "Brief high-current motor surges drop terminal voltage temporarily; debouncing distinguishes transient sag from a genuinely depleted pack.",
+      "reteach_analogy": "Wait a few seconds before deciding the fuel light means empty instead of panicking every time you accelerate uphill.",
+      "trap_note": "Combine `WARN` (`20%`, return to dock) with `SAFE_SHUTDOWN` (`12%`) before the pack BMS hard-cuts power.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_02_3",
+      "chapter_slug": "rob_ch11_l02",
+      "skill_id": "rob_11_02",
+      "question": "Where should the primary inline fuse be mounted on a mobile robot battery harness?",
+      "options": [
+        "Downstream of the buck converter to guard `5 V` and `3.3 V` sensor rails",
+        "On the ground return strap to interrupt faults before the negative tab",
+        "Right at the battery positive terminal, before the harness branches out",
+        "Inside the motor H-bridge lead only, assuming the BMS handles harness shorts"
+      ],
+      "correct_index": 2,
+      "explanation": "Placing the fuse immediately at the battery positive lead protects the entire downstream wire run against accidental shorts to chassis.",
+      "reteach_analogy": "The main circuit breaker sits right where electricity enters your flat, not solely behind the bedside lamp.",
+      "trap_note": "Size fuse above continuous operating current but below the safe ampacity of the wire and BMS.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_03_1",
+      "chapter_slug": "rob_ch11_l03",
+      "skill_id": "rob_11_03",
+      "question": "Why should exposed low-voltage docking charging pads stay de-energized (`0 V`) whenever no robot is docked?",
+      "options": [
+        "Live idle pads speed up AprilTag detection by cutting docking EMI",
+        "Pre-energized dock pads weld spring-loaded pogo pins together via low-current contact oxidation",
+        "Idle voltage drains the wall brick faster than the robot-side diode",
+        "So dropped metal tools, brooms, or pets cannot cause shorts or sparks"
+      ],
+      "correct_index": 3,
+      "explanation": "De-energized pads controlled by a seating/handshake switch eliminate live exposed terminals in occupied rooms.",
+      "reteach_analogy": "A cordless kettle base hides contacts safely and routes power cleanly only once seated securely.",
+      "trap_note": "Pair pad gating with robot-side reverse-polarity protection AND use only certified commercial low-voltage chargers.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_03_2",
+      "chapter_slug": "rob_ch11_l03",
+      "skill_id": "rob_11_03",
+      "question": "How does a wide mechanical V-funnel (`+/- 35 mm` mouth) help autonomous docking software?",
+      "options": [
+        "It skips local alignment so Nav2 drives onto pins at cruise speed",
+        "It self-centers real wheel slip and pose error without needing `+/- 1 mm` accuracy",
+        "It eliminates the seating handshake switch via forced pin alignment",
+        "It isolates the enclosed certified AC/DC charger brick mechanically from corridor dust and moisture"
+      ],
+      "correct_index": 1,
+      "explanation": "Combining forgiving mechanical geometry with slow creeping final alignment yields near-100% docking reliability on dusty floors.",
+      "reteach_analogy": "The flared ring on a kettle stand guides it straight home even when you set it down slightly sideways.",
+      "trap_note": "Still enforce a max retry limit (e.g. `3` attempts) so missed docks never ram walls endlessly.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_03_3",
+      "chapter_slug": "rob_ch11_l03",
+      "skill_id": "rob_11_03",
+      "question": "Which charging setup is STRICTLY safe for a home-bench docking project?",
+      "options": [
+        "Bypassing an aging pack BMS temporarily to finish charging before shift",
+        "Exposing `24 V AC` on brass floor plates feeding an onboard rectifier",
+        "Charging protected packs via a fixed resistor off a raw `24 V` rail",
+        "An unmodified certified low-voltage charger brick (`<= 24 V DC`) with a protected pack"
+      ],
+      "correct_index": 3,
+      "explanation": "Never expose AC mains or DIY bare lithium chargers on robot docks. Keep charging strictly inside certified commercial enclosures.",
+      "reteach_analogy": "Plug your phone into a certified adapter brick, never straight into bare stripped wall wires.",
+      "trap_note": "Even low-voltage high-current DC packs need fuses and reverse-polarity guards.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_04_1",
+      "chapter_slug": "rob_ch11_l04",
+      "skill_id": "rob_11_04",
+      "question": "In an FMEA table, what three scores multiply to form the Risk Priority Number (`RPN`)?",
+      "options": [
+        "Probability, Impact, and Recovery Cost",
+        "Severity, Occurrence, and Detection",
+        "MTBF, Duty Cycle, and Peak Current Stress",
+        "Precision, Recall, and Stopping Distance"
+      ],
+      "correct_index": 1,
+      "explanation": "`RPN = Severity x Occurrence x Detection`, ranking which failure modes demand urgent mitigation first.",
+      "reteach_analogy": "Before a flight, check how catastrophic a fault is, how often it happens, and how easily you would spot it early.",
+      "trap_note": "High-severity items (`S >= 8`) require hardware safeguards even when their occurrence score looks small.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_04_2",
+      "chapter_slug": "rob_ch11_l04",
+      "skill_id": "rob_11_04",
+      "question": "You unplug the LiDAR USB cable while the robot is running in a fault-injection drill (wheels lifted!). What is the right robot behavior?",
+      "options": [
+        "Enter `SAFE_STOP` within deadline, log the fault, and require explicit reset",
+        "Drive straight along the last corridor path for `5 s` while retrying USB",
+        "Cut speed 50% on wheel odom only and wait silently for `/scan` to return",
+        "Log the fault code internally and auto-resume full autonomous motion once the USB cable reconnects"
+      ],
+      "correct_index": 0,
+      "explanation": "Losing a primary safety/navigation sensor must trigger deterministic safe stop with NO surprise auto-restart when a loose cable flickers back.",
+      "reteach_analogy": "If your car brakes glitch out, you pull over safely and inspect; you do not keep cruise control locked on.",
+      "trap_note": "Always lift drive wheels off the surface before testing sensor-disconnect or hang faults.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_04_3",
+      "chapter_slug": "rob_ch11_l04",
+      "skill_id": "rob_11_04",
+      "question": "Which class of defect does a 2-hour endurance soak test catch best that quick 3-minute bench demos completely hide?",
+      "options": [
+        "A mismatched URDF joint name blocking `ros2_control` startup",
+        "An inverted encoder polarity spinning the robot on command one",
+        "Slow memory leaks, thermal throttling, and screws loosening from vibration",
+        "A hard-coded `NaN` division failing a Python unit test immediately"
+      ],
+      "correct_index": 2,
+      "explanation": "Tiny leaks (`10 MB/min`) and slow heating only hit failure limits after tens of minutes or hours of uninterrupted runtime.",
+      "reteach_analogy": "A brand new kettle looks fine for 10 seconds; you only spot a warped lid seal after boiling water continuously.",
+      "trap_note": "Log RAM, CPU temperature, loop jitter, and reconnect counts throughout the soak.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_05_1",
+      "chapter_slug": "rob_ch11_l05",
+      "skill_id": "rob_11_05",
+      "question": "Why does verifying ONLY a SHA-256 checksum inside an OTA manifest fail to stop an attacker?",
+      "options": [
+        "Anyone replacing the update can recompute a matching SHA-256 unless bound by a signature",
+        "SHA-256 digests detect bit flips only on zip archives, failing silently on raw binary `.bin` firmware",
+        "Bootloaders cannot hash 256-bit digests inside a `500 ms` ESP32 watchdog boot window",
+        "SHA-256 blocks forged updates but fails to stop version downgrade or replay attacks"
+      ],
+      "correct_index": 0,
+      "explanation": "A hash catches accidental download corruption; a cryptographic signature (HMAC/Ed25519) proves the manifest actually came from the authorized publisher.",
+      "reteach_analogy": "Anyone can print a packing list matching their own counterfeit box; only a real wax seal proves the factory sent it.",
+      "trap_note": "In real fleets prefer asymmetric signatures (`Ed25519`/`ECDSA`) so devices only hold a public key.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_05_2",
+      "chapter_slug": "rob_ch11_l05",
+      "skill_id": "rob_11_05",
+      "question": "A validly signed firmware manifest arrives with `version = 10` while your robot is confirmed on `version = 12`. What must the OTA gate do?",
+      "options": [
+        "Reject it under monotonic anti-rollback to block downgrade/replay attacks",
+        "Install it into `slot_b` immediately because its valid signature proves origin",
+        "Erase both slots and wait for a fresh `version >= 13` manifest over serial",
+        "Accept it when battery stays above `40%` and reset the stored version counter"
+      ],
+      "correct_index": 0,
+      "explanation": "Anti-rollback prevents attackers from replaying an old validly signed release that contains known security or safety bugs.",
+      "reteach_analogy": "Your office badge reader rejects last year's expired ID card even though it still carries the company logo.",
+      "trap_note": "Always check `manifest.version > current_confirmed_version` strictly.",
+      "difficulty": 2
+    },
+    {
+      "quiz_id": "q_rob_11_05_3",
+      "chapter_slug": "rob_ch11_l05",
+      "skill_id": "rob_11_05",
+      "question": "New firmware flashes to `slot_b`, flips `PENDING_VERIFY`, reboots, and fails its boot self-test. What happens with atomic A/B rollback?",
+      "options": [
+        "The bootloader halts in recovery until a USB-UART cable reflashes `slot_b`",
+        "The bootloader reverts automatically to confirmed `slot_a` and logs rollback",
+        "The daemon clears `pending_verify` and retries `slot_b` until tests pass",
+        "The system copies `slot_b` directly over `slot_a` so both flash partitions share identical checksums"
+      ],
+      "correct_index": 1,
+      "explanation": "Because `slot_a` stayed untouched during flashing, the bootloader falls back cleanly with zero bricking.",
+      "reteach_analogy": "Keeping your working spare door key inside means a jammed new lock never strands you outside all night.",
+      "trap_note": "Never allow OTA flashing while the robot is driving or below safe battery threshold (`>= 40%`).",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_06_1",
+      "chapter_slug": "rob_ch11_l06",
+      "skill_id": "rob_11_06",
+      "question": "Why should a Costed BOM list an approved alternate supplier for critical ICs and sensors?",
+      "options": [
+        "So teams split prototype orders evenly to double vendor bulk discounts",
+        "So QC sheets can waive voltage checks on pre-vetted alternate boards",
+        "So KiCad exports one Gerber fitting pin-incompatible sensor footprints",
+        "So one stockout or discontinued part does not stall pilot builds and force redesign"
+      ],
+      "correct_index": 3,
+      "explanation": "Single-source hobby modules vanish without warning; pre-vetted alternates cut supply-chain schedule risk dramatically.",
+      "reteach_analogy": "A good bakery keeps a second trusted flour supplier on call so one late truck never closes the shop.",
+      "trap_note": "Verify pinout, voltage rating, and footprint match before marking any part as an alternate.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_06_2",
+      "chapter_slug": "rob_ch11_l06",
+      "skill_id": "rob_11_06",
+      "question": "Which step belongs BEFORE plugging the battery or power supply in for the first time on your Assembly QC Checklist?",
+      "options": [
+        "Visual polarity inspection and continuity check for zero power-to-GND shorts",
+        "Flashing production firmware while the enclosure stays bolted completely shut",
+        "Running a 2-hour Nav2 patrol mission to confirm thermal stability and torque",
+        "Hooking the un-fused rail to a bench supply with current limit turned off"
+      ],
+      "correct_index": 0,
+      "explanation": "Catching a solder bridge or reversed plug with a multimeter costs 10 seconds and saves the entire controller stack from burning.",
+      "reteach_analogy": "Check that no hose is kinked or torn before opening the main water valve at full pressure.",
+      "trap_note": "Follow continuity checks with a low-current-limited first power-up before connecting expensive cameras or SBCs.",
+      "difficulty": 1
+    },
+    {
+      "quiz_id": "q_rob_11_06_3",
+      "chapter_slug": "rob_ch11_l06",
+      "skill_id": "rob_11_06",
+      "question": "What cost items beyond raw sticker component prices should appear when estimating realistic pilot robot cost (`10 units`)?",
+      "options": [
+        "Sticker part prices alone, assuming discounts cover shipping and rework",
+        "Component prices plus PCB fab setup fees, omitting pilot assembly labor",
+        "Shipping/duties, `~10%` spares, packaging, assembly/QC labor, and warranty reserve",
+        "Prototype air freight times ten, omitting spares and test-fixture depreciation overhead"
+      ],
+      "correct_index": 2,
+      "explanation": "Hardware unit economics includes landed part cost, attrition spares, labor/testing time, packaging, and field warranty buffer.",
+      "reteach_analogy": "A restaurant dish price covers vegetables, spices, gas, cook wages, and occasional spilled plates, not just raw tomato cost.",
+      "trap_note": "Separate prototype (`1`), pilot (`10`), and batch (`100`) columns cleanly.",
+      "difficulty": 2
+    }
+  ]
+}

@@ -1,0 +1,776 @@
+{
+  "chapters": [
+    {
+      "chapter_slug": "ch19_fde_decomposition",
+      "chapter_num": 19,
+      "part_num": 7,
+      "part_title": "Part 7: Forward Deployed Engineering",
+      "skill_id": "fde_decomposition_scoping",
+      "title": "FDE Decomposition (Decomp) and 1-to-2 Week MVP Scoping",
+      "subtitle": "How to crush the decisive ambiguity round used by Palantir, Scale AI, OpenAI FDE, and top AI startups.",
+      "estimated_min": 12,
+      "difficulty": 3,
+      "analogy_title": "Act Like an ER Doctor Before Drawing a Hospital Blueprint",
+      "analogy_body": "When a patient walks in saying 'my chest hurts', a good doctor checks vitals and asks where it hurts before booking an operating theater. Great FDEs resist jumping straight into Kubernetes and agent swarms. First confirm the real bottleneck, daily user, data reality, and a tiny 2-week wedge that proves value safely.",
+      "body_markdown": "The Decomposition (Decomp) round intentionally gives you a messy, vague business statement: 'A national freight company loses millions yearly to late deliveries. Fix it with AI.' Interviewers test whether you blindly build tech castles or calmly untangle real human and data constraints.\n\nUse this crisp 5-step playbook every single time:\n\n1. Discovery first (first 5 minutes, zero boxes drawn): validate root cause before assuming the answer (are late trucks caused by city traffic, warehouse dock handoffs, or bad ETAs?). Ask who opens this screen every morning (dispatcher vs driver) and what messy data exists today.\n2. Concrete 30-day metric: tie the pilot to one measurable number, like cutting missed delivery windows by 15 percent at ONE city hub before rolling out nationally.\n3. Data and security boundaries: assume legacy systems are messy and locked down. Ask about read-only access, API rate limits, device permissions, latency gaps, and PII.\n4. The 1-to-2 week MVP wedge: ship a narrow human-in-the-loop tool fast (for example flagging at-risk loads 90 minutes early so dispatchers click Approve). Never pitch a 9-month platform rewrite on day 1.\n5. Adapt gracefully to twist constraints: interviewers always inject a wrench mid-way ('Oh, the legacy Oracle DB gives nightly CSV exports only'). Pivot smoothly using batch staging and clear caveats instead of freezing.",
+      "production_failure": "An FDE team spent 4 months building a real-time route optimizer on GPS telemetry before discovering 70 percent of late deliveries actually came from slow warehouse dock loading, not road traffic.",
+      "worked_example": "For the freight prompt: Step 1 asks root cause (traffic vs dock), Step 2 confirms pilot metric (1 hub, late windows -15%), Step 3 inspects GPS/ERP freshness and read-only access, Step 4 ships a dispatcher alert dashboard in 2 weeks, Step 5 tracks overrides to learn.",
+      "interview_angles": [
+        "Your baseline diagnostic showed strong instincts on data freshness and rate limits (68/100)! Adding root-cause + daily user + 30-day KPI pushes you past 90.",
+        "Always propose human-in-the-loop approval for Week 1 before suggesting full automation.",
+        "Speak plainly in business impact rather than buzzword stacks."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "fde"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Decomposition",
+        "Least Privilege"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch19_1",
+          "question": "In the first 5 minutes of an FDE Decomposition round ('fix late deliveries with AI'), what should come BEFORE asking about GPS polling rates or Kafka?",
+          "options": [
+            "Draw a Kubernetes diagram",
+            "Estimate GPU pricing",
+            "Pick an embedding model",
+            "Confirm the actual root cause of delays, who the daily user is, and the 30-day success metric"
+          ],
+          "correct_index": 3,
+          "explanation": "Validating root cause and user workflow ensures you solve the real bottleneck instead of optimizing the wrong layer.",
+          "reteach_analogy": "Confirm whether the leak is under the sink or in the roof before buying bathroom tiles.",
+          "trap_note": "Jumping straight into architecture loses more FDE interviews than coding bugs.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch19_2",
+          "question": "Mid-way through your design, the interviewer says: 'By the way, their ERP only exports nightly CSVs and bans write access.' Best response?",
+          "options": [
+            "Say the project is impossible",
+            "Pivot cleanly to a nightly-batch staging MVP focused on morning risk triage with human action inside their existing ERP",
+            "Ask them to rewrite their ERP in Node.js first",
+            "Ignore the constraint"
+          ],
+          "correct_index": 1,
+          "explanation": "FDE interviews specifically test calm adaptability under messy enterprise constraints while still shipping useful Week 1 value.",
+          "reteach_analogy": "When the highway closes, a good driver checks the detour map and still reaches the meeting.",
+          "trap_note": "Never get defensive or married to your original diagram.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch19_3",
+          "question": "A bank wants LLMs to auto-approve cross-border wire transfers on Day 1. What is the safest winning framing?",
+          "options": [
+            "Let the LLM approve everything at temp 0",
+            "Train a new bank model from scratch",
+            "Keep deterministic rule gates for compliance checks and launch a shadow-mode LLM evidence copilot with human analyst approval",
+            "Hide low-confidence cases"
+          ],
+          "correct_index": 2,
+          "explanation": "High-stakes domains require deterministic guardrails, shadow benchmarking, full audit trails, and human sign-off.",
+          "reteach_analogy": "Let the calculator check hard rules, let the assistant highlight suspicious clauses, and keep the manager stamping Approved.",
+          "trap_note": "Call out false negatives (regulatory fines) vs false positives (analyst workload).",
+          "difficulty": 3
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch20_fde_live_debugging",
+      "chapter_num": 20,
+      "part_num": 7,
+      "part_title": "Part 7: Forward Deployed Engineering",
+      "skill_id": "fde_live_debug_integration",
+      "title": "Live Unfamiliar-Code Debugging, Webhooks, and Legacy Integrations",
+      "subtitle": "Fixing concurrent duplicate writes, memory leaks, and flaky customer webhooks under real clock pressure.",
+      "estimated_min": 12,
+      "difficulty": 3,
+      "analogy_title": "Two Postmen Dropping the Same Bill at the Same Second",
+      "analogy_body": "If two postmen ring your doorbell together carrying copies of Bill #123, checking a sticky note inside your head ('have I seen #123?') fails when both ask before you write it down. You need an in-flight lock for the current second, a durable unique DB slot forever, and a size limit so old sticky notes do not bury your desk.",
+      "body_markdown": "Real FDE work rarely starts from a blank folder. You get dropped into a customer's messy Node.js or Python integration 30 minutes before an exec demo, staring at duplicate database rows and out-of-memory crashes every 4 hours.\n\nFollow a calm three-step bug hunt: first, spot duplicate delivery IDs in logs (webhook providers ALWAYS guarantee at-least-once delivery, meaning duplicates happen routinely during retries). Second, look for check-then-insert race conditions: two concurrent requests both run if (!seen.has(id)) before async saveToDb finishes, so BOTH write duplicate rows. Third, check globals like Maps or Arrays that grow endlessly with zero eviction or TTL, causing steady RAM leaks until OOMKilled.\n\nFix all three cleanly: track an inFlight Promise map so simultaneous arrivals for the same event ID await the exact same ongoing write. Enforce a bounded LRU cache (using JS Map insertion order: delete and re-set on hit, evict keys().next().value when size exceeds maxCacheSize) so memory stays flat forever. Add exponential backoff retry (baseDelay * 2^attempt) for flaky downstream APIs.\n\nAnd remember horizontal scale: in-memory Maps only protect ONE pod. Across 3 Kubernetes pods, real idempotency requires a PostgreSQL UNIQUE constraint (INSERT ... ON CONFLICT DO NOTHING) or Redis SET NX EX, plus fast HTTP 200 acknowledgement after durable queueing so slow downstream work never triggers retry storms.",
+      "production_failure": "A billing webhook handler ran a 10-second PDF sync inline before replying HTTP 200. The provider timed out at 5 seconds, retried three times, and inserted four duplicate invoices per customer.",
+      "worked_example": "With maxCacheSize = 3: insert e1, e2, e3. Touch e1 (moves e1 to newest; order is now [e2, e3, e1]). Insert e4 -> evicts oldest (e2), leaving [e3, e1, e4]. Memory stays capped at 3 forever.",
+      "interview_angles": [
+        "Explain both single-process concurrency (inFlight map) AND multi-pod durability (DB UNIQUE constraint).",
+        "Always note why webhook endpoints return HTTP 200 quickly after durable enqueue.",
+        "Use exponential backoff with capped retries and dead-letter queues for poison pills."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "webhook"
+      },
+      "lab_id": "06_fde_live_debug_node",
+      "jargon_terms": [
+        "Idempotency",
+        "OOMKilled"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch20_1",
+          "question": "Two concurrent webhooks with eventId = 'evt_9' arrive 2 ms apart while saveToDb takes 25 ms. Why does a simple seen.has('evt_9') check still insert twice?",
+          "options": [
+            "Both requests check seen.has before the first async save finishes and sets seen.set",
+            "JavaScript Maps forget strings",
+            "Promises run backwards",
+            "JSON duplicates IDs"
+          ],
+          "correct_index": 0,
+          "explanation": "Classic check-then-act async race. Track an inFlight map keyed by eventId while the write runs, and back it with a DB UNIQUE constraint across pods.",
+          "reteach_analogy": "Both clerks check the empty mailbox at the same moment before either drops the letter inside.",
+          "trap_note": "Always clear the inFlight entry inside a finally block so failed requests can retry cleanly.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch20_2",
+          "question": "Even after fixing your JS in-memory LRU cache, why can duplicates STILL happen in Kubernetes with 3 replicas?",
+          "options": [
+            "Kubernetes disables JS Maps",
+            "Node resets Maps every second",
+            "LRU caches drop strings",
+            "Each pod has its own separate RAM, so retries routed to Pod B do not see Pod A's cache"
+          ],
+          "correct_index": 3,
+          "explanation": "Shared state across pods requires Redis or a database UNIQUE constraint on event_id.",
+          "reteach_analogy": "Three separate receptionists each keeping their own private notebook will book the same room twice.",
+          "trap_note": "Always distinguish single-process fixes from distributed guarantees.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch20_3",
+          "question": "Why should a webhook endpoint return HTTP 200 right after enqueueing the event instead of waiting for a 15-second LLM job?",
+          "options": [
+            "LLMs block HTTP 200",
+            "JSON cannot survive 15 seconds",
+            "Providers time out around 5 seconds and retry repeatedly, causing cascading duplicate storms",
+            "Queues run slower"
+          ],
+          "correct_index": 2,
+          "explanation": "Ack fast once safely persisted to a queue; process heavy work asynchronously in background workers.",
+          "reteach_analogy": "The courier desk stamps 'Received' and hands you a slip immediately rather than making the delivery truck wait while the warehouse unpacks your box.",
+          "trap_note": "Always verify webhook HMAC signatures before accepting payloads.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch21_fde_stakeholders",
+      "chapter_num": 21,
+      "part_num": 7,
+      "part_title": "Part 7: Forward Deployed Engineering",
+      "skill_id": "fde_stakeholder_tradeoffs",
+      "title": "Stakeholder Pushback, Demo Crashes, and Build-vs-Buy",
+      "subtitle": "Handling anxious executives, risky week-1 demands, and pre-demo outages like a trusted technical partner.",
+      "estimated_min": 9,
+      "difficulty": 2,
+      "analogy_title": "Never Say 'No, Policy' When You Can Offer a Safe Fast Lane",
+      "analogy_body": "Saying 'no, that is insecure' makes an executive see you as a roadblock. Saying 'here is how we get your Friday demo live with zero chance of emailing wrong numbers to a VIP, plus the exact metric that turns on full automation in two weeks' makes you the person they call first.",
+      "body_markdown": "Senior FDEs and AI Engineers sit close to CTOs, founders, and customers. Two classic scenarios decide stakeholder rounds.\n\nFirst, risky scope pushback: an executive demands fully autonomous AI approvals in Week 1. Follow a 4-beat reply: acknowledge business urgency genuinely, quantify the concrete risk in their language (revenue, legal fines, customer trust), offer a safe Week 1 alternative (shadow mode or draft-plus-approve), and write down objective exit criteria to turn on full automation once accuracy hits target.\n\nSecond, live demo crash 30 minutes before a C-suite meeting: freeze new deploys immediately (minutes 0 to 5), check recent env/auth/rate-limit/health errors, apply the fastest safe rollback or config fix without speculative refactoring (minutes 5 to 15), test the exact happy path plus prepare a clearly labeled backup recording/fixture (minutes 15 to 20), and proactively brief your internal champion honestly before walking into the room. Never pretend a recording is live.\n\nOn build-vs-buy, buy boring commodity infrastructure (managed auth, observability, managed Postgres/vector DB when small team) and build only the product workflows and domain evaluation data that truly differentiate your company.",
+      "production_failure": "An engineer tried rewriting a broken auth layer 20 minutes before a board demo instead of rolling back to yesterday's working release, causing the entire presentation to stall on a blank screen.",
+      "worked_example": "Pushback script: 'I know hitting Friday matters. If we auto-send refunds before shadow validation, a 5 percent error rate could cost Rs 2 lakh in bad payouts. Let us run drafts-with-1-click-approve Friday, track accuracy for 10 days, and flip auto-send on once we cross 98 percent verified matches.'",
+      "interview_angles": [
+        "Always pair pushback with a concrete safe alternative and written milestone.",
+        "Communicate honestly during outages; transparency builds long-term trust.",
+        "Tie build-vs-buy straight to team size, maintenance cost, and competitive edge."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "fde"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Decomposition"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch21_1",
+          "question": "A client exec demands fully autonomous customer refund emails on Friday before any evals exist. What is the strongest response?",
+          "options": [
+            "Say yes and hope for the best",
+            "Validate urgency, quantify wrong-payout risk plainly, offer draft-plus-1-click-approve Friday, and define the exact metric to automate next",
+            "Say flat no because AI is risky",
+            "Mute Slack until Monday"
+          ],
+          "correct_index": 1,
+          "explanation": "Partners align speed with safety using concrete alternatives and objective promotion gates.",
+          "reteach_analogy": "Like offering a pilot a supervised test flight on Friday rather than either cancelling the plane or flying passengers blind.",
+          "trap_note": "Avoid sounding bureaucratic or hiding risks silently.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch21_2",
+          "question": "A live customer demo crashes 25 minutes before presenting to the CEO. Which action is a classic rookie mistake?",
+          "options": [
+            "Checking recent logs and rolling back to last known good build",
+            "Preparing a clearly labeled fallback recording",
+            "Starting a risky core refactor 15 minutes before the call",
+            "Briefing your internal champion honestly"
+          ],
+          "correct_index": 2,
+          "explanation": "Under tight pre-demo time pressure, stabilize or roll back first; save refactoring for post-demo RCA.",
+          "reteach_analogy": "Check the fuse and switch to backup power; do not rewire the house 10 minutes before guests arrive.",
+          "trap_note": "Never disguise a fallback video as live output.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch21_3",
+          "question": "For a 4-person startup, what is the smart build-vs-buy rule?",
+          "options": [
+            "Buy/use managed boring infra (auth, DB, logs) and build custom product workflows and golden domain evals",
+            "Build every database and auth library from scratch",
+            "Buy everything including core product logic",
+            "Avoid cloud services completely"
+          ],
+          "correct_index": 0,
+          "explanation": "Focus precious engineering hours on differentiating domain data, evals, and user workflows.",
+          "reteach_analogy": "A great restaurant buys standard stoves and spends its craft on the recipes.",
+          "trap_note": "Tie every buy decision back to maintenance hours saved.",
+          "difficulty": 1
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch22_python_internals",
+      "chapter_num": 22,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_python_core",
+      "title": "Python Internals: GIL, Mutability, Memory, and Typing",
+      "subtitle": "Defending your 2 years of production Python from first principles so nothing catches you off guard.",
+      "estimated_min": 11,
+      "difficulty": 2,
+      "analogy_title": "One Megaphone in a Kitchen Full of Cooks",
+      "analogy_body": "Standard CPython's GIL is like one shared megaphone inside a kitchen. Only one cook can read Python instructions aloud at a time, so adding 8 cooks does not chop onions faster (CPU work). While one cook waits for the oven timer (network/API call), they drop the megaphone so another cook can load their pan right away.",
+      "body_markdown": "Your resume lists 2 years of production Python, and it is the #1 skill matched across 349 of your Next Chapter Academy targets. Expect crisp runtime questions that quickly spot engineers who only copy-paste snippets.\n\nFirst, the Global Interpreter Lock (GIL): CPython protects reference-counted memory with one lock so only one thread runs Python bytecode at once. That means threading gives ZERO speedup on heavy CPU-bound Python loops (use multiprocessing or C/Rust extensions like NumPy and ONNX which release the GIL). Threads and asyncio DO shine on I/O-bound waits (LLM HTTP calls, database queries, disk reads).\n\nSecond, mutable default arguments: def add_item(x, items=[]): creates that list ONCE when Python defines the function, NOT every time you call it! Every caller ends up sharing and polluting the exact same list across requests. Always default to items=None and create items = [] inside the function body.\n\nThird, know lists vs dicts vs sets (dict/set lookups are O(1) average hash lookups, list membership checks are O(n) scans), generators (yield computes items lazily keeping RAM tiny on giant logs), and type hints plus Pydantic for clean runtime contracts.",
+      "production_failure": "A FastAPI helper used headers={} as a default argument and accidentally leaked one user's Authorization header onto the next user's outgoing request.",
+      "worked_example": "def f(x, acc=[]): acc.append(x); return acc. Calling f(1) returns [1]. Calling f(2) returns [1, 2]! Fix with def f(x, acc=None): acc = [] if acc is None else acc.",
+      "interview_angles": [
+        "Pick cleanly among asyncio (many I/O waits), threading (blocking I/O SDKs), and multiprocessing (heavy Python CPU).",
+        "Mention CPython free-threaded experiments (PEP 703) briefly only as bonus context.",
+        "Explain why dict/set lookup beats scanning lists inside hot loops."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "gil"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "GIL",
+        "Event Loop"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch22_1",
+          "question": "Why does Python threading NOT speed up a pure Python loop crunching prime numbers across 4 CPU cores?",
+          "options": [
+            "CPython disables loops",
+            "Prime math needs Redis",
+            "Threads only work on Windows",
+            "The GIL lets only one thread execute Python bytecode at a time inside one process"
+          ],
+          "correct_index": 3,
+          "explanation": "Use multiprocessing (separate processes, separate GILs) or C/Rust libraries like NumPy for true CPU parallelism.",
+          "reteach_analogy": "One megaphone means only one cook talks at a time, even with 4 cooks standing in the room.",
+          "trap_note": "Threading DOES still help I/O-bound network waits because threads release the GIL during OS waits.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch22_2",
+          "question": "What does calling add(1) then add(2) return for 'def add(x, bucket=[]): bucket.append(x); return bucket'?",
+          "options": [
+            "[1] then [1, 2]",
+            "[1] then [2]",
+            "TypeError",
+            "[1, 1] then [2, 2]"
+          ],
+          "correct_index": 0,
+          "explanation": "Default argument objects are created once at function definition time and reused across calls. Always use None as default.",
+          "reteach_analogy": "Leaving one shared shopping basket by the door causes every new customer to drop items into the previous person's basket.",
+          "trap_note": "Classic Python interview trap and real production data-leak bug.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch22_3",
+          "question": "You need to process a 20 GB log file line by line on a 2 GB RAM server. What Python feature keeps memory flat?",
+          "options": [
+            "Loading everything into a list first",
+            "Using a generator (yielding one parsed line at a time)",
+            "Copying the file twice",
+            "Using mutable defaults"
+          ],
+          "correct_index": 1,
+          "explanation": "Generators evaluate lazily one item at a time instead of holding the full dataset in memory.",
+          "reteach_analogy": "Sipping water from a tap glass by glass instead of trying to fit the entire reservoir inside your kitchen.",
+          "trap_note": "Great pattern for streaming LLM chunks too.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch23_node_event_loop",
+      "chapter_num": 23,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_node_rest_auth",
+      "title": "Node.js Event Loop, Non-Blocking I/O, and Promise Concurrency",
+      "subtitle": "Defending your 3 years of production Node.js with crisp internals and real failure intuition.",
+      "estimated_min": 10,
+      "difficulty": 2,
+      "analogy_title": "One Fast Bartender Sliding Orders to the Kitchen",
+      "analogy_body": "Node.js is one fast bartender handling 50 customers smoothly by taking orders, sliding tickets into the kitchen (OS sockets and libuv pool), and immediately helping the next guest. Everything moves smoothly until the bartender stops to crush ice by hand for 2 minutes (sync loop), freezing the entire bar.",
+      "body_markdown": "Your resume claims 3 years of Node.js (330 matching Next Chapter Academy targets). Interviewers love testing one question: 'Node.js runs JS on a single main thread, so how does it serve thousands of users at once?'\n\nAnswer crisply: Node delegates network socket waits to the OS kernel (epoll/kqueue) and delegates certain file, DNS, and crypto work to a small libuv thread pool. Your JS main thread only wakes up briefly when I/O finishes to execute callbacks or Promise continuations.\n\nBecause JS shares one main thread, synchronous CPU-heavy tasks (JSON.parse on a 150 MB payload, catastrophic regex backtracking, tight crypto loops, or fs.readFileSync) block EVERY concurrent user simultaneously. Offload heavy CPU work to worker_threads or a separate queue/service.\n\nAlso know Promise microtask priority: resolved Promise .then/await callbacks sit in the microtask queue, which drains completely BEFORE the event loop advances to setTimeout timers or fresh I/O phases. And contrast Promise.all (fails fast on first rejection) with Promise.allSettled (waits for every call and reports individual successes and failures, ideal when firing 5 parallel LLM or webhook calls).",
+      "production_failure": "A Node.js API added an unescaped user regex to validate chat messages. One long string triggered catastrophic backtracking, pegging the single JS thread at 100 percent CPU and taking down health checks across every route.",
+      "worked_example": "When enriching 5 leads with LLM calls: Promise.all drops all 5 if lead #3 hits a 429. Promise.allSettled keeps the 4 succeeded results and lets you retry only lead #3.",
+      "interview_angles": [
+        "Never say Node has zero threads anywhere (clarify libuv thread pool exists).",
+        "Distinguish Promise.all vs Promise.allSettled cleanly.",
+        "Know how to offload heavy CPU work without freezing Express/Next.js routes."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "eventloop"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Event Loop"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch23_1",
+          "question": "If Node.js runs JavaScript on one main thread, how does it handle 2,000 concurrent API requests waiting on Postgres or OpenAI?",
+          "options": [
+            "It ignores 1,999 requests",
+            "It doubles CPU clock speed",
+            "It silently converts JS to C++",
+            "It hands non-blocking I/O waits to the OS kernel and libuv pool while keeping the main thread free for callbacks"
+          ],
+          "correct_index": 3,
+          "explanation": "Non-blocking I/O delegates waiting outside the JS thread so callbacks run immediately when replies arrive.",
+          "reteach_analogy": "One bartender handles 50 tables smoothly as long as drinks brew in the background.",
+          "trap_note": "Heavy synchronous JS loops still stall every single request simultaneously.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch23_2",
+          "question": "You fire 5 independent LLM enrichment calls concurrently. If 1 fails, you still want to save the other 4. Which helper fits?",
+          "options": [
+            "Promise.all",
+            "Promise.allSettled",
+            "Promise.race",
+            "fs.readFileSync"
+          ],
+          "correct_index": 1,
+          "explanation": "Promise.allSettled resolves with status fulfilled/rejected for every promise instead of rejecting the whole batch on one failure.",
+          "reteach_analogy": "A teacher grading 5 papers still hands back the 4 finished marks even if 1 student was absent.",
+          "trap_note": "Promise.all rejects immediately on the very first error.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch23_3",
+          "question": "In the Node.js event loop, which queue drains FIRST before timers like setTimeout(fn, 0)?",
+          "options": [
+            "DNS timeout queue",
+            "Disk backup queue",
+            "Microtask queue (process.nextTick and resolved Promise callbacks)",
+            "Browser repaint queue"
+          ],
+          "correct_index": 2,
+          "explanation": "Microtasks execute immediately after the current turn completes, before the loop advances to timer or I/O phases.",
+          "reteach_analogy": "Clearing urgent quick slips pinned right beside the register before checking the wall clock.",
+          "trap_note": "Infinite recursive microtasks can starve I/O completely.",
+          "difficulty": 3
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch24_rest_http_auth",
+      "chapter_num": 24,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_rest_http_auth",
+      "title": "REST Semantics, Idempotency Keys, Auth, and Cursor Pagination",
+      "subtitle": "Clean API fundamentals that tie together backend, AI gateways, and third-party SaaS integrations.",
+      "estimated_min": 10,
+      "difficulty": 2,
+      "analogy_title": "Elevator Floor Buttons vs ATM Cash Dispense, and Bookmarks vs Recounting",
+      "analogy_body": "Pressing floor 5 ten times still goes to floor 5 once (idempotent). Hitting 'dispense Rs 500' twice pays Rs 1,000 unless you stamp a one-time ticket (Idempotency-Key). Cursor pagination puts a bookmark between pages instead of re-counting from page 1 on every scroll.",
+      "body_markdown": "Clean API design shows up in nearly every backend and FDE loop. Start with HTTP semantics: GET, PUT (full replace), and DELETE are Idempotent (repeating leaves identical server state), while POST (create/charge) is NOT. Note that idempotent does NOT mean safe: DELETE changes state even though repeating it returns the same end state. Protect payment or ticket POST endpoints with a client-supplied Idempotency-Key header stored beside the request hash and cached response.\n\nKnow sharp HTTP status codes: 401 means unauthenticated (who are you? missing/bad login), 403 means forbidden (I know who you are, you lack permission), 409 means state conflict, and 429 means rate limited (Too Many Requests).\n\nCompare JWT versus opaque session tokens honestly. JWTs avoid a DB lookup on every request, which helps scale, BUT revoking a compromised JWT before expiry is hard without a blocklist or short TTL plus refresh tokens. Opaque HttpOnly cookies are effortless to revoke immediately inside Redis/Postgres.\n\nFinally, on large tables replace OFFSET/LIMIT with Cursor Pagination: WHERE (created_at, id) < (cursor_ts, cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20. OFFSET 5,000,000 scans and discards 5 million rows and duplicates items when new rows insert mid-scroll; cursor seeks stay fast O(log N) forever.",
+      "production_failure": "A mobile feed used OFFSET/LIMIT pagination on a busy table. Users scrolling down saw duplicate posts whenever fresh rows inserted at the top, and page 500 stalled Postgres for 4 seconds.",
+      "worked_example": "Cursor query uses composite index (created_at DESC, id DESC). Passing the last seen tuple (2026-12-24T06:00:00Z, 9481) jumps straight to row 9480 in a few B-tree steps regardless of table depth.",
+      "interview_angles": [
+        "Keep 401 vs 403 crisp and exact.",
+        "Explain JWT revocation tradeoffs clearly.",
+        "Always defend cursor pagination using both performance and live-insert consistency."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "btree"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Idempotency",
+        "Cursor Pagination",
+        "B-Tree Index"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch24_1",
+          "question": "A signed-in regular user tries to access an admin-only billing export endpoint. Which HTTP status code fits best?",
+          "options": [
+            "403 Forbidden",
+            "401 Unauthorized",
+            "404 Rate Limit",
+            "500 Bad Password"
+          ],
+          "correct_index": 0,
+          "explanation": "401 means missing or invalid authentication; 403 means authenticated identity lacks permission for that resource.",
+          "reteach_analogy": "401 is forgetting your office badge at home; 403 is wearing your badge to open the CEO safe.",
+          "trap_note": "Very common quick screening check.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch24_2",
+          "question": "Why does Cursor Pagination beat OFFSET 5000000 LIMIT 20 on a 10M-row table?",
+          "options": [
+            "OFFSET cannot sort dates",
+            "OFFSET encrypts output",
+            "Cursor ignores WHERE clauses",
+            "Cursor seeks directly via an index in O(log N) and avoids duplicate/skipped rows when new rows insert mid-scroll"
+          ],
+          "correct_index": 3,
+          "explanation": "OFFSET still reads and discards 5 million rows before returning 20, and shifts page boundaries whenever rows change.",
+          "reteach_analogy": "Using a bookmark vs counting from page 1 every single time you reopen a 1,000-page book.",
+          "trap_note": "Include a unique tie-breaker like id alongside created_at.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch24_3",
+          "question": "What is the main operational tradeoff of long-lived stateless JWTs compared to server-side opaque session cookies?",
+          "options": [
+            "JWTs cannot carry usernames",
+            "JWTs only work on mobile apps",
+            "Instant revocation (logout-all or stolen token) is harder without short TTLs or a server-side blocklist",
+            "Cookies cannot use HTTPS"
+          ],
+          "correct_index": 2,
+          "explanation": "Stateless JWTs remain valid until expiration unless checked against a revocation store or kept very short-lived.",
+          "reteach_analogy": "A stamped paper ticket cannot be cancelled remotely once handed out unless the gatekeeper checks a cancellation list.",
+          "trap_note": "Short access JWT + revocable refresh token balances both worlds.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch25_postgres_mongo_redis",
+      "chapter_num": 25,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_postgres_mongo_redis",
+      "title": "PostgreSQL B-Trees, ACID Locks, MongoDB, and Redis Patterns",
+      "subtitle": "Upgrading your strong DB instincts with exact B-tree mechanics, lost-update protection, and stampede-safe caching.",
+      "estimated_min": 13,
+      "difficulty": 3,
+      "analogy_title": "Textbook Index Pages, Locked Fridge Doors, and Hot Kitchen Counters",
+      "analogy_body": "A B-tree index is the sorted alphabetical index at the back of a textbook (~20 steps for 10 million rows). Adding 10 extra indexes means rewriting 10 index pages on every single edit. Redis is a super-fast RAM-first counter beside the kitchen (with optional persistence), while PostgreSQL is the durable vault ledger.",
+      "body_markdown": "In your diagnostic, you nailed index write overhead and Redis TTL usage cleanly (64/100). Four sharp upgrades push this straight into senior territory.\n\nFirst, B-Tree Index internals: Postgres stores index keys sorted inside a balanced shallow tree pointing to table row locations. Searching 10,000,000 rows traverses roughly 3 to 4 tree levels (around 24 key comparisons, log2(10M)) instead of scanning all 10 million rows. Remember the leftmost prefix rule for composite indexes: an index on (tenant_id, created_at) accelerates WHERE tenant_id = X AND created_at > Y, but NOT WHERE created_at > Y alone. Diagnose slow queries with EXPLAIN (ANALYZE, BUFFERS).\n\nSecond, exact Redis phrasing: NEVER call Redis simply 'a persistent database' in an interview. Call it an in-memory (RAM-first) key-value store giving sub-millisecond reads, TTL expiration, rate limits, pub/sub, and locks, with optional RDB/AOF persistence. Protect hot Redis keys from Cache Stampede using jittered TTL plus single-flight coalescing so 100 concurrent misses run only 1 DB load.\n\nThird, MongoDB versus PostgreSQL tradeoffs: default to PostgreSQL when you need relational joins, strict ACID transactions, and strong schema integrity. Reach for MongoDB when schemas evolve rapidly across nested document payloads (such as heterogeneous catalog or event documents) where reading and writing one self-contained JSON document avoids heavy multi-table joins.\n\nFourth, ACID concurrency: imagine two requests withdraw Rs 80 simultaneously from a Rs 100 balance. Reading in Python/Node memory outside a transaction lets both pass and overdraft the account (lost update!). Prevent it with either atomic conditional UPDATE (UPDATE accounts SET balance = balance - 80 WHERE id = 1 AND balance >= 80) or Optimistic Locking (WHERE version = expected_version) or SELECT ... FOR UPDATE inside a transaction, plus a CHECK (balance >= 0) constraint.",
+      "production_failure": "A wallet service checked balance >= amount in Node.js before issuing UPDATE. Two double-taps 3 ms apart both saw Rs 100 and drained Rs 160.",
+      "worked_example": "Optimistic version flow: Read returns (balance=100, version=1). Request A updates WHERE version=1 -> succeeds (balance=20, version=2). Request B tries WHERE version=1 -> 0 rows updated! B re-reads (balance=20, version=2), rejects overdraft cleanly.",
+      "interview_angles": [
+        "State Redis accurately: in-memory first, optional persistence, great for cache/TTL/locks, not primary financial ledger.",
+        "Explain both write amplification of extra indexes and composite index leftmost prefix rule.",
+        "Always move balance checks inside atomic SQL or optimistic/pessimistic transactions."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "btree"
+      },
+      "lab_id": "12_postgres_acid_lru",
+      "jargon_terms": [
+        "B-Tree Index",
+        "Optimistic Locking",
+        "Cache Stampede"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch25_1",
+          "question": "How should you accurately describe Redis in a senior system design interview?",
+          "options": [
+            "A durable primary replacement for PostgreSQL relational joins",
+            "An in-memory key-value data store for sub-ms caching, TTLs, and rate limits, with optional RDB/AOF persistence",
+            "A full-text PDF OCR engine",
+            "A static file CDN"
+          ],
+          "correct_index": 1,
+          "explanation": "Leading with 'in-memory with optional persistence' shows accurate production understanding.",
+          "reteach_analogy": "Like a restaurant's whiteboard for today's specials: blazing fast to read, though the permanent accounting book sits in Postgres.",
+          "trap_note": "Calling Redis primarily a persistent DB raises immediate eyebrows.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch25_2",
+          "question": "A table has a composite B-tree index on (tenant_id, created_at). Which query uses it efficiently?",
+          "options": [
+            "WHERE created_at > '2026-01-01' only",
+            "WHERE notes LIKE '%hello%'",
+            "WHERE tenant_id = 42 AND created_at > '2026-01-01'",
+            "ORDER BY random()"
+          ],
+          "correct_index": 2,
+          "explanation": "Composite B-tree indexes sort by the leading column first (leftmost prefix rule).",
+          "reteach_analogy": "A phone book sorted by (City, Last Name) helps find 'Kolkata + Roy' instantly, not 'all Roys in India' without flipping every city.",
+          "trap_note": "Place high-selectivity equality columns before range columns when ordering composite indexes.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch25_3",
+          "question": "What prevents 100 simultaneous requests from slamming Postgres the instant a popular Redis key expires (Cache Stampede)?",
+          "options": [
+            "Single-flight request coalescing (1 loader runs while 99 wait) plus jittered TTLs",
+            "Disabling Redis TTL forever",
+            "Lowering DB connection pool to 1",
+            "Removing B-tree indexes"
+          ],
+          "correct_index": 0,
+          "explanation": "Jitter spreads expirations out over time; single-flight ensures only one caller recomputes the missing hot key.",
+          "reteach_analogy": "When tea runs out, one volunteer walks to refill the kettle while others wait briefly instead of all 100 rushing the stove.",
+          "trap_note": "Always combine cache-aside with stampede guards on high-traffic endpoints.",
+          "difficulty": 3
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch26_web_flutter_mobile",
+      "chapter_num": 26,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_web_flutter_mobile",
+      "title": "Next.js SSR/RSC and Flutter BLoC, Streams, Camera, and IAP",
+      "subtitle": "Leveraging your 10-year full-stack and mobile edge confidently for AI product and mobile-AI startups.",
+      "estimated_min": 10,
+      "difficulty": 2,
+      "analogy_title": "Separating the Kitchen Chefs From the Dining Room Waiters",
+      "analogy_body": "In Flutter, BLoC keeps chefs (business logic and API calls) inside the kitchen while widgets act purely as waiters rendering state. Unclosed camera or purchase streams are like kitchen taps left running overnight: they leak RAM, drain phone battery, and drop paid receipts.",
+      "body_markdown": "Your web and Flutter experience is a rare differentiator when applying to Applied AI product startups that actually ship to phones and browsers rather than staying stuck in notebooks.\n\nOn the web (React/Next.js): Server Components and SSR render HTML on the server, hide private API keys safely, shrink shipped JavaScript bundles, and boost first paint and SEO. Client Components belong strictly on interactive islands (editors, canvases, live drag-and-drop, camera previews).\n\nOn mobile (Flutter across production mobile & web apps): explain clearly why BLoC/Cubit separates Event -> State transitions cleanly from Widget trees (predictable testing, fewer accidental full-screen rebuilds). Always tie CameraController.dispose() and stream subscriptions cleanly to lifecycle hooks and AppLifecycleState so backgrounding releases sensors cleanly. Run heavy image compression off the UI isolate before uploading to visual-search backends so animations stay 60fps.\n\nFor In-App Purchases (StoreKit and Google Play Billing): listen to purchase streams globally at app startup, ALWAYS verify purchase receipts server-side before unlocking paid entitlements (never trust client booleans!), and call completePurchase/acknowledge idempotently so stores do not auto-refund users after 3 days.",
+      "production_failure": "A Flutter app verified subscriptions purely client-side and forgot to acknowledge Android purchases inside the global stream listener. Users got automatically refunded by Google Play 72 hours later while still seeing unlocked access.",
+      "worked_example": "Visual-search upload flow: Capture photo -> release/pause preview when inactive -> compress off UI isolate -> send JPEG bytes to backend API -> return vector matches. Keeps phone cool and upload size small.",
+      "interview_angles": [
+        "Highlight full-stack ownership from mobile camera to vector DB backend.",
+        "Always insist on server-side IAP receipt verification and global purchase stream listeners.",
+        "Frame review-before-write AI guidance as a practical mobile safety UX pattern."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "fde"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Idempotency"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch26_1",
+          "question": "In Next.js, what is the biggest security and performance win of keeping data fetches inside Server Components (RSC) instead of Client Components?",
+          "options": [
+            "Server Components use zero RAM",
+            "RSC disables CSS",
+            "Client Components cannot render buttons",
+            "DB queries and secrets never leave the server and less JavaScript ships to the browser"
+          ],
+          "correct_index": 3,
+          "explanation": "Server Components keep credentials server-side and cut shipped client JS bundles while delivering fast HTML.",
+          "reteach_analogy": "Keeping the bank vault keys inside the back office rather than printing them on the customer brochure.",
+          "trap_note": "Use Client Components only where browser interactivity or state hooks are needed.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch26_2",
+          "question": "Why must mobile apps verify StoreKit / Google Play purchase receipts on the backend instead of unlocking features locally right after purchase?",
+          "options": [
+            "Client checks can be spoofed/tampered and missed acknowledgements trigger automatic store refunds",
+            "Phones cannot parse JSON",
+            "Backends load images faster",
+            "Firebase blocks local booleans"
+          ],
+          "correct_index": 0,
+          "explanation": "Server-side verification guarantees genuine entitlement records and idempotent acknowledgement across reinstalls.",
+          "reteach_analogy": "The cinema checks the real stamped ticket at the server gate rather than asking guests if they paid.",
+          "trap_note": "Always attach purchase stream listeners at app startup to catch interrupted purchases.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch26_3",
+          "question": "Why do heavy image compression steps before uploading to a visual-search API belong off the main Flutter UI thread?",
+          "options": [
+            "Main thread ignores JPEGs",
+            "Blocking the UI isolate freezes frames and makes camera UX stutter or drop input",
+            "Background threads delete metadata",
+            "Compression reduces RAM only on iOS"
+          ],
+          "correct_index": 1,
+          "explanation": "Keeping heavy CPU work in an isolate preserves smooth 60fps UI responsiveness during uploads.",
+          "reteach_analogy": "The receptionist keeps greeting guests while the back desk scans heavy folders.",
+          "trap_note": "Remember to dispose CameraController cleanly when widgets unmount or app backgrounds.",
+          "difficulty": 2
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch27_docker_k8s_cloud",
+      "chapter_num": 27,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_docker_k8s_cloud",
+      "title": "Docker Containers, Kubernetes Probes, and Cloud Ops",
+      "subtitle": "Clear operational answers for container isolation, OOMKilled, CrashLoopBackOff, and probe bugs.",
+      "estimated_min": 10,
+      "difficulty": 2,
+      "analogy_title": "Separate Houses vs Apartments Sharing One Building Foundation",
+      "analogy_body": "Virtual Machines are separate houses each carrying their own plumbing and power grid (full guest OS kernel). Docker containers are apartments sharing one building's foundation (host Linux kernel), separated by locked walls (namespaces) with utility meter caps (cgroups).",
+      "body_markdown": "Your resume mentions Docker, Kubernetes, and AWS/GCP/Azure ops. Interviews focus on practical production incidents rather than memorizing YAML flags.\n\nFirst, container vs VM: containers start in milliseconds because they share the host Linux kernel instead of booting a full guest OS. Isolation comes from Linux namespaces (PID, network, filesystem) and resource caps come from cgroups (CPU and RAM limits).\n\nSecond, Kubernetes failure signals: OOMKilled (exit code 137) means your process exceeded its cgroup RAM limit (common when loading large models, unbounded caches, or huge PDF buffers). CrashLoopBackOff is NOT the root cause itself; it just means Kubernetes is exponentially pausing between repeated crashes. Always inspect logs from the crashed previous container (kubectl logs --previous).\n\nThird, Readiness vs Liveness probes: Readiness asks 'should traffic route to this pod right now?' (failing pulls it out of the load balancer safely while warming caches or loading ML weights). Liveness asks 'is the process wedged and needing a hard restart?' Never put an external database check inside a Liveness probe: if Postgres blips for 10 seconds, every single pod restarts simultaneously creating a cascading outage!",
+      "production_failure": "A team checked Postgres ping inside their Kubernetes Liveness probe. During a brief 12-second database failover, Kubernetes killed and restarted all 20 healthy API pods at once, turning a tiny blip into a 15-minute outage.",
+      "worked_example": "Readiness = checks app warmed + DB reachable (removes pod from traffic safely). Liveness = lightweight local process loop check only (restarts strictly if deadlocked).",
+      "interview_angles": [
+        "Explain Readiness ('Open/Closed sign') vs Liveness ('is cashier conscious?') sharply.",
+        "Always reject baking .env secrets inside Docker image layers.",
+        "Keep conceptual cloud/K8s knowledge accurate and honest per your resume scope."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "fde"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "OOMKilled",
+        "Readiness Probe"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch27_1",
+          "question": "Why is checking an external PostgreSQL database inside a Kubernetes Liveness probe dangerous?",
+          "options": [
+            "Postgres rejects K8s IPs",
+            "It doubles disk storage",
+            "Liveness only runs once per month",
+            "A brief DB hiccup fails liveness on every pod simultaneously, restarting your entire healthy fleet into a cascading outage"
+          ],
+          "correct_index": 3,
+          "explanation": "External dependency checks belong in Readiness probes so traffic stops cleanly without killing healthy pods.",
+          "reteach_analogy": "You put a 'Closed briefly' sign on the shop door when the card machine drops; you do not demolish and rebuild the shop.",
+          "trap_note": "Classic senior ops screening question.",
+          "difficulty": 2
+        },
+        {
+          "quiz_id": "q_ch27_2",
+          "question": "A Python AI worker exits repeatedly with status OOMKilled (exit 137). What happened?",
+          "options": [
+            "Wrong DNS port",
+            "The container hit its cgroup RAM limit and the Linux kernel terminated it",
+            "Missing TLS certificate",
+            "Syntax error in README"
+          ],
+          "correct_index": 1,
+          "explanation": "Either raise memory limits realistically or fix the leak/batch size/unbounded buffer inside the worker.",
+          "reteach_analogy": "Plugging too many heaters into one hostel room trips that room's breaker.",
+          "trap_note": "Look for unbounded Maps, huge loaded PDFs, or oversized batch sizes.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch27_3",
+          "question": "What is the key architectural difference between a Docker container and a full VM?",
+          "options": [
+            "Containers include a full separate OS kernel",
+            "VMs cannot run Python",
+            "Containers share the host Linux kernel via namespaces and cgroups, giving faster boot and lighter overhead",
+            "Containers require physical servers per app"
+          ],
+          "correct_index": 2,
+          "explanation": "Shared kernel makes containers lightweight and fast while VMs provide stronger hardware-level isolation.",
+          "reteach_analogy": "Apartments sharing one foundation vs standalone houses each with separate plumbing.",
+          "trap_note": "Never claim containers carry their own guest Linux kernel.",
+          "difficulty": 1
+        }
+      ]
+    },
+    {
+      "chapter_slug": "ch28_project_stories_star",
+      "chapter_num": 28,
+      "part_num": 8,
+      "part_title": "Part 8: Resume First-Principles Defense",
+      "skill_id": "resume_project_stories",
+      "title": "Flagship Project Defense: STAR Storytelling & Production Trade-Offs",
+      "subtitle": "Turning your real shipped work into honest, offer-winning STAR stories without buzzword inflation.",
+      "estimated_min": 11,
+      "difficulty": 2,
+      "analogy_title": "Clear Proof Beats Big Claims Every Single Time",
+      "analogy_body": "Staff interviewers spot inflated percentages in 10 seconds. One honest story showing a real bug, a pragmatic tool-routed fix, clear tradeoffs, and what you would measure next earns far more trust than claiming 'boosted accuracy by 98.4 percent with custom foundation models'.",
+      "body_markdown": "A strong flagship project story starts from a real production failure. You started with one monolithic LLM pipeline trying to handle both objects and faces together, saw wrong matches from noisy inputs and missing reference images, and upgraded it by introducing a dedicated face-detection tool -> crop -> specialized recognition agent plus better compression and metadata filters.\n\nUpgrade how you tell it using four crisp beats:\n\n1. Problem (plain): Wrong visual search matches in production due to noisy compression, loose tool instructions, unfiltered vector lookups, and sparse reference images.\n2. Action (exact): Built a separate tool-based face check to crop faces cleanly for specialized recognition, improved quality-preserving image compression, tightened prompts and Pinecone metadata filters, and ran targeted image/face reference updates.\n3. Tradeoff (balanced): Preferred Pinecone over PostgreSQL pgvector for that workload's managed vector index and filtering ergonomics, while respecting pgvector's ACID and SQL strengths at moderate scale. Remember: vector search matches embedding distance, NOT tokens!\n4. Upgrade Today (growth): Back then you leaned heavily on human testing. Today you would seed a 50 to 100 labeled image golden set and measure Recall@5 and MRR in CI before shipping any prompt, filter, or compression tweak.\n\nKeep the rest of your portfolio 100 percent honest too: A backend and mobile payments role demonstrates end-to-end ownership shipping backend APIs and Flutter mobile features under real product deadlines (keep proprietary implementation details and unmeasured claims out). A human-in-the-loop app shows pragmatic mobile safety (review-before-write AI guidance so AI never corrupts financial goals silently). An interactive tutoring side project demonstrates Next.js and Firebase integration. Any AI-assisted prototype should be framed transparently as AI-assisted exploration of OCR/narration/highlighting, never hands-on native Swift mastery. For your 90-second recruiter pitch: lead with 10+ years end-to-end delivery, highlight applied AI bridged into real backends/UIs, and state why lean remote teams get leverage fast.",
+      "production_failure": "Overclaiming invented metrics or pretending an AI-assisted prototype (like SwiftUI code in Document Reader App) was written from scratch collapses trust instantly when round 2 asks a simple syntax question.",
+      "worked_example": "Visual-search pitch: 'We hit noisy object/face recognition results in production. I broke the single LLM path into a tool-based face detector that cropped faces into a dedicated flow, tightened quality-preserving compression and Pinecone filters, and expanded reference images. Next time I would add a 100-image Recall@5 golden set so every tweak is measured objectively before launch.'",
+      "interview_angles": [
+        "Always say 'embedding distance / similarity' rather than 'token matching' when discussing vector DBs.",
+        "Never invent accuracy percentages or claim foundation-model training.",
+        "Frame review-before-write UX as a real human-in-the-loop agent safety pattern."
+      ],
+      "visual_kind": "systems_fde_sim",
+      "visual_config": {
+        "mode": "story"
+      },
+      "lab_id": null,
+      "jargon_terms": [
+        "Embedding",
+        "Recall@K",
+        "MRR",
+        "pgvector",
+        "Tool Calling"
+      ],
+      "inline_quizzes": [
+        {
+          "quiz_id": "q_ch28_1",
+          "question": "When explaining your production Pinecone vector search in an interview, which phrase is technically accurate?",
+          "options": [
+            "Pinecone searches numeric embedding vectors by distance/similarity plus metadata filters",
+            "Pinecone searches arrays using tokens and confidence score",
+            "Pinecone trains a new GPT foundation model on each photo",
+            "PostgreSQL pgvector cannot store embeddings"
+          ],
+          "correct_index": 0,
+          "explanation": "Vector databases index embeddings (numeric coordinate arrays) and find nearest neighbors via distance/similarity metrics plus metadata filters.",
+          "reteach_analogy": "Searching by GPS coordinates of meaning rather than counting matching English letters.",
+          "trap_note": "Keep claims strictly accurate: reference curation and retrieval reliability, not foundation-model training.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch28_2",
+          "question": "How should you honestly describe an AI-assisted prototype if a Hiring Manager asks about Swift/SwiftUI?",
+          "options": [
+            "Claim 5 years of native SwiftUI expertise",
+            "Pretend it was written in Flutter",
+            "Remove it awkwardly if asked",
+            "Explain transparently that it was an AI-assisted exploration of on-device OCR, narration, and text highlighting rather than hands-on Swift mastery"
+          ],
+          "correct_index": 3,
+          "explanation": "Honest boundaries build instant trust and keep interviews focused on your real strengths (Python, Node, DBs, Flutter, applied AI architecture).",
+          "reteach_analogy": "Saying 'I prototyped this in Swift with AI tools while owning Python/Node/Flutter deeply' wins respect every time.",
+          "trap_note": "Never get caught defending unfamiliar language syntax in Round 2.",
+          "difficulty": 1
+        },
+        {
+          "quiz_id": "q_ch28_3",
+          "question": "What single addition upgrades your production visual-search story from a 66/100 to a 95/100 in Staff AI interviews?",
+          "options": [
+            "Adding a bigger invented percentage",
+            "Blaming the frontend team",
+            "Pairing it with a balanced Pinecone vs pgvector tradeoff and a concrete 50 to 100 image offline Recall@5 golden eval plan",
+            "Claiming you never needed human feedback"
+          ],
+          "correct_index": 2,
+          "explanation": "Combining real production fixes with architectural tradeoff maturity and objective evals signals senior engineering readiness.",
+          "reteach_analogy": "Showing both how you fixed the bike AND the checklist you built so the chain never slips again.",
+          "trap_note": "Keep your 90-second pitch tight around ownership, applied AI systems, and remote autonomy.",
+          "difficulty": 2
+        }
+      ]
+    }
+  ]
+}

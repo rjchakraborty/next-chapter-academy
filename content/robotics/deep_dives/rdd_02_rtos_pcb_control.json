@@ -1,0 +1,685 @@
+{
+  "deep_dives": [
+    {
+      "slug": "freertos_scheduling",
+      "term": "FreeRTOS Scheduling",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "FreeRTOS uses a preemptive, priority-based scheduler that always runs the highest-priority Ready task immediately, letting a 10 ms motor control loop stay deterministic even while Wi-Fi and logging tasks run in the background.",
+      "how_it_works_md": "### 1. Four task states\nEvery task sits in one of four states: `Running` (owns the CPU core), `Ready` (wants CPU, waiting for higher-priority task to yield or block), `Blocked` (sleeping on `vTaskDelayUntil`, a queue, or mutex with zero CPU burn), or `Suspended`.\n\n### 2. Fixed-priority preemption\nUnlike a desktop fair scheduler, FreeRTOS strictly obeys priority numbers (higher number = higher urgency). The moment a `Blocked` high-priority control task wakes up on a timer or queue notification, it preempts lower-priority logging or telemetry tasks on the very next tick or yield.\n\n### 3. Periodic timing with `vTaskDelayUntil`\nUse `vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10))` for fixed-rate PID loops rather than `vTaskDelay(10)`. `vTaskDelay` drifts by the execution time of your loop; `vTaskDelayUntil` anchors every wake to an absolute period boundary.\n\n### 4. Cooperative blocking rule\nA high-priority task MUST block (wait on timer/queue/semaphore). If it spins in a tight `while (1)` loop without blocking, it starves every lower-priority task including the `IDLE` task and triggers the task watchdog.",
+      "worked_example_md": "```text\n# 3-task robot firmware priority map (higher number = higher priority)\nPriority 6: ControlTask   (100 Hz / 10 ms period, runs ~1.2 ms then Blocks)\nPriority 4: CommsTask     (CAN/UART parsing, runs when RX queue wakes it)\nPriority 2: TelemetryTask (JSON logging over Wi-Fi, preempted cleanly by Control)\nPriority 0: IDLE task     (feeds idle watchdog & puts core to light sleep)\n\n# CPU timeline (single core, 10 ms frame):\n0.0 - 1.2 ms : ControlTask runs PID & writes PWM -> calls vTaskDelayUntil()\n1.2 - 3.0 ms : CommsTask parses frame -> blocks on xQueueReceive()\n3.0 - 9.5 ms : TelemetryTask formats JSON -> gets preempted at t=10.0 ms!\n```",
+      "on_the_job": [
+        "Keep control-loop tasks short and deterministic, assign them higher priority than telemetry/BLE/logging, and pin Wi-Fi/TCP tasks off the control core on dual-core ESP32.",
+        "Always monitor each task's stack high-water mark (`uxTaskGetStackHighWaterMark`) so quiet stack overflows never silently corrupt neighbor task RAM.",
+        "Use `vTaskDelayUntil()` for fixed-frequency sensor sampling and PID loops to eliminate cumulative timing drift."
+      ],
+      "followups": [
+        {
+          "question": "Why does a high-priority task with an unblocked `while (1)` polling loop freeze telemetry and trigger a watchdog reset?",
+          "strong_answer": "In fixed-priority preemptive scheduling, lower-priority tasks (including `IDLE`) never get a single CPU cycle while a higher-priority task remains `Ready`/`Running`. Starving the `IDLE` task trips the task watchdog.",
+          "trap": "Assuming FreeRTOS time-slices fairly across different priority levels like Linux."
+        },
+        {
+          "question": "What is the practical difference between `vTaskDelay(10 ms)` and `vTaskDelayUntil(&last, 10 ms)` for a 100 Hz PID loop?",
+          "strong_answer": "If PID math takes 2 ms, `vTaskDelay(10)` sleeps 10 ms after work finishes, yielding a 12 ms (~83 Hz) drifted loop. `vTaskDelayUntil` wakes on exact 10 ms multiples (100 Hz) with zero cumulative drift.",
+          "trap": "Treating both delay APIs as interchangeable."
+        }
+      ],
+      "related_terms": ["Priority Inversion", "Mutex vs Queue", "Watchdog Timer", "Interrupt ISR"],
+      "visual_key": "rob_dd_freertos_scheduling",
+      "chapter_slug": "rob_ch03_l01"
+    },
+    {
+      "slug": "mutex_vs_queue",
+      "term": "Mutex vs Queue",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "A mutex guards exclusive access to a shared hardware resource (like one I2C bus), whereas a queue passes typed data messages safely by copy from producer tasks or ISRs to consumer tasks.",
+      "how_it_works_md": "### 1. Mutex = bathroom key for a shared resource\nWhen two tasks share one I2C bus, SPI peripheral, or global struct, wrapping each transaction in `xSemaphoreTake(mutex, timeout)` and `xSemaphoreGive(mutex)` prevents interleaved writes. FreeRTOS mutexes also add priority inheritance to curb priority inversion.\n\n### 2. Queue = bounded mailbox passing copies\nA queue (`xQueueCreate(len, item_size)`) copies bytes into an internal FIFO buffer. A producer (or ISR via `xQueueSendFromISR`) drops a sensor sample or command in and moves on; the consumer blocks cleanly on `xQueueReceive` with zero busy-waiting.\n\n### 3. Mutex rules that prevent deadlocks\nNever take a mutex inside an ISR (ISRs cannot sleep). Always pass a finite timeout (never blind `portMAX_DELAY` if a bus could hang) and release mutexes in reverse lock order when acquiring more than one.\n\n### 4. Prefer passing data over sharing mutable state\nIn robot firmware, passing immutable snapshots (`ImuSample`, `MotorCmd`) through a queue or single-slot overwrite mailbox (`xQueueOverwrite`) eliminates most lock contention and hard-to-reproduce race bugs.",
+      "worked_example_md": "```text\n# Use a MUTEX when two tasks share the I2C bus:\nTask A (IMU)  -> take(i2c_mtx, 20ms) -> read 0x68 -> give(i2c_mtx)\nTask B (OLED) -> waits cleanly until Task A finishes -> writes 0x3C -> give\n\n# Use a QUEUE when passing readings from producer/ISR to consumer:\nEncoderISR  -> xQueueSendFromISR(q, &event, &woken)  // copies 8-byte struct\nControlTask -> xQueueReceive(q, &event, 10ms)        // wakes immediately!\n\n# Bad rule violation: calling xSemaphoreTake(i2c_mtx) inside an ISR -> crash/hang!\n```",
+      "on_the_job": [
+        "Decouple hardware buses with one dedicated owner task fed by a queue, or protect multi-task bus access strictly with a mutex and finite timeout.",
+        "Always check the return value of `xSemaphoreTake` and `xQueueSend` so dropped samples or bus timeouts trigger counters/faults instead of silent corruption.",
+        "Use `xQueueOverwrite` (length-1 queue) for latest-value setpoints so stale commands never pile up behind a busy controller."
+      ],
+      "followups": [
+        {
+          "question": "Why should you prefer a queue over a binary semaphore + global variable for sending sensor packets from an ISR to a task?",
+          "strong_answer": "A queue copies the packet atomically into bounded storage, naturally buffering brief bursts without overwriting the global struct while the consumer is reading it.",
+          "trap": "Sharing an unprotected global struct and using a semaphore only as a flag."
+        },
+        {
+          "question": "How does a FreeRTOS mutex differ from a binary semaphore?",
+          "strong_answer": "A mutex includes ownership (only the task that took it should release it) and priority inheritance to prevent unbounded priority inversion. A binary semaphore has no ownership and is meant for signaling events (including from ISRs).",
+          "trap": "Using a binary semaphore to protect a shared I2C bus or taking a mutex from an ISR."
+        }
+      ],
+      "related_terms": ["Priority Inversion", "Ring Buffer", "FreeRTOS Scheduling", "Interrupt ISR"],
+      "visual_key": "rob_dd_mutex_vs_queue",
+      "chapter_slug": "rob_ch03_l02"
+    },
+    {
+      "slug": "watchdog_timer",
+      "term": "Watchdog Timer",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "A watchdog timer (WDT) is an independent hardware countdown that resets the microcontroller or cuts actuator power if firmware freezes, deadlocks, or stops kicking it within the allowed window.",
+      "how_it_works_md": "### 1. Hardware countdown independent of stuck code\nClocked separately from your main loop, the WDT decrements continuously toward zero. Healthy firmware resets ('kicks' or 'feeds') the counter only after proving critical work completed. If a deadlock, infinite loop, or EMI glitch stops kicks, the timer hits zero and forces a reset (and safe output drop).\n\n### 2. Windowed watchdog and multi-task health flags\nNever blindly kick the WDT from an independent timer interrupt, because an ISR can keep firing while the main control task is deadlocked! Instead, aggregate health heartbeats from every critical task (`control_ok`, `comms_ok`, `sensor_ok`) and kick the hardware WDT only when all bits check in.\n\n### 3. Pair firmware WDT with hardware actuator cutoff\nOn real robots, a reset takes milliseconds to boot. Use pull-downs on motor-enable lines (or an external watchdog IC gating driver `EN`) so wheels immediately coast or brake the instant the MCU stalls or resets.\n\n### 4. Log and cap repeated resets\nOn boot, read the reset-reason register and increment a crash counter in RTC/NVS memory. If a unit reboots repeatedly within seconds, latch into safe diagnostic mode instead of repeatedly twitching actuators.",
+      "worked_example_md": "```text\n# Task health aggregator feeding 1 hardware watchdog (timeout = 500 ms)\nCritical bits: BIT_CTRL (100 Hz) | BIT_IMU (100 Hz) | BIT_COMM (10 Hz)\n\nHealthy tick:\n  ctrl_alive=1, imu_alive=1, comm_alive=1 -> mask == ALL -> WDT_FEED(), clear bits\n\nStuck IMU I2C deadlock:\n  ctrl_alive=1, imu_alive=0, comm_alive=1 -> mask != ALL -> DO NOT FEED!\n  At t = 500 ms: WDT fires -> motor EN drops via pull-down -> safe reset logged.\n```",
+      "on_the_job": [
+        "Set the WDT timeout comfortably above worst-case normal execution (e.g., 3x-5x normal loop time) yet fast enough to bound runaway motion safely.",
+        "Never place `wdt_feed()` inside a periodic timer ISR; that hides main-loop deadlocks completely.",
+        "Test watchdog behavior deliberately with a bench fault-injection flag (`hang_control_task`) and confirm motors cut off cleanly before shipping."
+      ],
+      "followups": [
+        {
+          "question": "What is wrong with feeding the hardware watchdog inside a 100 ms FreeRTOS software timer callback?",
+          "strong_answer": "If the control task deadlocks on a mutex while the timer task keeps running, the timer happily keeps kicking the watchdog forever, masking the frozen robot completely.",
+          "trap": "Treating watchdog feeding as a heartbeat showing the CPU clock is alive rather than proving critical tasks are progressing."
+        },
+        {
+          "question": "What must happen electrically to motors during the 200 ms between a watchdog reset and `app_main()` restarting?",
+          "strong_answer": "Hardware pull-down/pull-up resistors on driver `EN` and MOSFET gate pins must hold actuators disabled automatically while MCU GPIOs float in reset.",
+          "trap": "Relying only on firmware code inside `app_main()` to stop motors after reset."
+        }
+      ],
+      "related_terms": ["Emergency Stop", "FreeRTOS Scheduling", "OTA Rollback", "State Machine FSM"],
+      "visual_key": "rob_dd_watchdog_timer",
+      "chapter_slug": "rob_ch03_l03"
+    },
+    {
+      "slug": "can_arbitration",
+      "term": "CAN Bus Arbitration",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "CAN uses differential signaling (`CAN_H`, `CAN_L`) and non-destructive bit-by-bit arbitration where dominant `0` beats recessive `1`, so the lowest numerical message ID always wins the bus with zero lost time or collision corruption.",
+      "how_it_works_md": "### 1. Differential wired-AND bus\nA terminated twisted pair (`120 ohm` resistor at each physical end only) carries opposite voltages. A `recessive` bit (`1`) leaves both wires near `2.5 V` (`V_diff ~ 0 V`); a `dominant` bit (`0`) drives `CAN_H` up to `3.5 V` and `CAN_L` down to `1.5 V` (`V_diff ~ 2 V`), rejecting motor EMI common-mode noise.\n\n### 2. Bit-by-bit non-destructive arbitration\nTwo nodes transmitting at the exact same instant both send their 11-bit (or 29-bit) ID MSB-first while monitoring the wire. The moment Node B transmits a recessive `1` and reads back a dominant `0` driven by Node A, Node B immediately backs off to receive mode while Node A finishes uninterrupted.\n\n### 3. Priority design by message ID\nBecause `0` wins over `1`, assign the lowest numerical IDs to safety-critical messages (like `0x010` E-stop and `0x080` torque limits) and higher numbers to slow telemetry (like `0x520` battery temperature).\n\n### 4. Termination and error confinement\nMeasure `60 ohm` between `CAN_H` and `CAN_L` with power off (`120 || 120`). Too few or extra terminators cause reflections and bus errors. CAN automatically tracks error counters and forces a misbehaving node into `Bus-Off` so one broken device cannot silence the whole robot.",
+      "worked_example_md": "```text\n# Two nodes start transmitting at t = 0 (11-bit standard ID, MSB first):\nNode A (E-Stop): ID = 0x050 = 0000 1010 000\nNode B (Temp):   ID = 0x060 = 0000 1100 000\n\nBits 10..6: 0 0 0 0 1  (both match -> both keep talking)\nBit 5:      Node A sends 0 (dominant), Node B sends 1 (recessive)\n            Bus reads 0! Node B senses mismatch -> stops TX, becomes RX.\nResult:     Node A wins with ZERO retry delay and ZERO corrupted bits!\n\n# Termination check (power OFF): 120 ohm (left) || 120 ohm (right) = 60 ohm\n```",
+      "on_the_job": [
+        "Always check resistance across `CAN_H` and `CAN_L` (powered off): `60 ohm` means both end terminators exist; `120 ohm` means one is missing; `40 ohm` means a middle node left a third terminator enabled.",
+        "Keep stub drop lengths off the main trunk short (`< 0.3 m` at 1 Mbps) and avoid star topologies.",
+        "Do not pack unguarded `0x000` debug spam onto a live robot bus; it outranks real E-stop messages during arbitration."
+      ],
+      "followups": [
+        {
+          "question": "Why does CAN achieve deterministic latency for safety messages even when multiple nodes transmit together?",
+          "strong_answer": "Non-destructive bitwise arbitration guarantees the single highest-priority (lowest-ID) frame finishes without collision, retry backoff, or wasted frame airtime.",
+          "trap": "Comparing CAN collisions to Ethernet CSMA/CD random backoff."
+        },
+        {
+          "question": "You measure `120 ohm` across `CAN_H` and `CAN_L` on a powered-off robot bus and packets fail above 250 kbps. What is wrong?",
+          "strong_answer": "Only one end of the bus has a `120 ohm` termination resistor installed (healthy two-end termination measures `60 ohm`). Missing termination causes signal reflections that corrupt bits at higher baud rates.",
+          "trap": "Assuming any reading near 120 ohm means termination is correct."
+        }
+      ],
+      "related_terms": ["RS-485 Modbus", "Bit Manipulation", "Logic Analyzer", "Ground Return Path"],
+      "visual_key": "rob_dd_can_arbitration",
+      "chapter_slug": "rob_ch03_l04"
+    },
+    {
+      "slug": "ground_return_path",
+      "term": "Ground Return Path",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "Every signal and supply current flows in a complete closed loop back to its source along the path of lowest resistance (at DC) and lowest loop inductance (at fast edges); sharing a noisy return path lifts local ground and breaks sensors and radios.",
+      "how_it_works_md": "### 1. Ground is a wire, not a magic zero-volt sink\nA `10 A` motor return flowing through even `0.05 ohm` of trace or jumper lifts that node's local ground by `0.5 V` (`V = I * R`). Any sensor or ADC referenced to that bounced ground sees a fake `0.5 V` error on every pulse.\n\n### 2. High-frequency signals return directly underneath\nAbove a few tens of kHz, return current hugs the solid copper plane directly under the signal trace because that minimizes magnetic loop area and inductance. Cutting a slot or split right through a ground plane forces fast SPI or PWM currents on a giant detour that radiates EMI.\n\n### 3. Star grounding vs continuous ground plane\nOff-board cables use a star topology: motor driver thick power return runs directly to battery negative, never chaining through the MCU board. On a 2-layer or 4-layer PCB, keep one continuous solid GND plane and cluster noisy power switching on one side while placing sensitive analog/MCU blocks cleanly on the other.",
+      "worked_example_md": "```text\n# Daisy-chained vs Star return wiring for a 6 A motor + 3.3 V ADC sensor\nBad (daisy-chained):\n  Battery(-) --[0.08 ohm]--> MCU/Sensor GND --[0.08 ohm]--> Motor Driver(-)\n  When motor draws 6 A: MCU GND sits at 6 * 0.08 = +0.48 V above Battery(-)!\n  Every analog reading and UART reference bounces wildly by ~480 mV.\n\nGood (star at battery terminal):\n  Battery(-) ===[thick 14 AWG]===> Motor Driver(-)   (6 A loop stays isolated)\n  Battery(-) ---[separate wire]--> MCU/Sensor GND    (0.1 A loop -> ~8 mV shift)\n```",
+      "on_the_job": [
+        "Use a solid uninterrupted ground plane on Layer 2 of 4-layer PCBs; never casually slice it into 'AGND' and 'DGND' islands unless you know exact return routing.",
+        "Keep high-current motor battery leads twisted together and physically away from I2C, encoder, and IMU harnesses.",
+        "Place a stitching ground via right beside every signal via that changes reference layers."
+      ],
+      "followups": [
+        {
+          "question": "Why can splitting a PCB ground plane into separate AGND and DGND halves make EMI worse?",
+          "strong_answer": "If any digital trace (like SPI or clock) crosses the gap between the two islands, its high-frequency return current must detour around the entire split, creating a huge radiating loop antenna.",
+          "trap": "Blindly following outdated rules to saw slots in every PCB ground plane."
+        },
+        {
+          "question": "Why do serial logs turn into garbage or USB disconnects whenever a brushed motor spins up?",
+          "strong_answer": "Motor return currents share a thin ground wire or breadboard rail with the MCU/USB ground, creating large ground bounce that corrupts single-ended UART/USB voltage thresholds.",
+          "trap": "Assuming the UART baud rate or firmware crashed first."
+        }
+      ],
+      "related_terms": ["Kirchhoff's Laws", "Decoupling Capacitor", "Flyback Diode", "ERC and DRC"],
+      "visual_key": "rob_dd_ground_return_path",
+      "chapter_slug": "rob_ch04_l03"
+    },
+    {
+      "slug": "h_bridge",
+      "term": "H-Bridge",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "An H-bridge arranges four switches around a brushed DC motor so diagonally opposite pairs control direction (Forward/Reverse), Coast (all open), and Brake (shorting motor terminals), while dead-time prevents catastrophic shoot-through.",
+      "how_it_works_md": "### 1. Four operating states\nTurn ON `Q1` (top-left) + `Q4` (bottom-right) for Forward; `Q2` (top-right) + `Q3` (bottom-left) for Reverse. Opening all four puts the motor in high-impedance `Coast`. Turning ON both low-side switches (`Q3 + Q4`) shorts the spinning motor's back-EMF together for active electromagnetic `Brake`.\n\n### 2. Shoot-through danger and dead-time\nIf both switches in the same vertical leg (`Q1` and `Q3`) conduct at the same instant, the battery shorts straight to ground through two MOSFETs, destroying the bridge. Hardware gate drivers enforce `dead-time` (typically `100 ns - 1 us`) so the outgoing switch fully turns off before its partner turns on.\n\n### 3. Clamping inductive energy\nEvery MOSFET has a body diode (often reinforced with Schottky diodes) steering inductive turn-off spikes safely into the bulk capacitor and supply rail. Add generous low-ESR bulk caps (`100-470 uF`) right across `VMOT` and `GND` to absorb regenerative braking voltage spikes.",
+      "worked_example_md": "```text\n# H-bridge switch truth table (Q1,Q2 high-side | Q3,Q4 low-side)\nState    | Q1 Q2 Q3 Q4 | Result\n---------+-------------+-----------------------------------\nForward  |  1  0  0  1 | Current Left  -> Right (+VMOT)\nReverse  |  0  1  1  0 | Current Right -> Left  (-VMOT)\nCoast    |  0  0  0  0 | Open circuit (spindles free)\nBrake    |  0  0  1  1 | Motor shorted via Q3+Q4 (stops fast)\nILLEGAL! |  1  0  1  0 | SHOOT-THROUGH short VMOT -> GND!\n```",
+      "on_the_job": [
+        "Use integrated H-bridge ICs (DRV8833, TB6612FNG, DRV8871) instead of discrete hand-wired MOSFET bridges for small robots; they bake in dead-time, current limit, and thermal shutdown.",
+        "Always rate your motor driver for full **stall current** plus safety margin, never just the motor's free-run current.",
+        "Place a fast bulk electrolytic capacitor plus `100 nF` ceramic directly at the driver's `VMOT`/`GND` pins."
+      ],
+      "followups": [
+        {
+          "question": "What is shoot-through in an H-bridge and why do integrated drivers enforce dead-time?",
+          "strong_answer": "Shoot-through happens when high-side and low-side switches on the same leg overlap ON for even nanoseconds during direction changes, shorting `VMOT` straight to `GND`. Dead-time inserts a brief off-gap before turning the opposing switch ON.",
+          "trap": "Thinking microcontroller GPIO updates switch MOSFETs instantaneously with zero overlap."
+        },
+        {
+          "question": "Why does fast braking or reversing from full speed cause voltage spikes on a bench power supply rail?",
+          "strong_answer": "The spinning motor acts as a generator pushing regenerative current back through the H-bridge body diodes into the supply rail. Without bulk capacitance or a clamp, rail voltage surges above rated limits.",
+          "trap": "Assuming energy only ever flows from battery to motor."
+        }
+      ],
+      "related_terms": ["PWM", "Flyback Diode", "Back-EMF", "Stall Current"],
+      "visual_key": "rob_dd_h_bridge",
+      "chapter_slug": "rob_ch05_l02"
+    },
+    {
+      "slug": "quadrature_encoder",
+      "term": "Quadrature Encoder",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "A quadrature encoder outputs two square waves (`A` and `B`) shifted 90 degrees out of phase, allowing hardware or firmware to measure both shaft speed and exact rotation direction with 4x edge resolution.",
+      "how_it_works_md": "### 1. Why two phase-shifted channels?\nOne pulse train (`A`) tells you how fast the wheel turns, but not whether it rolled forward or backward. Adding channel `B` shifted by `90 deg` (one-quarter period) creates a 2-bit Gray code sequence (`00 -> 01 -> 11 -> 10 -> 00` forward, reverse order backward) where only one bit changes per step.\n\n### 2. 1x, 2x, and 4x decoding\nCounting only rising edges of `A` yields `1x` resolution. Counting both rising and falling edges of `A` and `B` yields `4x` resolution (four counts per physical cycle, `CPR = 4 * PPR`).\n\n### 3. Hardware PCNT beats software ISRs\nAt high RPM with high-PPR geared encoders, edge rates exceed tens of kHz and can starve the CPU if decoded purely in GPIO interrupts. Use dedicated hardware quadrature peripherals (like ESP32 `PCNT` or STM32 timer encoder mode) that track counts in silicon with built-in glitch filters.",
+      "worked_example_md": "```text\n# Wheel encoder math: 11 PPR motor shaft * 30:1 gearbox * 4x decoding\nCounts per wheel rev = 11 * 30 * 4 = 1,320 counts/rev\nWheel diameter D = 0.065 m -> circumference = pi * 0.065 = 0.2042 m\nDistance per count = 0.2042 / 1320 = 0.155 mm/count\n\nAt 200 wheel RPM (3.33 rev/s):\n  Edge rate = 3.33 * 1320 = 4,400 edges/s (4.4 kHz)\n```",
+      "on_the_job": [
+        "Always check whether the encoder counts the motor shaft (before gearbox) or output shaft (after gearbox) when computing counts per wheel revolution.",
+        "Twist and shield encoder wires away from motor PWM leads; EMI glitches look like fake direction flips or runaway velocity spikes.",
+        "Prefer hardware timer/PCNT quadrature decoders over software edge interrupts for production control loops."
+      ],
+      "followups": [
+        {
+          "question": "Why does quadrature encoding use a 2-bit Gray code (`00 -> 01 -> 11 -> 10`) instead of standard binary (`00 -> 01 -> 10 -> 11`)?",
+          "strong_answer": "In Gray code, only one bit transitions at any edge boundary. That eliminates simultaneous multi-bit skew glitches and unambiguously encodes direction from `(prev_AB, curr_AB)`.",
+          "trap": "Saying it is only to cut wire count in half."
+        },
+        {
+          "question": "Your robot drives forward in software, yet encoder counts tick negative. What are the two clean fixes?",
+          "strong_answer": "Either swap the `A` and `B` signal pins (or motor polarity if wheel direction itself is inverted), or negate the sign cleanly in the single encoder-driver abstraction after verifying physical wheel rotation.",
+          "trap": "Negating signs inconsistently in three separate PID/odometry files."
+        }
+      ],
+      "related_terms": ["Interrupt ISR", "Differential-Drive Kinematics", "PID Control", "Odometry Drift"],
+      "visual_key": "rob_dd_quadrature_encoder",
+      "chapter_slug": "rob_ch05_l03"
+    },
+    {
+      "slug": "pid_control",
+      "term": "PID Control",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "A PID controller computes motor command `u = Kp*e + Ki*integral(e) + Kd*derivative` every fixed tick `dt` from error `e = setpoint - measured`, balancing responsiveness (`P`), zero steady-state droop (`I`), and overshoot damping (`D`).",
+      "how_it_works_md": "### 1. Each term's physical job\nProportional (`P = Kp * e`) pushes harder the further you are from target, like a spring. Integral (`I = Ki * sum(e * dt)`) accumulates lingering small errors (friction, gravity, uphill grade) to close steady-state offset to zero. Derivative (`D`) acts like a shock absorber opposing rapid change to curb overshoot and oscillation.\n\n### 2. Three mandatory production safeguards\nFirst, **output clamping**: cap `u` to valid actuator limits (`[-1.0, +1.0]` or PWM range). Second, **integral anti-windup**: stop accumulating integral (or back-calculate) whenever output is saturated, otherwise a stalled wheel builds a massive backlog and slingshots violently once freed. Third, **derivative-on-measurement** (`-Kd * (y - y_prev) / dt`) plus light low-pass filtering so instant setpoint jumps never cause a harsh derivative spike ('derivative kick').\n\n### 3. Practical tuning order\nStart with `Ki = 0, Kd = 0`. Raise `Kp` until crisp response with slight overshoot. Add small `Kd` to damp wobble. Add gentle `Ki` only enough to cancel steady-state error under load.",
+      "worked_example_md": "```text\n# Discrete PID wheel velocity step (dt = 0.01 s, Kp=0.8, Ki=1.5, Kd=0.05)\nSetpoint = 1.00 m/s, Measured = 0.60 m/s -> error e = 0.40 m/s\nPrev measured = 0.55 m/s -> dy/dt = (0.60 - 0.55) / 0.01 = 5.0 m/s^2\n\nP = 0.8 * 0.40 = +0.320\nI_new = I_prev + 0.40 * 0.01 = I_prev + 0.004 (skip update if saturated & pushing further!)\nD = -0.05 * 5.0 = -0.250  (derivative-on-measurement slows approach cleanly!)\nu = clamp(P + Ki * I_new + D, -1.0, +1.0)\n```",
+      "on_the_job": [
+        "Always run PID at a fixed measured `dt` (using `vTaskDelayUntil` or hardware timer) and pass `dt` safely into `I` and `D` scaling.",
+        "Always implement anti-windup before putting a robot on the floor; a robot picked up or blocked against a wall will otherwise leap forward the moment you set it down.",
+        "Log `(t, setpoint, measured, P, I, D, u)` to CSV/PlotJuggler so tuning is visual and data-driven rather than blind guesswork."
+      ],
+      "followups": [
+        {
+          "question": "Why does a robot suddenly launch at full speed after being held still against a bump for 3 seconds?",
+          "strong_answer": "Integral windup: while the wheel was stalled, error stayed huge and the `I` term accumulated blindly past actuator saturation. Once freed, the giant stored integral keeps driving max power long past the setpoint.",
+          "trap": "Lowering `Kp` blindly instead of adding anti-windup clamping."
+        },
+        {
+          "question": "Why compute derivative on measurement (`-Kd * dy/dt`) instead of derivative on error (`Kd * de/dt`)?",
+          "strong_answer": "When the setpoint jumps instantaneously (a step command), `de/dt` spikes toward infinity for one tick ('derivative kick'), slamming gears. Measurement changes smoothly, giving pure damping without spikes.",
+          "trap": "Ignoring step-command spikes in textbook `de/dt` formulas."
+        }
+      ],
+      "related_terms": ["Quadrature Encoder", "PWM", "Back-EMF", "FreeRTOS Scheduling"],
+      "visual_key": "rob_dd_pid_control",
+      "chapter_slug": "rob_ch05_l04"
+    },
+    {
+      "slug": "diff_drive_kinematics",
+      "term": "Differential-Drive Kinematics",
+      "category": "RTOS, PCB & Control",
+      "tier": "flagship",
+      "summary": "Differential-drive kinematics convert chassis velocity `(v, omega)` into left/right wheel speeds `(v_L, v_R)` using wheelbase `L` (`v_L = v - omega*L/2`, `v_R = v + omega*L/2`) and integrate encoder deltas into pose `(x, y, theta)`.",
+      "how_it_works_md": "### 1. Inverse kinematics (command -> wheels)\nTo drive straight (`omega = 0`), both wheels spin at linear speed `v`. To spin in place (`v = 0`), wheels run equal and opposite (`+/- omega * L / 2`). Combining both yields `v_L = v - (omega * L / 2)` and `v_R = v + (omega * L / 2)`, with wheel angular speed `omega_wheel = v_wheel / r`.\n\n### 2. Forward kinematics (encoders -> chassis)\nFrom measured wheel distances `d_L` and `d_R` over one tick, chassis linear displacement is the average `d_s = (d_R + d_L) / 2` and heading change is the difference divided by wheelbase `d_theta = (d_R - d_L) / L`.\n\n### 3. Midpoint integration and angle wrapping\nUpdating position using the midpoint heading `theta_mid = theta + d_theta / 2` (`x += d_s * cos(theta_mid)`, `y += d_s * sin(theta_mid)`) is significantly more accurate on curves than naive Euler integration. Always wrap `theta` back into `[-pi, +pi]`.\n\n### 4. Saturation preserves curvature\nIf `max(|v_L|, |v_R|)` exceeds motor max speed, scale both wheels down by the same ratio instead of clipping only one wheel, otherwise the robot turns wider than commanded.",
+      "worked_example_md": "```text\n# Robot with wheelbase L = 0.30 m, wheel radius r = 0.05 m\nCommand: v = 0.40 m/s, omega = +1.0 rad/s (turning left / CCW)\n  v_L = 0.40 - (1.0 * 0.30 / 2) = 0.25 m/s  (5.0 rad/s)\n  v_R = 0.40 + (1.0 * 0.30 / 2) = 0.55 m/s  (11.0 rad/s)\n\n# Check round-trip forward kinematics:\n  v_check     = (0.55 + 0.25) / 2 = 0.40 m/s\n  omega_check = (0.55 - 0.25) / 0.30 = +1.0 rad/s (exact!)\n```",
+      "on_the_job": [
+        "Verify sign conventions strictly (ROS REP-103: `+x` forward, `+y` left, `+theta` counter-clockwise means right wheel faster than left wheel turns `+omega`).",
+        "Calibrate effective wheelbase `L_eff` empirically using a 5-turn spin test; soft tires deform and shift the true contact patch width.",
+        "Always check whether a differential robot needs caster friction compensation when starting turns from rest."
+      ],
+      "followups": [
+        {
+          "question": "If a commanded turn asks for `v_L = 0.6 m/s` and `v_R = 1.2 m/s`, but your motors top out at `1.0 m/s`, why is simply clamping `v_R = 1.0` a mistake?",
+          "strong_answer": "Clipping only one wheel changes the speed ratio and breaks turning curvature (`omega` drops unexpectedly). Scale both wheels by `1.0 / 1.2 = 0.833` so the robot follows the commanded arc smoothly at slightly lower speed.",
+          "trap": "Independently clamping left and right wheels at `v_max`."
+        },
+        {
+          "question": "Why does midpoint odometry beat basic Euler integration along tight curves?",
+          "strong_answer": "Euler assumes the robot drove straight along `theta_old` for the whole interval, systematically skewing arcs outward. Evaluating `cos`/`sin` at `theta_old + d_theta / 2` matches the chord direction of the arc closely.",
+          "trap": "Thinking Euler error disappears as long as encoder ticks are high-resolution."
+        }
+      ],
+      "related_terms": ["Quadrature Encoder", "Odometry Drift", "PID Control"],
+      "visual_key": "rob_dd_diff_drive_kinematics",
+      "chapter_slug": "rob_ch05_l05"
+    },
+    {
+      "slug": "priority_inversion",
+      "term": "Priority Inversion",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Priority inversion occurs when a high-priority task gets blocked waiting for a mutex held by a low-priority task, while an unrelated medium-priority task preempts the low-priority task and stalls everyone indefinitely.",
+      "how_it_works_md": "### 1. The three-task trap (famous Mars Pathfinder bug)\nTask `L` (low) holds mutex `M`. Task `H` (high) wakes up and blocks waiting for `M`. Meanwhile, CPU-heavy Task `M_task` (medium, does not even need `M`!) preempts `L` repeatedly. Effectively `M_task` runs ahead of `H` indefinitely.\n\n### 2. Priority inheritance fix\nFreeRTOS mutexes temporarily boost Task `L`'s effective priority up to match Task `H` while `L` holds the mutex. That blocks `M_task` from cutting in line, letting `L` finish quickly and release `M` immediately to `H`.\n\n### 3. Best design prevention\nKeep mutex critical sections tiny (microseconds, never blocking network calls inside a lock) and avoid sharing mutexes between hard real-time loops and slow background tasks.",
+      "worked_example_md": "```text\n# Without priority inheritance:\n1. Low (prio 2) takes SPI mutex\n2. High (prio 6) wakes, waits on SPI mutex -> blocks\n3. Medium (prio 4) wakes (CPU loop) -> preempts Low!\nResult: High stalls until Medium finishes (potentially forever -> WDT reset!)\n\n# With FreeRTOS mutex priority inheritance:\nLow temporarily elevated to prio 6 -> finishes SPI transfer -> releases mutex\n-> High runs immediately -> Low drops back to prio 2.\n```",
+      "on_the_job": [
+        "Always use `xSemaphoreCreateMutex()` (which has priority inheritance) rather than a binary semaphore for shared resource locks.",
+        "Never perform `printf`, flash writes, or HTTP requests while holding a mutex shared with a real-time control task."
+      ],
+      "followups": [
+        {
+          "question": "Why does a binary semaphore fail to prevent priority inversion in FreeRTOS?",
+          "strong_answer": "Binary semaphores have no concept of lock ownership, so the scheduler does not know which task to boost when a high-priority task blocks waiting for a give.",
+          "trap": "Using binary semaphores interchangeably with mutexes."
+        },
+        {
+          "question": "Does priority inheritance eliminate blocking completely for the high-priority task?",
+          "strong_answer": "No. The high-priority task still waits for the low-priority task to finish its current critical section (bounded inversion). It only stops unrelated medium-priority tasks from stretching that wait arbitrarily.",
+          "trap": "Thinking priority inheritance allows `H` to skip the mutex."
+        }
+      ],
+      "related_terms": ["Mutex vs Queue", "FreeRTOS Scheduling", "Watchdog Timer"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch03_l02"
+    },
+    {
+      "slug": "ring_buffer",
+      "term": "Ring Buffer",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "A ring (circular) buffer is a fixed-size array with `head` and `tail` indices wrapping modulo capacity, giving `O(1)` allocation-free FIFO buffering between UART/CAN ISRs, parsers, and telemetry logs.",
+      "how_it_works_md": "### 1. Fixed RAM, zero heap fragmentation\nEmbedded systems avoid `malloc`/`free` inside tight loops because fragmentation causes sudden crashes days later. A ring buffer allocates a static array once at compile time and overwrites indices modulo `capacity`.\n\n### 2. Full vs empty tracking\nTrack an explicit `count` field (or leave one slot unused) so `head == tail` is never ambiguous between completely empty and completely full.\n\n### 3. Explicit overflow policy\nDecide intentionally whether full buffers `drop newest` (preserving older history and incrementing `dropped++`) or `overwrite oldest` (keeping the freshest sensor/log snapshot, great for crash flight recorders).",
+      "worked_example_md": "```c\ntypedef struct { uint8_t *buf; size_t cap, head, tail, count, drops; } RingBuf;\n\nint rb_push(RingBuf *r, uint8_t byte) {\n    if (r->count == r->cap) { r->drops++; return 0; } // drop-newest policy\n    r->buf[r->head] = byte;\n    r->head = (r->head + 1U) % r->cap;\n    r->count++;\n    return 1;\n}\n```",
+      "on_the_job": [
+        "Use power-of-2 capacities (`64`, `256`, `1024`) when wrapping with bitmask `idx = (idx + 1) & (cap - 1)` for ultra-fast ISR execution.",
+        "Always expose a `dropped_count` metric so silent buffer overflows surface immediately in field diagnostics."
+      ],
+      "followups": [
+        {
+          "question": "Why is tracking `count` or keeping one spare slot necessary in a circular buffer?",
+          "strong_answer": "Otherwise both empty and completely full states satisfy `head == tail`, making it impossible to distinguish 0 items from `N` items.",
+          "trap": "Checking only `head == tail` without a counter or full flag."
+        },
+        {
+          "question": "When would you choose overwrite-oldest over drop-newest on a robot?",
+          "strong_answer": "For a flight-recorder diagnostic log leading up to a crash, keeping the most recent 200 events matters far more than preserving old events from an hour earlier.",
+          "trap": "Hardcoding drop-newest for every buffer regardless of purpose."
+        }
+      ],
+      "related_terms": ["Mutex vs Queue", "Interrupt ISR", "Wi-Fi Reconnect Timeout"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch03_l02"
+    },
+    {
+      "slug": "rs485_modbus",
+      "term": "RS-485 Modbus",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "RS-485 carries differential serial signaling over twisted pair up to hundreds of meters in noisy industrial plants; Modbus RTU layers simple addressed request-response frames plus CRC-16 checks on top.",
+      "how_it_works_md": "### 1. Half-duplex differential bus\nRS-485 uses `A`/`B` differential wires with `120 ohm` terminators at both physical ends, supporting up to 32+ nodes on one daisy chain. Because it is usually half-duplex, firmware toggles a transceiver `DE/RE` pin HIGH to transmit and drops it LOW immediately after the last stop bit shifts out.\n\n### 2. Modbus RTU frame structure\nEvery frame holds `[SlaveID (1B)][FunctionCode (1B)][Data (NB)][CRC16-Lo (1B)][CRC16-Hi (1B)]`. Only the addressed slave replies, avoiding bus collisions.\n\n### 3. CRC-16 and timeout hygiene\nAlways verify CRC-16 (`0xA001` reflected polynomial) before trusting register data, and enforce a per-request timeout so one unplugged sensor does not stall polling of healthy devices.",
+      "worked_example_md": "```text\n# Modbus RTU read 2 holding registers (0x0010..0x0011) from Slave 0x05\nRequest (8 bytes):  05 03 00 10 00 02 [CRC_L CRC_H]\n  05 = slave addr | 03 = read holding regs | 00 10 = start | 00 02 = count\nResponse (9 bytes): 05 03 04 [D0 D1 D2 D3] [CRC_L CRC_H]\n# Wait for UART TX-complete (not just buffer-empty!) before releasing DE pin!\n```",
+      "on_the_job": [
+        "Release the RS-485 `DE` (Driver Enable) pin only after the UART shift register reports **transmission complete** (`TXC`), otherwise the last byte gets clipped mid-stop-bit.",
+        "Keep a shared GND reference wire or isolated transceiver between nodes so common-mode voltage stays inside the transceiver's `-7 V to +12 V` spec."
+      ],
+      "followups": [
+        {
+          "question": "Why does Modbus RTU lose the final CRC byte when switching RS-485 direction too early?",
+          "strong_answer": "Dropping `DE` when the software TX FIFO empties cuts the wire driver off while the final byte is still shifting out of the UART hardware register. Wait for TX-complete interrupt/status.",
+          "trap": "Disabling `DE` immediately after `uart_write_bytes()` returns."
+        },
+        {
+          "question": "Why prefer RS-485 over TTL UART for a 20-meter cable near VFDs and motors?",
+          "strong_answer": "Differential twisted-pair signaling cancels induced electromagnetic noise common to both wires, while TTL UART references a single-ended noisy ground and fails quickly beyond ~1 meter.",
+          "trap": "Boosting TTL UART baud rate or power instead of going differential."
+        }
+      ],
+      "related_terms": ["CAN Bus Arbitration", "I2C vs SPI vs UART", "Bit Manipulation"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch03_l04"
+    },
+    {
+      "slug": "logic_analyzer",
+      "term": "Logic Analyzer",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "A logic analyzer captures many digital channels simultaneously at MHz sample rates and decodes protocols like I2C, SPI, UART, CAN, and PWM timing, replacing blind `printf` guessing with ground-truth wire waveforms.",
+      "how_it_works_md": "### 1. Logic analyzer vs oscilloscope\nA logic analyzer treats every signal strictly as `0` or `1` across 8 to 16+ channels with deep memory for long protocol traces. An oscilloscope shows exact analog voltages, overshoot, ringing, ground bounce, and slow RC edges on 2 to 4 channels.\n\n### 2. Sample rate rule of thumb\nSample at least `4x` to `10x` faster than the fastest bus clock edge (e.g., `>= 4 MHz` for 400 kHz I2C, `>= 50 MHz` for 10 MHz SPI) so narrow glitches and clock skew are never missed.\n\n### 3. Debug GPIO heartbeat trick\nToggle an unused spare GPIO HIGH at the start of an ISR or PID step and LOW at exit. Measuring pulse width and spacing on the analyzer immediately reveals jitter, CPU load, and missed deadlines with zero serial-log overhead.",
+      "worked_example_md": "```text\n# Debugging a silent I2C OLED in 60 seconds with a logic analyzer\nCapture SDA + SCL at 8 MHz -> apply I2C protocol decoder\nCase 1: No clock pulses at all     -> wrong pins or peripheral init failed\nCase 2: Addr 0x3C + NACK           -> wrong 7-bit address (try 0x3D) or unpowered\nCase 3: SDA stays permanently LOW  -> missing pull-up resistor or stuck slave\n```",
+      "on_the_job": [
+        "Always connect the logic analyzer's GND clip directly to the target board GND near your probe pins before attaching signal clips.",
+        "Use a debug pin toggle inside critical loops instead of `printf` when measuring microsecond timing, because printing slows down the very race condition you are hunting."
+      ],
+      "followups": [
+        {
+          "question": "A signal looks completely fine on your logic analyzer, yet the sensor intermittently fails. What tool do you grab next and why?",
+          "strong_answer": "An oscilloscope. A logic analyzer hides analog defects like slow RC rise times, ringing, power rail dips, and signals hovering near threshold voltage.",
+          "trap": "Trusting a digital threshold plot to diagnose analog signal integrity."
+        },
+        {
+          "question": "What does seeing `0x68` followed by `NACK` on an I2C logic trace tell you?",
+          "strong_answer": "The MCU clock, pull-ups, and address transmission are working properly; the target device failed to pull SDA low on the 9th bit due to missing power, wrong address, bad solder joint, or held-reset pin.",
+          "trap": "Rewriting the I2C driver software from scratch before checking power and address."
+        }
+      ],
+      "related_terms": ["I2C vs SPI vs UART", "CAN Bus Arbitration", "Interrupt ISR"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch03_l05"
+    },
+    {
+      "slug": "ota_rollback",
+      "term": "OTA Rollback",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "OTA rollback protects field robots from bricked updates by writing new firmware to an inactive partition (`ota_1`), booting it in a tentative trial state, and reverting automatically to `ota_0` if self-tests or watchdog checks fail.",
+      "how_it_works_md": "### 1. Dual-slot A/B partitioning\nFlash holds two equal app partitions (`ota_0`, `ota_1`) plus a small `otadata` pointer. Writing an update never overwrites the currently running image, so a power cut midway leaves the old working slot untouched.\n\n### 2. Pending-verify trial state\nOn first boot into the new image, the bootloader marks it `PENDING_VERIFY`. Only after firmware passes health checks (sensors respond, config loads, comms connect) does it call `mark_app_valid_cancel_rollback()`. If it crashes or hits the watchdog first, the next reboot reverts automatically to the old slot.\n\n### 3. Safe gating before flashing\nRefuse OTA updates while motors are moving, battery is low, or cryptographic signature verification fails.",
+      "worked_example_md": "```text\n# A/B update lifecycle\n1. Running: ota_0 (v1.2, VALID) -> downloads signed v1.3 into ota_1\n2. Verify SHA-256 + signature -> update otadata -> reboot\n3. Bootloader starts ota_1 (v1.3, PENDING_VERIFY)\n4. Case PASS: self-tests ok -> mark VALID (v1.3 becomes permanent)\n   Case FAIL: crash/WDT/timeout -> bootloader reverts to ota_0 (v1.2)!\n```",
+      "on_the_job": [
+        "Always check signature verification and battery voltage (`>= 30%` or docked) before starting flash writes on remote robots.",
+        "Test rollback intentionally on a bench unit by pushing a deliberately crashing build and confirming automatic recovery to the previous version."
+      ],
+      "followups": [
+        {
+          "question": "Why should firmware wait until sensors and comms pass self-test before cancelling rollback?",
+          "strong_answer": "An update with a broken I2C pin config or bad Wi-Fi credential can reach `app_main()` without crashing immediately. Confirming real subsystem health before cancelling rollback catches logical regressions too.",
+          "trap": "Calling `mark_valid()` unconditionally on line 1 of `app_main()`."
+        },
+        {
+          "question": "What happens if a robot loses power halfway through downloading a firmware image?",
+          "strong_answer": "Because writes go strictly to the inactive slot and `otadata` only flips after full checksum/signature verification, the robot safely reboots into the untouched active slot.",
+          "trap": "Overwriting the running partition in place to save flash space."
+        }
+      ],
+      "related_terms": ["ESP-IDF Build", "Watchdog Timer", "Signed Firmware OTA"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch03_l06"
+    },
+    {
+      "slug": "decoupling_capacitor",
+      "term": "Decoupling Capacitor",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "A decoupling (bypass) capacitor placed right next to an IC's `VDD`/`GND` pins acts as a tiny local energy reservoir that supplies fast switching current spikes and shunts high-frequency noise straight to ground.",
+      "how_it_works_md": "### 1. Why trace inductance defeats far-away caps\nDigital gates demand current bursts inside nanoseconds. PCB traces carry roughly `~1 nH/mm` of inductance, choking rapid current surges coming from a regulator inches away. A `100 nF` ceramic cap seated millimeters from the chip pin keeps that fast current loop tiny.\n\n### 2. Pairing values for wide frequency coverage\nCombine `100 nF` X7R/X5R ceramic caps right at every IC supply pin (low ESL, handles MHz transients) with `10 uF - 100 uF` bulk capacitors per rail (handles millisecond bursts like Wi-Fi transmit or servo starts).\n\n### 3. Placement matters more than schematic symbol\nOn the schematic all parallel caps look identical, yet on the PCB a cap connected through long skinny traces or far-away vias loses most of its high-frequency effectiveness. Route `power -> cap pad -> IC pin`.",
+      "worked_example_md": "```text\n# Transient drop across trace inductance alone: V = L * (dI / dt)\nAssume dI = 0.5 A in dt = 2 ns\nCap placed 25 mm away (~25 nH loop): V_drop = 25e-9 * (0.5 / 2e-9) = 6.25 V spike!\nCap placed  2 mm away (~2 nH loop):  V_drop =  2e-9 * (0.5 / 2e-9) = 0.50 V spike!\n# 12x reduction in transient bounce strictly from physical PCB placement.\n```",
+      "on_the_job": [
+        "Place one `100 nF` ceramic capacitor right next to every power pin on MCUs, drivers, and sensors, plus direct short vias straight to the ground plane.",
+        "Derate ceramic capacitor values for DC bias: a small `0402 10 uF 6.3 V` cap can lose over half its capacitance at `3.3 V`! Use larger case size or higher voltage rating."
+      ],
+      "followups": [
+        {
+          "question": "Why does a 10 uF electrolytic capacitor across the whole board not replace a 100 nF ceramic cap next to each IC pin?",
+          "strong_answer": "Electrolytic caps have higher ESR and inductance, and distance adds trace inductance, preventing them from supplying nanosecond switching spikes cleanly. Each IC needs a local low-inductance ceramic bypass.",
+          "trap": "Summing capacitance values across the schematic and assuming physical location does not matter."
+        },
+        {
+          "question": "What is DC-bias derating on multilayer ceramic capacitors (MLCC)?",
+          "strong_answer": "Class II dielectrics (X5R/X7R) lose significant real capacitance as applied DC voltage approaches their rated voltage, especially in tiny packages like `0402`. Pick `>= 2x` voltage headroom or verify the vendor curve.",
+          "trap": "Picking a `6.3 V` tiny cap for a `5 V` rail and expecting full datasheet microfarads."
+        }
+      ],
+      "related_terms": ["Brownout Detector", "Ground Return Path", "RC Time Constant"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch04_l02"
+    },
+    {
+      "slug": "erc_drc",
+      "term": "ERC and DRC",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "In KiCad, Electrical Rules Check (ERC) validates schematic connectivity logic before layout, while Design Rules Check (DRC) validates physical copper clearances, trace widths, drill holes, and unrouted nets against fab capabilities.",
+      "how_it_works_md": "### 1. ERC catches logical schematic errors\nERC flags floating input pins, missing power flags, shorted output pins, duplicate references, and unconnected net labels. Fixing ERC to zero errors prevents spinning a board with a floating enable pin or two outputs fighting each other.\n\n### 2. DRC catches physical manufacturing errors\nLoaded with your PCB fab's exact limits (e.g., `0.15 mm` min trace/space, `0.3 mm` drill), DRC checks solder-mask bridges, silkscreen over pads, courtyard collisions, unrouted airwires, and clearance violations.\n\n### 3. Zero-error discipline\nTreat warnings explicitly: never waive an error blindly just to finish. Every deliberate exception gets a documented exclusion comment.",
+      "worked_example_md": "```text\n# Common real bugs caught before spending money on PCB fab:\nERC catch: Regulator VIN pin flagged \"unconnected\" (typo \"+12V\" vs \"12V_IN\" net label)\nERC catch: Reset pin floating with no pull-up resistor\nDRC catch: 0 unrouted nets check finds missing GND connection under QFN pad!\nDRC catch: Two silkscreen text labels overlap exposed pads (bad paste/solder risk)\n```",
+      "on_the_job": [
+        "Set your fab house's exact DRC constraints inside KiCad before starting PCB routing so you never have to rip up finished traces later.",
+        "Always confirm `0 unconnected items` in DRC before exporting Gerbers."
+      ],
+      "followups": [
+        {
+          "question": "Can a PCB pass both ERC and DRC with zero errors and still fail completely on the bench?",
+          "strong_answer": "Yes. ERC/DRC check connectivity and fab geometry, not electrical correctness: swapped TX/RX, wrong footprint pinout, missing decoupling caps, undersized MOSFETs, or noisy ground loops all pass DRC cleanly.",
+          "trap": "Treating zero DRC errors as complete hardware verification."
+        },
+        {
+          "question": "Why does KiCad require a `PWR_FLAG` on some power nets during ERC?",
+          "strong_answer": "Connectors and passive pins are not typed as `Power Output`. Adding `PWR_FLAG` explicitly tells ERC that net is intentionally driven by an external battery or supply.",
+          "trap": "Deleting power-pin ERC warnings globally instead of marking driven rails."
+        }
+      ],
+      "related_terms": ["Gerber Files", "Ground Return Path", "Board Bring-Up"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch04_l03"
+    },
+    {
+      "slug": "gerber_files",
+      "term": "Gerber Files",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Gerber files (plus Excellon drill files) are the industry-standard vector manufacturing package exported from KiCad describing every copper layer, solder mask, silkscreen, board outline, and hole for PCB fabrication.",
+      "how_it_works_md": "### 1. One layer file per physical process\nA 2-layer board typically ships: `F.Cu`, `B.Cu` (copper tracks/planes), `F.Mask`, `B.Mask` (solder mask openings), `F.Silkscreen`, `B.Silkscreen` (labels), `Edge.Cuts` (board outline cutout), plus `.drl` (plated and non-plated drill hits).\n\n### 2. Inspect independently before ordering\nAlways open the exported ZIP inside a standalone Gerber viewer (like KiCad GerbView) and verify board dimensions, outline closure, tented vias, silkscreen orientation, and drill alignment separately from your CAD editor.\n\n### 3. Assembly extras\nIf ordering PCBA (assembled boards), include the BOM CSV (with exact MPNs) and CPL/centroid pick-and-place file checking pin-1 rotation offsets.",
+      "worked_example_md": "```text\n# Standard 2-layer PCB fabrication ZIP contents:\nrobot_ctrl-F_Cu.gtl         (top copper)\nrobot_ctrl-B_Cu.gbl         (bottom copper)\nrobot_ctrl-F_Mask.gts       (top solder mask openings)\nrobot_ctrl-B_Mask.gbs       (bottom solder mask openings)\nrobot_ctrl-F_Silkscreen.gto (top labels + pin-1 dots)\nrobot_ctrl-Edge_Cuts.gm1    (closed physical board outline!)\nrobot_ctrl-PTH.drl          (plated through-holes & vias)\nrobot_ctrl-NPTH.drl         (mounting holes)\n```",
+      "on_the_job": [
+        "Export a 1:1 PDF of the PCB layer and print it on paper; drop your real connectors and modules right on top to verify hole sizes and clearances before ordering.",
+        "Always confirm `Edge.Cuts` forms one closed loop with zero duplicate overlapping segments."
+      ],
+      "followups": [
+        {
+          "question": "Why inspect exported Gerbers in a separate viewer instead of trusting your KiCad PCB view?",
+          "strong_answer": "Export settings (wrong plot layers, stale filled copper zones, mirrored silkscreen, or missing drill files) can silently corrupt the fab package even when the KiCad design looks spotless.",
+          "trap": "Zipping and uploading Gerbers blindly without refilling zones and viewing outputs."
+        },
+        {
+          "question": "What goes wrong if you forget to include `NPTH.drl` or pick-and-place orientation checks?",
+          "strong_answer": "Missing NPTH drill files skip unplated mounting holes completely; wrong CPL rotations cause QFN/IC chips or polarized diodes to get soldered backwards during PCBA.",
+          "trap": "Checking only copper layers before hitting order."
+        }
+      ],
+      "related_terms": ["ERC and DRC", "Board Bring-Up", "Costed BOM Sourcing"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch04_l04"
+    },
+    {
+      "slug": "pcb_thermal_via",
+      "term": "PCB Thermal Via",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "PCB thermal vias are arrays of small plated holes placed under hot exposed-pad chips (motor drivers, buck converters, MOSFETs) to pull heat vertically through insulating fiberglass into wider copper planes below.",
+      "how_it_works_md": "### 1. FR-4 fiberglass is a thermal insulator\nStandard PCB core (`FR-4`) conducts heat poorly compared to copper. A hot QFN driver sitting over a tiny top-layer pad traps heat right under the die unless vertical copper via barrels conduct that heat straight to the bottom or inner ground plane.\n\n### 2. Practical via geometry\nCommon practice places a grid of `0.3 mm` finished-hole vias on `0.9-1.2 mm` pitch directly inside the exposed thermal pad, tied solidly to internal/bottom copper pours.\n\n### 3. Solder-wicking watchout\nOpen vias inside a reflowed thermal pad can wick molten solder away from the chip belly, creating voids. Coordinate with the fab house to tent/plug vias (or shrink mask openings) when running automated stencil assembly.",
+      "worked_example_md": "```text\n# Thermal via array under a DRV8871 motor driver (3.5 W peak burst)\nNo thermal vias:   Top pad ~ 1.5 cm^2 -> driver trips thermal shutdown in seconds\nWith 9x 0.3 mm vias stitched into 12 cm^2 bottom GND copper pour:\n  Effective spreading area multiplies ~8x -> junction runs 25-40 C cooler!\n```",
+      "on_the_job": [
+        "Use `2 oz` copper instead of standard `1 oz` when routing high-current motor traces or heavy thermal-pad drivers.",
+        "Avoid thermal-relief spokes on high-current thermal pad vias; connect them directly into the copper pour for maximum heat transfer (if hand/hot-air soldering allows)."
+      ],
+      "followups": [
+        {
+          "question": "Why do thermal vias cool a motor driver so effectively even though they are just tiny hollow plated holes?",
+          "strong_answer": "The plated copper walls bypass insulating FR-4 fiberglass vertically, turning the inner and bottom copper planes into a large built-in PCB heatsink.",
+          "trap": "Assuming airflow through tiny 0.3 mm holes does the cooling."
+        },
+        {
+          "question": "What assembly defect happens if large untented vias sit directly under a reflow-soldered QFN pad?",
+          "strong_answer": "Capillary action wicks solder paste down inside the barrels during reflow, starving the thermal pad underneath and increasing thermal resistance.",
+          "trap": "Dropping huge 0.6 mm open vias inside SMT thermal pads for automated assembly."
+        }
+      ],
+      "related_terms": ["Power Dissipation", "Ground Return Path", "MOSFET Switch"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch04_l03"
+    },
+    {
+      "slug": "board_bringup",
+      "term": "Board Bring-Up",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Board bring-up is the disciplined step-by-step power-up and test sequence used on a brand-new PCB to prove rails, clocks, flashing, and peripherals cleanly without letting out magic smoke.",
+      "how_it_works_md": "### 1. Stage 0: Unpowered inspection\nCheck solder bridges visually under magnification and beep-test `GND` against every power rail (`12 V`, `5 V`, `3.3 V`) with a multimeter to catch dead shorts before connecting any source.\n\n### 2. Stage 1: Current-limited first power\nPower up strictly with a bench supply set to nominal voltage and a tight current limit (e.g., `100-150 mA` before adding motors or radios). Watch voltage stay nominal and current stay sane; gently check chips for unexpected heat (or use a thermal camera).\n\n### 3. Stage 2: Incremental subsystem bring-up\nVerify rails (`3.3 V`, `5 V`), then flash a minimal blink/heartbeat, then bring up UART console, then I2C/SPI sensor WHO_AM_I reads, and connect high-current actuators strictly last.",
+      "worked_example_md": "```text\n# Disciplined 5-step first power-up log for a custom ESP32 robot PCB\n1. Continuity check: 12V/5V/3V3 to GND all > 1 k ohm         [PASS]\n2. Bench PSU @ 12.0 V, limit 0.15 A -> idle draw 38 mA       [PASS]\n3. Measure rails: 5.02 V, 3.31 V, thermal scan < 35 C        [PASS]\n4. USB flash blink + UART log + I2C scan finds 0x68 & 0x40   [PASS]\n5. Connect motor driver @ 1.0 A limit, spin wheels off ground[PASS]\n```",
+      "on_the_job": [
+        "Never hook a high-current Li-ion battery pack straight onto an untested first-revision PCB; a battery can deliver 30+ amps instantly into a tiny solder bridge.",
+        "Always lift drive wheels off the bench (or put the chassis on blocks) during the first motor-spin test."
+      ],
+      "followups": [
+        {
+          "question": "Why must first power-up use a current-limited bench supply instead of the robot's battery pack?",
+          "strong_answer": "A bench supply clamps fault current harmlessly (say 150 mA) and drops voltage, letting you find a short or backwards diode cleanly. A Li-ion pack dumps tens of amps instantly, burning copper traces and masking the original fault.",
+          "trap": "Plugging straight into the final battery pack to 'test the real system'."
+        },
+        {
+          "question": "If current hits your 150 mA limit and bench voltage collapses to 0.8 V on first power-up, what do you do?",
+          "strong_answer": "Switch power off immediately, re-check rail-to-GND resistance, inspect polarized components (diodes, caps, ICs) for reverse orientation, and check for solder bridges under magnifying glass or thermal camera.",
+          "trap": "Cranking the current limit higher to 'push through' the short."
+        }
+      ],
+      "related_terms": ["Multimeter Continuity", "ERC and DRC", "Gerber Files"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch04_l05"
+    },
+    {
+      "slug": "gear_ratio_torque",
+      "term": "Gear Ratio and Torque",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "A gearbox of ratio `N` multiplies motor torque by roughly `N * efficiency` while dividing output shaft speed by `N`, trading excess RPM for usable pushing force and hill-climbing torque.",
+      "how_it_works_md": "### 1. Conservation of mechanical power\nMechanical power is `P = torque * angular_speed`. Small DC motors spin fast (`6,000-15,000 RPM`) with weak torque. A `30:1` gearbox converts that to `200-500 RPM` at roughly `20-25x` higher torque (after ~70-85% gear friction loss).\n\n### 2. Required wheel torque check\nOn a robot of mass `m` with wheel radius `r` climbing slope angle `theta` at acceleration `a`, total force needed is `F = m * (g * sin(theta) + a + rolling_resistance)`. Split across `K` driven wheels, required torque per wheel is `tau_wheel = (F * r) / K`.\n\n### 3. Stay well below stall torque\nSize motors so continuous working torque sits around `20-35%` of stall torque (peak efficiency and low heat), not at `90%` where current spikes overheat windings.",
+      "worked_example_md": "```text\n# 4 kg 2-wheel diff-drive robot, r = 0.05 m, 10 deg ramp (sin 10 = 0.174)\nGravity force down ramp = 4 * 9.81 * 0.174 = 6.83 N\nAdd acceleration (0.5 m/s^2) = 4 * 0.5 = 2.00 N -> Total F = 8.83 N\nTotal wheel torque = 8.83 * 0.05 = 0.44 N*m\nPer wheel (2 driven) = 0.22 N*m (~2.2 kg*cm)\nPick motors with >= 0.7 N*m stall torque per wheel (3x headroom!)\n```",
+      "on_the_job": [
+        "Always include gearbox efficiency (typically `0.75-0.85` for spur gears, lower for worm gears) when computing usable output torque.",
+        "Bigger wheels boost top speed at the same RPM, yet increase required torque proportionally (`tau = F * r`)."
+      ],
+      "followups": [
+        {
+          "question": "If you swap 65 mm wheels for 130 mm wheels on the same geared motor, what happens to top speed and climbing force?",
+          "strong_answer": "Top linear speed doubles (larger circumference per revolution), while maximum pushing/climbing force at the ground cuts in half (`F = tau / r`), raising motor current and heat on slopes.",
+          "trap": "Upgrading wheel diameter for speed without re-checking torque and current."
+        },
+        {
+          "question": "Why should a motor's continuous torque stay around 20-35% of datasheet stall torque?",
+          "strong_answer": "Stall torque occurs at zero speed and maximum destructive winding current. Operating far below stall keeps efficiency high, battery life long, and brushes/windings cool.",
+          "trap": "Designing continuous climbing loads near rated stall torque."
+        }
+      ],
+      "related_terms": ["Stall Current", "Back-EMF", "H-Bridge"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch05_l01"
+    },
+    {
+      "slug": "back_emf",
+      "term": "Back-EMF",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Back-EMF is the internal voltage generated by a spinning DC motor (`E = K_e * omega`) opposing the applied supply voltage, naturally limiting motor current and speed as the shaft accelerates.",
+      "how_it_works_md": "### 1. Motor equation links voltage, speed, and current\nInside a brushed DC motor, applied voltage splits across winding resistance `R` and back-EMF `E`: `V = I * R + K_e * omega`. Therefore current is `I = (V - K_e * omega) / R`.\n\n### 2. Why spinning motors draw far less current than stalled ones\nAt zero speed (`omega = 0`), `E = 0` so full battery voltage drops across tiny winding resistance `R`, drawing huge stall current. Near free-run speed, `E` climbs almost equal to `V`, leaving just enough current to overcome friction.\n\n### 3. Regenerative generator effect\nWhen you suddenly lower PWM or push the wheel downhill faster than its commanded speed, `E > V` and the motor becomes a generator pumping current back into the battery or supply capacitor.",
+      "worked_example_md": "```text\n# 12 V DC motor with winding R = 2.0 ohm, K_e = 0.03 V/(rad/s)\nAt stall (omega = 0 rad/s):    E = 0 V   -> I = (12 - 0) / 2.0 = 6.0 A!\nAt cruise (omega = 300 rad/s): E = 9.0 V -> I = (12 - 9) / 2.0 = 1.5 A\nAt no-load (omega = 380 rad/s):E = 11.4V -> I = (12 - 11.4)/2.0 = 0.3 A\n```",
+      "on_the_job": [
+        "Expect high inrush current every time a stationary motor starts from zero RPM (just like momentary stall until back-EMF builds up).",
+        "Ramp PWM smoothly during acceleration and braking (slew-rate limit) to protect drivers and avoid regenerative over-voltage spikes on bench supplies."
+      ],
+      "followups": [
+        {
+          "question": "Why does a DC motor draw 10x more current the instant it starts from rest compared to cruising?",
+          "strong_answer": "At rest, angular velocity and back-EMF are zero, so only the tiny winding resistance opposes full supply voltage (`I = V / R`). As speed rises, back-EMF grows and automatically throttles current down.",
+          "trap": "Thinking starting current is caused purely by mechanical gear friction."
+        },
+        {
+          "question": "Why can spinning a robot wheel rapidly by hand light up its unpowered status LEDs?",
+          "strong_answer": "The motor acts as a generator producing back-EMF voltage, which passes back through the H-bridge body diodes onto the logic power rails. Always unplug sensitive boards or limit spin speed during manual moving.",
+          "trap": "Assuming motor drivers block all reverse voltage completely."
+        }
+      ],
+      "related_terms": ["Stall Current", "H-Bridge", "Flyback Diode", "Gear Ratio and Torque"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch05_l02"
+    },
+    {
+      "slug": "stall_current",
+      "term": "Stall Current",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Stall current (`I_stall = V / R_winding`) is the maximum current a DC motor draws when powered at full voltage with its shaft physically locked stationary, representing worst-case driver, fuse, and trace stress.",
+      "how_it_works_md": "### 1. Worst-case electrical ceiling\nWhen a wheel jams against a table leg, cable, or wall, back-EMF drops to zero and the motor behaves like a low-ohm heater (`I = V / R`). A motor cruising at `0.4 A` easily jumps to `4-8 A` when stalled.\n\n### 2. Thermal clock starts ticking\nAll input power (`V * I_stall`) turns strictly into heat inside the windings and driver MOSFETs. Small brushed gearmotors demagnetize or melt windings within seconds to tens of seconds under continuous stall.\n\n### 3. Software + hardware defense\nPick motor drivers, fuses, and PCB traces above worst-case stall current, and add firmware stall detection: if commanded PWM stays high (`> 60%`) while encoder delta stays near zero for `500 ms`, cut power and latch a fault.",
+      "worked_example_md": "```text\n# Motor sizing trap: \"0.3 A nominal\" 12 V gearmotor, R_winding = 2.5 ohm\nFree-run current = 0.25 A\nCruise load      = 0.80 A\nStall current    = 12.0 / 2.5 = 4.80 A  (6x higher than cruise!)\nStall power heat = 12.0 * 4.80 = 57.6 W inside a small metal can!\nDriver needed: >= 5-6 A peak (e.g., DRV8871/BTS7960), NOT a 1 A L293D!\n```",
+      "on_the_job": [
+        "Size power wiring, connectors, fuses, and H-bridge drivers around stall current rather than free-run or average current.",
+        "Always pair current limits with a software jam detector (`high command + zero encoder ticks for > 500 ms -> fault`) so a trapped wheel never cooks a motor."
+      ],
+      "followups": [
+        {
+          "question": "Why does an L293D chip overheat and shut down on a toy rover using '0.3 A' motors whenever the rover bumps a wall?",
+          "strong_answer": "The datasheet `0.3 A` is free-run/light load. Against a wall the wheel stalls and draws `V / R_winding` (often 2-5 A), exceeding the L293D's `0.6-1.2 A` rating and high bipolar voltage drop.",
+          "trap": "Sizing motor drivers only from nominal or free-run current."
+        },
+        {
+          "question": "How do you detect a stalled motor cheaply in firmware without a current-sense resistor?",
+          "strong_answer": "Compare commanded drive duty against measured encoder speed: if `|pwm| > 0.6` and `|delta_ticks| < threshold` continuously for ~500 ms, cut output and raise a stall fault.",
+          "trap": "Driving full PWM forever assuming the PID loop will eventually unstick the wheel."
+        }
+      ],
+      "related_terms": ["Back-EMF", "H-Bridge", "Gear Ratio and Torque", "Power Dissipation"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch05_l02"
+    },
+    {
+      "slug": "odometry_drift",
+      "term": "Odometry Drift",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "Odometry drift is the unbounded growth of position and heading error over time when dead-reckoning purely from wheel encoders due to slip, tire wear, uneven load, and tiny wheelbase calibration errors.",
+      "how_it_works_md": "### 1. Integration compounds every tiny error\nWheel odometry sums incremental steps (`d_s`, `d_theta`) relative to the last estimated pose. Even a tiny `1%` heading error per meter causes tens of centimeters of sideways position error after driving just 15 meters down a hallway.\n\n### 2. Primary physical sources\nWheel slip on glossy tile or gravel, asymmetrical tire diameters (even `0.5 mm` difference makes straight lines curve), caster wheel scrub during pivots, and inaccurate effective wheelbase `L`.\n\n### 3. Why robots fuse multiple sensors\nPure encoders handle short-term smoothness well, while an IMU gyroscope reduces sudden slip heading errors (via EKF fusion) and LiDAR/camera localization (AMCL / SLAM) snaps global drift back to zero periodically.",
+      "worked_example_md": "```text\n# Effect of just 2 deg heading error over a 10 m straight run\nSideways lateral error = 10.0 * sin(2 deg) = 10.0 * 0.0349 = 0.35 m (35 cm off!)\n\n# Calibrating effective wheelbase L empirically:\nCommand 5 full rotations (target 1800 deg), measure actual heading = 1746 deg\nL_calibrated = L_nominal * (1800 / 1746) = L_nominal * 1.031 (+3.1% adjustment)\n```",
+      "on_the_job": [
+        "Run a square-path test (CW and CCW) and 5-turn spin test to separate wheel-diameter bias from wheelbase error before blaming your navigation stack.",
+        "Never skip covariance calibration on `/odom`; overconfident covariance makes EKF and AMCL ignore IMU and LiDAR corrections."
+      ],
+      "followups": [
+        {
+          "question": "If wheel encoders have 0.1 mm resolution, why can a robot still miss its dock by 40 cm after a 20 m loop?",
+          "strong_answer": "Resolution is not accuracy. Unmodeled wheel slip, slight tire radius mismatch, floor bumps, and small heading errors integrate without bound over distance.",
+          "trap": "Buying higher-PPR encoders expecting global drift to vanish."
+        },
+        {
+          "question": "Which error grows faster on a differential-drive robot: wheel-radius scaling or heading bias?",
+          "strong_answer": "Heading error grows lateral position drift proportionally to distance traveled times `sin(theta_err)` and dominates long runs quickly, which is why fusing a gyroscope or external landmark yields huge gains.",
+          "trap": "Only checking forward straight-line distance accuracy."
+        }
+      ],
+      "related_terms": ["Differential-Drive Kinematics", "Quadrature Encoder"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch05_l05"
+    },
+    {
+      "slug": "emergency_stop",
+      "term": "Emergency Stop",
+      "category": "RTOS, PCB & Control",
+      "tier": "structured",
+      "summary": "An Emergency Stop (E-stop) is a physical, hardwired, fail-safe cutoff that disconnects actuator power independently of software, Wi-Fi, ROS, or MCU health whenever pressed or when its cable breaks.",
+      "how_it_works_md": "### 1. Software stop is NOT an E-stop\nA ROS topic `/stop` or web UI button can fail when Linux hangs, Wi-Fi drops, or an MCU deadlocks. A real E-stop physically breaks actuator power (relay coil or MOSFET load-switch gate) via a latching normally-closed (`NC`) mushroom switch.\n\n### 2. Normally-closed = wire-break fail-safe\nBecause the mushroom button holds its circuit closed during normal operation, pressing the button OR ripping/unplugging its cable opens the loop immediately and cuts motor power.\n\n### 3. Safe reset and diagnostics separation\nKeep logic power (`MCU`, sensors, warning LEDs) ON when the E-stop cuts actuator power so the robot immediately reports its fault state and logs diagnostics while wheels stay dead. Releasing the switch must NOT instantly restart motion without explicit re-arming.",
+      "worked_example_md": "```text\n# Proper E-stop power split on a mobile robot\nBattery(+) -> Main Fuse -> Branch A: Logic Buck (always ON for logging/comms)\n                        -> Branch B: NC E-stop -> Relay Coil -> Motor VMOT\n                                     (if button pressed OR wire breaks -> VMOT = 0 V!)\n\n# Firmware monitors E-stop sense pin:\nOn E-stop open -> FSM transitions immediately to FAULT, zeroes PID integrators & PWM,\n                  requires button release + explicit EV_ARM before moving again.\n```",
+      "on_the_job": [
+        "Mount the red mushroom E-stop somewhere accessible from the side/back without reaching over spinning wheels or a moving arm.",
+        "Test your E-stop under load (and by unplugging its connector!) before every floor test, never just on a cold idle bench."
+      ],
+      "followups": [
+        {
+          "question": "Why should a physical E-stop cut power to the motors while leaving the microcontroller powered?",
+          "strong_answer": "Cutting motor power eliminates kinetic hazard immediately while keeping sensors, fault logs, and diagnostics alive so operators can see why it tripped and firmware can zero PID integrators cleanly.",
+          "trap": "Wiring the E-stop to disconnect the whole battery and losing every crash log."
+        },
+        {
+          "question": "Why must an E-stop switch use normally-closed (NC) contacts instead of normally-open (NO)?",
+          "strong_answer": "With NC contacts, both pressing the button and snapping/unplugging the cable break current and stop the robot safely. An NO switch fails silently if its wire disconnects.",
+          "trap": "Wiring an NO button into a software pull-up and calling it an E-stop."
+        }
+      ],
+      "related_terms": ["Watchdog Timer", "State Machine FSM", "H-Bridge"],
+      "visual_key": null,
+      "chapter_slug": "rob_ch05_l06"
+    }
+  ]
+}
