@@ -26,7 +26,7 @@
         }
       ],
       "related_terms": ["Forward Voltage", "Power Dissipation", "Kirchhoff's Laws", "Voltage Divider"],
-      "visual_key": "rob_dd_ohms_law",
+      "sim": "rob_ch01_l01",
       "chapter_slug": "rob_ch01_l01"
     },
     {
@@ -55,7 +55,7 @@
         }
       ],
       "related_terms": ["Ohm's Law", "ADC Quantization", "Logic Level Shifter", "Decoupling Capacitor"],
-      "visual_key": "rob_dd_voltage_divider",
+      "sim": "rob_ch01_l02",
       "chapter_slug": "rob_ch01_l02"
     },
     {
@@ -84,7 +84,7 @@
         }
       ],
       "related_terms": ["Debouncing", "Decoupling Capacitor", "PWM", "Pull-Up and Pull-Down"],
-      "visual_key": "rob_dd_rc_time_constant",
+      "sim": "rob_ch01_l03",
       "chapter_slug": "rob_ch01_l03"
     },
     {
@@ -113,7 +113,7 @@
         }
       ],
       "related_terms": ["MOSFET Switch", "H-Bridge", "Ground Return Path", "Back-EMF"],
-      "visual_key": "rob_dd_flyback_diode",
+      "sim": "rob_ch01_l03",
       "chapter_slug": "rob_ch01_l03"
     },
     {
@@ -123,7 +123,7 @@
       "tier": "flagship",
       "summary": "A logic-level N-channel MOSFET acts as a fast, low-loss electronic switch where a small voltage on the insulated Gate pin controls amps of current between Drain and Source.",
       "how_it_works_md": "### 1. Voltage-controlled switch with almost zero DC gate current\nUnlike a BJT that needs steady base current, a MOSFET gate sits behind a thin oxide insulator (behaving like a tiny capacitor). Applying `V_gs` above its threshold opens a low-resistance conductive channel (`R_ds(on)`) from Drain to Source.\n\n### 2. Why `V_gs(th)` is a trap on 3.3 V MCUs\nDatasheet `V_gs(th)` only marks where the MOSFET barely starts leaking microamps (often 2 V to 4 V). For a 3.3 V ESP32 GPIO, pick a logic-level MOSFET whose `R_ds(on)` is explicitly rated at `V_gs = 2.5 V` or `3.0 V`, not one that needs `10 V` on the gate (which stays half-open and burns up).\n\n### 3. Essential gate resistors\nPut a small series gate resistor (`100 ohm` to `330 ohm`) between GPIO and Gate to limit inrush charging spikes and damp ringing. Add a `10 k ohm` to `100 k ohm` pull-down resistor from Gate to Source/GND so the load stays OFF while the MCU is resetting or flashing and pins float.\n\n### 4. Low-side switching and conduction loss\nAn N-channel MOSFET switches most easily on the low side (load between `+V` and Drain, Source tied to GND). Conduction heat is simply `P = I^2 * R_ds(on)` (plus switching loss if PWMing at high frequency).",
-      "worked_example_md": "```text\n# Comparing two N-channel MOSFETs driven directly by a 3.3 V ESP32 driving a 4 A pump\nPart A: Logic-level MOSFET (R_ds(on) = 0.025 ohm @ V_gs = 3.0 V)\n  P_cond = 4^2 * 0.025 = 0.40 W (warm, easily handled with copper pour)\n  V_ds_drop = 4 * 0.025 = 0.10 V (pump gets 11.9 V from 12 V supply)\n\nPart B: Standard 10 V MOSFET (like IRF540N, R_ds(on) poorly rated at 3.3 V ~ 1.5 ohm)\n  P_cond = 4^2 * 1.5 = 24.0 W (overheats and fails in seconds!)\n  Pump gets starved and MOSFET sits in the linear region acting like a heater.\n```",
+      "worked_example_md": "```text\n# Comparing two N-channel MOSFETs driven directly by a 3.3 V ESP32 driving a 4 A pump\nPart A: Logic-level MOSFET (R_ds(on) = 0.025 ohm @ V_gs = 3.0 V)\n  P_cond = 4^2 * 0.025 = 0.40 W (warm, easily handled with copper pour)\n  V_ds_drop = 4 * 0.025 = 0.10 V (pump gets 11.9 V from 12 V supply)\n\nPart B: Standard 10 V MOSFET (like IRF540N, R_ds(on) poorly rated at 3.3 V ~ 1.5 ohm)\n  Pump looks like 12 V / 4 A = 3 ohm, so I = 12 / (3 + 1.5) = 2.67 A\n  P_cond = 2.67^2 * 1.5 = 10.7 W (overheats and fails in seconds!)\n  Pump gets only 8 V and the half-on MOSFET acts like a heater.\n```",
       "on_the_job": [
         "Always read the `R_ds(on)` test condition column at your actual MCU gate voltage (`3.0 V` or `3.3 V`), never just `V_gs(th)`.",
         "Install a `10 k ohm` gate-to-ground pull-down resistor on every motor, valve, or heater MOSFET so actuators do not twitch on boot.",
@@ -137,12 +137,12 @@
         },
         {
           "question": "If a MOSFET has `V_gs(th) = 2.0 V`, why can it still overheat badly when driven at `3.3 V` with a 5 A load?",
-          "strong_answer": "`V_gs(th)` is measured at around `250 uA`, far from full enhancement. At `3.3 V` the channel may still have high resistance (`0.5 ohm` or more), causing `I^2 * R_ds(on)` to burn tens of watts in the linear region.",
+          "strong_answer": "`V_gs(th)` is measured at around `250 uA`, far from full enhancement. At `3.3 V` the channel may still have high resistance (`0.5 ohm` or more), causing `I^2 * R_ds(on)` to burn more than ten watts (`5^2 * 0.5 = 12.5 W`) in a half-on channel.",
           "trap": "Comparing only `V_gs(th) < 3.3 V` instead of checking `R_ds(on)` rated at `<= 3.3 V`."
         }
       ],
       "related_terms": ["Flyback Diode", "Power Dissipation", "PWM", "H-Bridge"],
-      "visual_key": "rob_dd_mosfet_switch",
+      "sim": "rob_ch01_l04",
       "chapter_slug": "rob_ch01_l04"
     },
     {
@@ -171,7 +171,7 @@
         }
       ],
       "related_terms": ["RC Time Constant", "Pull-Up and Pull-Down", "Interrupt ISR", "State Machine FSM"],
-      "visual_key": "rob_dd_debouncing",
+      "sim": "rob_ch01_l06",
       "chapter_slug": "rob_ch01_l06"
     },
     {
@@ -181,7 +181,7 @@
       "tier": "flagship",
       "summary": "Pulse-Width Modulation (PWM) rapidly switches a digital pin fully ON and OFF at a fixed frequency, controlling average power, motor speed, LED brightness, or servo angle through the duty cycle percentage.",
       "how_it_works_md": "### 1. Duty cycle vs frequency\nPeriod `T = 1 / f`. Duty cycle `D = t_on / T`. At `50%` duty on a `12 V` H-bridge, the motor receives `12 V` half the time and `0 V` half the time, averaging roughly `6 V` without burning linear regulator heat inside the switch.\n\n### 2. Picking the right carrier frequency\nLEDs look flicker-free above `200 Hz` (`1 kHz` to `5 kHz` is common). Brushed DC motors run quietly above human hearing (`15 kHz` to `25 kHz`), though very high frequency increases MOSFET switching losses. Hobby RC servos do NOT read duty-percentage power; they read absolute pulse width (`1.0 ms` to `2.0 ms` inside a `20 ms` / `50 Hz` frame).\n\n### 3. Resolution vs timer clock trade-off\nHardware timers divide a clock (e.g., `80 MHz` on ESP32 LEDC). Higher PWM frequency leaves fewer timer ticks per period, lowering duty-cycle bit resolution (`freq * 2^bits <= timer_clock`).\n\n### 4. Deadband and static friction on motors\nA motor at `10%` duty may hum without turning because static friction exceeds initial torque. Real firmware adds feedforward deadband compensation or closed-loop PID so low-speed motion starts smoothly.",
-      "worked_example_md": "```text\n# Example 1: Brushed motor at 20 kHz PWM from 12 V battery\nPeriod T = 1 / 20,000 = 50 us\nAt 25% duty: t_on = 12.5 us, t_off = 37.5 us, V_avg = 3.0 V\nAt 75% duty: t_on = 37.5 us, t_off = 12.5 us, V_avg = 9.0 V\nTimer ticks @ 80 MHz / 20 kHz = 4,000 steps (~12-bit resolution)\n\n# Example 2: Hobby Servo at 50 Hz (T = 20,000 us)\n1,000 us pulse (5.0% duty)  -> 0 deg\n1,500 us pulse (7.5% duty)  -> 90 deg (center)\n2,000 us pulse (10.0% duty) -> 180 deg\n```",
+      "worked_example_md": "```text\n# Example 1: Brushed motor at 20 kHz PWM from 12 V battery\nPeriod T = 1 / 20,000 = 50 us\nAt 25% duty: t_on = 12.5 us, t_off = 37.5 us, V_avg = 3.0 V\nAt 75% duty: t_on = 37.5 us, t_off = 12.5 us, V_avg = 9.0 V\nTimer ticks @ 80 MHz / 20 kHz = 4,000 steps (just under 12 bits, so an LEDC timer is set to 11 bits)\n\n# Example 2: Hobby Servo at 50 Hz (T = 20,000 us)\n1,000 us pulse (5.0% duty)  -> one end of normal travel\n1,500 us pulse (7.5% duty)  -> center\n2,000 us pulse (10.0% duty) -> other end (many 180 deg servos need about 500-2,500 us for full travel)\n```",
       "on_the_job": [
         "Set motor PWM above `16 kHz` (commonly `20 kHz`) to eliminate irritating audible whine while confirming your gate driver can keep switching edges sharp.",
         "Always check servo pulse limits carefully before commanding extremes; sending `500 us` or `2500 us` can slam gears into physical hard stops and draw stall current.",
@@ -200,7 +200,7 @@
         }
       ],
       "related_terms": ["H-Bridge", "MOSFET Switch", "RC Time Constant", "PID Control"],
-      "visual_key": "rob_dd_pwm",
+      "sim": "rob_ch02_l03",
       "chapter_slug": "rob_ch02_l03"
     },
     {
@@ -212,7 +212,7 @@
       "how_it_works_md": "### 1. Hardware preemption vs polling\nPolling checks a pin repeatedly in a loop and can miss brief pulses while the CPU parses JSON or logs over Wi-Fi. Hardware interrupts jump straight to the registered ISR vector within nanoseconds to microseconds of the electrical edge.\n\n### 2. Shared state must be `volatile` and atomic\nVariables modified inside an ISR and read in main code must be marked `volatile` so the compiler never caches a stale copy in a register. If a counter is wider than the CPU's native atomic width (or involves a multi-field struct), read it inside a short critical section (disable interrupts briefly or use atomics) to prevent torn reads.\n\n### 3. Keep ISRs short and non-blocking\nInside an ISR you must never call `printf`, `malloc`, Wi-Fi/BLE APIs, mutex waits, or long delays. Blocking inside an ISR stalls lower-priority interrupts, triggers the watchdog timer, and causes missed encoder counts.\n\n### 4. Deferred work pattern\nCapture only the minimum data (timestamp, pin state, encoder delta), notify a worker task using `xQueueSendFromISR` or `xTaskNotifyFromISR` (with `portYIELD_FROM_ISR`), and run heavy math or logging outside the ISR.",
       "worked_example_md": "```c\n// Safe deferred-work ISR pattern (ESP-IDF / FreeRTOS style)\nstatic volatile uint32_t g_pulse_count = 0;\n\nvoid IRAM_ATTR encoder_isr_handler(void *arg) {\n    BaseType_t woken = pdFALSE;\n    g_pulse_count++; // fast, deterministic single increment\n    xTaskNotifyFromISR((TaskHandle_t)arg, 0, eIncrement, &woken);\n    if (woken) {\n        portYIELD_FROM_ISR();\n    }\n}\n\n// Main task handles PID, logging, and telemetry safely outside interrupt context.\n```",
       "on_the_job": [
-        "On ESP32, mark GPIO ISRs and any helper data they touch with `IRAM_ATTR` so flash cache misses during Wi-Fi/NVS writes do not trigger a Guru Meditation crash.",
+        "On ESP32, mark GPIO ISRs and the functions they call with `IRAM_ATTR`, and the constant data they read with `DRAM_ATTR`, so a disabled flash cache during NVS/OTA writes do not trigger a Guru Meditation crash.",
         "Measure worst-case ISR execution time on a logic analyzer by toggling a spare debug GPIO high at ISR entry and low at exit.",
         "Watch out for interrupt storms from noisy motor brushes or un-debounced buttons; uncontrolled edge rates can eat 100% of CPU time and starve the scheduler."
       ],
@@ -229,7 +229,7 @@
         }
       ],
       "related_terms": ["C Pointers and volatile", "Debouncing", "Quadrature Encoder", "FreeRTOS Scheduling"],
-      "visual_key": "rob_dd_interrupt_isr",
+      "sim": "rob_ch02_l04",
       "chapter_slug": "rob_ch02_l04"
     },
     {
@@ -258,7 +258,7 @@
         }
       ],
       "related_terms": ["Pull-Up and Pull-Down", "Logic Level Shifter", "Logic Analyzer", "CAN Bus Arbitration"],
-      "visual_key": "rob_dd_i2c_spi_uart",
+      "sim": "rob_ch02_l05",
       "chapter_slug": "rob_ch02_l05"
     },
     {
@@ -286,7 +286,6 @@
         }
       ],
       "related_terms": ["Ohm's Law", "Voltage Divider", "Ground Return Path"],
-      "visual_key": null,
       "chapter_slug": "rob_ch01_l02"
     },
     {
@@ -299,7 +298,7 @@
       "worked_example_md": "```text\n# Active-low limit switch with 10 k ohm pull-up to 3.3 V\nSwitch OPEN   -> Pin reads 3.3 V (logic 1), resistor current ~ 0 uA\nSwitch CLOSED -> Pin tied to GND (logic 0), resistor current = 3.3 / 10k = 0.33 mA\n\n# If a chassis cable shorts to grounded aluminum frame -> reads safe 0 (triggered!)\n```",
       "on_the_job": [
         "Always add external pull-down/pull-up resistors on safety-critical inputs like E-stops, motor enables, and MOSFET gates rather than relying on internal silicon resistors.",
-        "Remember that strapping pins (like ESP32 `GPIO0`, `GPIO2`, `GPIO12`, `GPIO15`) read their pull state at reset to choose boot mode or flash voltage."
+        "Remember that strapping pins (like ESP32 `GPIO0`, `GPIO2`, `GPIO5`, `GPIO12`, `GPIO15`) read their pull state at reset to choose boot mode or flash voltage."
       ],
       "followups": [
         {
@@ -314,7 +313,7 @@
         }
       ],
       "related_terms": ["Debouncing", "GPIO Logic Levels", "MOSFET Switch", "I2C vs SPI vs UART"],
-      "visual_key": null,
+      "sim": "rob_ch02_l05",
       "chapter_slug": "rob_ch01_l06"
     },
     {
@@ -324,7 +323,7 @@
       "tier": "structured",
       "summary": "GPIO logic levels define exact voltage windows (`VIL_max`, `VIH_min`, `VOL_max`, `VOH_min`) that chips guarantee to read or output as valid binary `0` and `1`.",
       "how_it_works_md": "### 1. Threshold bands, not exact 0 V and 3.3 V\nIn 3.3 V CMOS logic (like ESP32), inputs below roughly `0.25 * VDD` (`0.825 V`) reliably read `0`, and inputs above `0.75 * VDD` (`2.475 V`) reliably read `1`. Anything in the middle is undefined and can cause oscillation and extra current draw.\n\n### 2. Mixing 5 V and 3.3 V safely\nA 3.3 V output (`~3.3 V`) often fails to reliably meet a 5 V CMOS input's `VIH_min` (`0.7 * 5 V = 3.5 V`), causing flaky comms. Conversely, driving `5 V` directly into a non-5V-tolerant `3.3 V` ESP32 input exceeds absolute max ratings (`VDD + 0.3 V`) and damages the ESD protection diode.\n\n### 3. Drive strength and absolute max current\nGPIOs are signal pins (`5-12 mA` typical recommended), not power rails. Check both per-pin limits and total chip port current caps before driving LED arrays or buzzers.",
-      "worked_example_md": "```text\n# 3.3 V ESP32 GPIO vs 5.0 V Arduino / Sensor CMOS thresholds\nESP32 (3.3 V):   VIL_max = 0.825 V | VIH_min = 2.475 V | Abs Max Input = 3.6 V\n5 V CMOS device: VIL_max = 1.500 V | VIH_min = 3.500 V | VOH_min       = 4.2 V\n\n# Notice the two incompatibilities:\n1) 5 V -> 3.3 V pin: 4.2-5.0 V > 3.6 V abs max -> damages ESP32 input!\n2) 3.3 V -> 5 V CMOS: 3.3 V < 3.5 V VIH_min  -> unreliable HIGH reads!\n```",
+      "worked_example_md": "```text\n# 3.3 V ESP32 GPIO vs typical 5.0 V CMOS sensor thresholds\nESP32 (3.3 V):   VIL_max = 0.825 V | VIH_min = 2.475 V | Abs Max Input = 3.6 V\n5 V CMOS device: VIL_max = 1.500 V | VIH_min = 3.500 V | VOH_min       = 4.2 V\n\n# Notice the two incompatibilities:\n1) 5 V -> 3.3 V pin: 4.2-5.0 V > 3.6 V abs max -> damages ESP32 input!\n2) 3.3 V -> 5 V CMOS: 3.3 V < 3.5 V VIH_min  -> unreliable HIGH reads!\n```",
       "on_the_job": [
         "Verify whether an external sensor breakout has an onboard 3.3 V regulator and level shifter before connecting it to an ESP32 or STM32.",
         "Keep a `100 ohm - 1 k ohm` series resistor on exposed GPIO lines heading off-board to limit accidental short currents."
@@ -342,7 +341,6 @@
         }
       ],
       "related_terms": ["Logic Level Shifter", "Pull-Up and Pull-Down", "Voltage Divider"],
-      "visual_key": null,
       "chapter_slug": "rob_ch01_l06"
     },
     {
@@ -370,7 +368,6 @@
         }
       ],
       "related_terms": ["Board Bring-Up", "Ohm's Law", "Kirchhoff's Laws"],
-      "visual_key": null,
       "chapter_slug": "rob_ch01_l05"
     },
     {
@@ -379,7 +376,7 @@
       "category": "Electronics & Firmware",
       "tier": "structured",
       "summary": "ADC quantization slices a continuous analog voltage into discrete integer steps (`2^N` codes across full-scale `Vref`), introducing a minimum rounding step size of `LSB = Vref / 2^N`.",
-      "how_it_works_md": "### 1. Step size (LSB) and quantization error\nA 12-bit ADC produces codes `0` to `4095`. Across a `3.3 V` reference, each count equals `3.3 / 4096 = 0.806 mV`. Every true voltage rounds to the nearest integer bucket, giving up to `+/- 0.5 LSB` unavoidable error even with a perfect noise-free chip.\n\n### 2. Real-world ENOB is lower than datasheet bits\nInternal switching noise, poor PCB grounding, and non-linearity reduce Effective Number Of Bits (ENOB). ESP32's internal 12-bit SAR ADC famously exhibits non-linearity near `0 V` and `3.3 V` and benefits from factory eFuse calibration (`esp_adc_cal`).\n\n### 3. Aliasing and oversampling\nBy Nyquist's theorem, sampling at rate `f_s` requires input frequencies below `f_s / 2` (enforced by an RC anti-alias filter). Averaging `4^k` samples with a tiny bit of noise can recover `k` extra bits of effective resolution.",
+      "how_it_works_md": "### 1. Step size (LSB) and quantization error\nA 12-bit ADC produces codes `0` to `4095`. Across a `3.3 V` reference, each count equals `3.3 / 4096 = 0.806 mV`. Every true voltage rounds to the nearest integer bucket, giving up to `+/- 0.5 LSB` unavoidable error even with a perfect noise-free chip.\n\n### 2. Real-world ENOB is lower than datasheet bits\nInternal switching noise, poor PCB grounding, and non-linearity reduce Effective Number Of Bits (ENOB). ESP32's internal 12-bit SAR ADC famously exhibits non-linearity near `0 V` and `3.3 V` and benefits from factory eFuse calibration (`adc_cali`).\n\n### 3. Aliasing and oversampling\nBy Nyquist's theorem, sampling at rate `f_s` requires input frequencies below `f_s / 2` (enforced by an RC anti-alias filter). Averaging `4^k` samples with a tiny bit of noise can recover `k` extra bits of effective resolution.",
       "worked_example_md": "```text\n# Compare 10-bit vs 12-bit vs 16-bit ADC at Vref = 3.30 V\n10-bit (1024 codes): LSB = 3.30 / 1024  = 3.22 mV\n12-bit (4096 codes): LSB = 3.30 / 4096  = 0.81 mV\n16-bit (65536 codes): LSB = 3.30 / 65536 = 0.05 mV\n\n# Reading 2,048 on a 12-bit ADC (3.30 V ref):\nV_measured = (2048 / 4095.0) * 3.30 = 1.650 V (plus calibration offset/gain error)\n```",
       "on_the_job": [
         "Always check an ADC's calibrated voltage curve or use an external I2C ADC (like ADS1115) when measuring precision current shunts or battery state-of-charge.",
@@ -398,7 +395,6 @@
         }
       ],
       "related_terms": ["Voltage Divider", "RC Time Constant", "Decoupling Capacitor"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l03"
     },
     {
@@ -426,7 +422,6 @@
         }
       ],
       "related_terms": ["Interrupt ISR", "Bit Manipulation", "Mutex vs Queue"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l01"
     },
     {
@@ -454,7 +449,6 @@
         }
       ],
       "related_terms": ["C Pointers and volatile", "CAN Bus Arbitration", "RS-485 Modbus"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l01"
     },
     {
@@ -482,7 +476,6 @@
         }
       ],
       "related_terms": ["Watchdog Timer", "Emergency Stop", "Debouncing"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l01"
     },
     {
@@ -492,7 +485,7 @@
       "tier": "structured",
       "summary": "ESP-IDF is Espressif's official C/C++ build and runtime framework for ESP32 chips, using CMake, Ninja, `sdkconfig` (menuconfig), and partition tables to produce reproducible bootloader, app, and NVS images.",
       "how_it_works_md": "### 1. Project layout and components\nEach project uses a root `CMakeLists.txt` plus `main/` and reusable `components/` directories. `idf.py set-target esp32s3` locks the chip architecture, and `idf.py menuconfig` writes build-time FreeRTOS, Wi-Fi, flash, and watchdog options into `sdkconfig`.\n\n### 2. Flash partition table\nFlash memory is divided into explicit regions (`nvs`, `phy_init`, `otadata`, `ota_0`, `ota_1`, `spiffs/littlefs`). Keeping two equal app slots (`ota_0` and `ota_1`) enables safe over-the-air updates with automatic rollback.\n\n### 3. Build, flash, monitor loop\n`idf.py build flash monitor` compiles cleanly, flashes bootloader + partition table + firmware over serial USB, and opens a decoded backtrace monitor that translates crash hex addresses into exact C file/line numbers.",
-      "worked_example_md": "```bash\n# Standard reproducible ESP-IDF workflow\nidf.py set-target esp32s3\nidf.py build\nidf.py -p /dev/cu.usbserial-0001 flash monitor\n\n# Example minimal dual-OTA partition CSV (4 MB flash)\n# Name,    Type, SubType, Offset,   Size\n# nvs,     data, nvs,     0x9000,   0x6000\n# otadata, data, ota,     0xf000,   0x2000\n# ota_0,   app,  ota_0,   0x10000,  0x180000\n# ota_1,   app,  ota_1,   0x190000, 0x180000\n```",
+      "worked_example_md": "```bash\n# Standard reproducible ESP-IDF workflow\nidf.py set-target esp32s3\nidf.py build\nidf.py -p /dev/cu.usbserial-0001 flash monitor\n\n# Example minimal dual-OTA partition CSV (4 MB flash)\n# Name,    Type, SubType, Offset,   Size\n# nvs,     data, nvs,     0x9000,   0x5000\n# otadata, data, ota,     0xe000,   0x2000\n# ota_0,   app,  ota_0,   0x10000,  0x180000\n# ota_1,   app,  ota_1,   0x190000, 0x180000\n```",
       "on_the_job": [
         "Commit `sdkconfig.defaults` and pin the exact ESP-IDF tag in version control so teammates and CI reproduce identical binaries.",
         "Keep a copy of the `.elf` file from every released firmware build so crash backtraces (`Guru Meditation Error`) can be decoded to exact source lines months later."
@@ -510,7 +503,7 @@
         }
       ],
       "related_terms": ["OTA Rollback", "Brownout Detector", "Watchdog Timer"],
-      "visual_key": null,
+      "sim": "rob_ch03_l06",
       "chapter_slug": "rob_ch02_l02"
     },
     {
@@ -538,7 +531,6 @@
         }
       ],
       "related_terms": ["Wi-Fi Reconnect Timeout", "State Machine FSM", "ESP-IDF Build"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l06"
     },
     {
@@ -566,7 +558,6 @@
         }
       ],
       "related_terms": ["BLE GATT", "Watchdog Timer", "Ring Buffer"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l06"
     },
     {
@@ -594,7 +585,6 @@
         }
       ],
       "related_terms": ["Ohm's Law", "Power Dissipation", "Flyback Diode"],
-      "visual_key": null,
       "chapter_slug": "rob_ch01_l01"
     },
     {
@@ -622,7 +612,7 @@
         }
       ],
       "related_terms": ["Ohm's Law", "MOSFET Switch", "PCB Thermal Via"],
-      "visual_key": null,
+      "sim": "rob_ch04_l01",
       "chapter_slug": "rob_ch01_l04"
     },
     {
@@ -650,7 +640,6 @@
         }
       ],
       "related_terms": ["GPIO Logic Levels", "Voltage Divider", "I2C vs SPI vs UART"],
-      "visual_key": null,
       "chapter_slug": "rob_ch02_l05"
     },
     {
@@ -678,7 +667,7 @@
         }
       ],
       "related_terms": ["Decoupling Capacitor", "ESP-IDF Build", "Stall Current"],
-      "visual_key": null,
+      "sim": "rob_ch04_l01",
       "chapter_slug": "rob_ch02_l02"
     }
   ]

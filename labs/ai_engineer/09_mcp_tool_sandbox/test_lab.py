@@ -32,6 +32,8 @@ def test_validate_readonly_sql():
         "SELECT * FROM users -- bypass",
         "SELECT /* trick */ * FROM secrets",
         "UPDATE orders SET total = 0",
+        "SELECT 1; SELECT 2",
+        "select * from (drop table users) x",
         "SELECT * FROM orders WHERE note = 'created'",  # 'created' contains create substring, must NOT false-fail!
     ]:
         res_ok, _ = mod.validate_readonly_sql(evil)
@@ -45,6 +47,7 @@ def test_enforce_tenant_and_limit():
     wrapped = mod.enforce_tenant_and_limit("SELECT id, tenant_id, amount FROM orders;", "acme_1", max_rows=25)
     assert "tenant_id = 'acme_1'" in wrapped
     assert "LIMIT 25" in wrapped
+    assert ";" not in wrapped
     with pytest.raises(ValueError):
         mod.enforce_tenant_and_limit("DROP TABLE orders", "acme_1")
     with pytest.raises(ValueError):

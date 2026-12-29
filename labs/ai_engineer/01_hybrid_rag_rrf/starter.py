@@ -36,7 +36,8 @@ def bm25_scores(
     """Compute BM25 lexical scores for each doc ({'id': str, 'text': str}).
 
     Use smoothed IDF: ln((N - df + 0.5) / (df + 0.5) + 1.0).
-    Handle empty query or empty docs cleanly (return {} or 0.0 scores).
+    Return {} if the query has no tokens or docs is empty. Otherwise return one score
+    per doc id, with 0.0 for docs that match no query term.
     """
     raise NotImplementedError("TODO: implement bm25_scores by hand")
 
@@ -63,6 +64,7 @@ def hybrid_search(
     """Pre-filter docs strictly by tenant_id BEFORE scoring, then run BM25 + dense + RRF.
 
     Each doc dict has: {'id', 'text', 'embedding', 'tenant_id'}.
+    Leave docs with a BM25 score of 0 out of the lexical ranked list (they did not match).
     Return top_k dicts with {'id', 'text', 'rrf_score'} ordered best first.
     Never leak docs belonging to another tenant_id!
     """

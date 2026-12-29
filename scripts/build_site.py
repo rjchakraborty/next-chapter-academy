@@ -39,73 +39,6 @@ ROB_DD_FILES = (
     "rdd_04_cv_physical_ai_field.json",
 )
 
-CHAPTER_RICH_VISUALS: dict[str, dict[str, str]] = {
-    "ch04_chunking_ingestion": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Parent-Child Chunking & RAG Ingestion Dataflow",
-        "url": "/assets/visuals/archify_ch04_chunking_ingestion.html",
-    },
-    "ch05_embeddings_ann_hnsw": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Embeddings & HNSW Graph Retrieval Architecture",
-        "url": "/assets/visuals/archify_ch05_embeddings_ann_hnsw.html",
-    },
-    "ch07_multitenant_acl_rewriting": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Multi-Tenant ACL Pre-Filter Security Workflow",
-        "url": "/assets/visuals/archify_ch07_multitenant_acl_rewriting.html",
-    },
-    "ch08_structured_outputs": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Structured Outputs & JSON Schema Validation Lifecycle",
-        "url": "/assets/visuals/archify_ch08_structured_outputs.html",
-    },
-    "ch09_react_vs_graphs": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "ReAct Loop vs Deterministic State-Graph Workflow",
-        "url": "/assets/visuals/archify_ch09_react_vs_graphs.html",
-    },
-    "ch10_mcp_security": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "MCP Client-Host-Server Security Sequence",
-        "url": "/assets/visuals/archify_ch10_mcp_security.html",
-    },
-    "ch12_evals_golden_retrieval": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Golden Set & RAG Triad Evaluation Architecture",
-        "url": "/assets/visuals/archify_ch12_evals_golden_retrieval.html",
-    },
-    "ch14_guardrails_injection_pii": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Prompt Injection Defense & Guardrail Layers Workflow",
-        "url": "/assets/visuals/archify_ch14_guardrails_injection_pii.html",
-    },
-    "ch15_latency_streaming": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "TTFT, TPOT & SSE Token Streaming Latency Waterfall",
-        "url": "/assets/visuals/archify_ch15_latency_streaming.html",
-    },
-    "ch23_node_event_loop": {
-        "kind": "archify",
-        "badge": "Optional Technical Diagram · Archify",
-        "title": "Node.js Event Loop & Webhook Retry Lifecycle",
-        "url": "/assets/visuals/archify_ch23_node_event_loop.html",
-    },
-}
-
-KNOWN_LAB_VISUALS: dict[str, str] = {
-    "04_token_bucket_streaming": "/assets/visuals/sprint1-async-streaming-guide.html",
-}
-
 AI_LAB_META: dict[str, tuple[str, str, str, int, str]] = {
     "01_hybrid_rag_rrf": ("python", "rag_hybrid_rrf", "Hybrid Retrieval: BM25 + Dense Cosine + RRF + ACL Pre-Filter", 30, "Implement BM25, cosine similarity, ACL pre-filter, and RRF fusion."),
     "02_agent_tool_loop": ("python", "agents_react_loop", "Production ReAct Tool-Calling Loop with Schema Guard & Retry Breaker", 30, "Enforce tool schema validation, step budgets, and retry circuit breaker."),
@@ -171,8 +104,6 @@ def _build_labs_for_course(course_id: str, subdir: str, chapters: list[dict[str,
             "starter_code": starter_file.read_text(encoding="utf-8"),
             "test_code": test_file.read_text(encoding="utf-8"),
             "local_cmd": local_cmd,
-            "has_visual": lid in KNOWN_LAB_VISUALS,
-            "visual_url": KNOWN_LAB_VISUALS.get(lid),
         }
     return out
 
@@ -230,12 +161,11 @@ def build() -> dict[str, Any]:
         "deep_dives": ai_dds,
         "skills": ai_qpack.get("skills") or [],
         "questions": ai_qpack.get("questions") or [],
-        "rich_visuals": CHAPTER_RICH_VISUALS,
         "updates": [
             {
-                "update_date": "2026-12-28",
-                "title": "Public Open-Source Edition Released",
-                "summary": "Includes 28 hands-on chapters, 90 deep dives, 12 architecture schematics, 11 Python WASM labs, and 1 native JS debugging lab.",
+                "update_date": "2026-12-29",
+                "title": "Every Chapter Is Now Playable",
+                "summary": "Explore 48 interactive simulators across 28 chapters. Try a mission, adjust the inputs and see how the result changes.",
                 "source_urls": [],
             }
         ],
@@ -268,12 +198,11 @@ def build() -> dict[str, Any]:
         "deep_dives": rob_dds,
         "skills": [],
         "questions": [],
-        "rich_visuals": {},
         "updates": [
             {
-                "update_date": "2026-12-28",
-                "title": "Interactive 5-Core Simulator Edition Released",
-                "summary": "68 Robotics lessons now feature built-in zero-CDN circuit, digital bus, 2-layer PCB, PID/Nav2 rover, and 2-DOF arm IK simulators.",
+                "update_date": "2026-12-29",
+                "title": "One Distinct Simulator Per Lesson",
+                "summary": "All 68 lessons have their own simulator. The 70 experiments cover circuits, embedded systems, navigation and robotics.",
                 "source_urls": [],
             }
         ],
@@ -292,7 +221,7 @@ def build() -> dict[str, Any]:
                 "deep_dives_total": len(ai_dds),
                 "deep_dives_flagship": sum(1 for d in ai_dds if d.get("tier") == "flagship"),
                 "glossary_total": len(ai_glossary),
-                "simulators_total": 0,
+                "simulators_total": len({s for c in ai_chapters for s in c["sims"]}),
             },
             {
                 "id": "robotics",
@@ -307,7 +236,7 @@ def build() -> dict[str, Any]:
                 "glossary_total": len(rob_glossary),
                 "office_safe_count": office_cnt,
                 "home_bench_count": bench_cnt,
-                "simulators_total": len(rob_chapters),
+                "simulators_total": len({s for c in rob_chapters for s in c["sims"]}),
             },
         ]
     }

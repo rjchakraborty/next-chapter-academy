@@ -13,17 +13,13 @@
       "analogy_title": "How Soon the Starter Arrives vs How Fast Dinner Follows",
       "analogy_body": "TTFT (Time To First Token) is how long you wait at a restaurant table before the waiter brings the starter bread. TPOT (Time Per Output Token) is how smoothly the rest of the meal keeps coming. Nobody sits happily staring at an empty table for 7 seconds, even if the chef cooks fast once started.",
       "body_markdown": "When users call an AI app slow, they usually mean perceived wait time before anything moves on screen. Engineers split latency into two numbers: TTFT covers everything up to the very first visible token (routing, embedding, search, reranking, LLM prefill), while TPOT measures the average gap between subsequent streamed tokens (decode speed). Tokens per second simply equals 1000 divided by TPOT in milliseconds.\n\nNever guess where those 7 seconds went. Trace every span first with distributed tracing or simple timestamps: query rewrite, dense search, BM25 search, ACL check, reranker, and LLM prefill. In real teams, half the delay comes from accidentally running independent calls sequentially in a waterfall.\n\nHere are the five highest-impact levers to slice a 7-second TTFT down below 1.2 seconds:\n\n1. Parallelize independent I/O: run dense search, BM25 search, ACL lookup, and independent tools together using asyncio.gather.\n2. Stream immediately via Server-Sent Events (SSE) and send lightweight status events while tools execute so the UI stays alive.\n3. Trim bloated context: passing top 5 reranked chunks instead of 20 cuts LLM prefill time substantially.\n4. Reuse warm HTTP/2 connections and cache frequent query embeddings.\n5. Route easy queries to a smaller, faster model and use Prompt Caching for long static system prefixes.",
-      "production_failure": "A RAG assistant took 6.8 seconds before displaying word one. Span tracing showed it sequentially ran query rewrite (1.2s), embedding (0.4s), dense search (0.3s), BM25 (0.2s), rerank (0.9s), moderation (0.8s), and uncached prefill (3.0s). Running independent steps in parallel plus trimming chunks cut p95 TTFT to 1.4 seconds.",
+      "production_failure": "A RAG assistant took 6.8 seconds before displaying word one. Span tracing showed it sequentially ran query rewrite (1.2s), embedding (0.4s), dense search (0.3s), BM25 (0.2s), rerank (0.9s), moderation (0.8s), and uncached prefill (3.0s). Running moderation and BM25 alongside dense retrieval removed 1.0s, and trimming chunks plus prompt caching cut prefill to 0.5s, so TTFT fell to 3.3 seconds. Moving rewrite and rerank to small, fast models took it lower still.",
       "worked_example": "Request starts at t = 1.00s. First token lands at t = 1.40s -> TTFT = 400 ms. Next tokens arrive at 1.45s, 1.50s, 1.55s -> gaps are 50 ms each -> TPOT = 50 ms, which equals 1000 / 50 = 20 tokens per second.",
       "interview_angles": [
         "Always start with span profiling and p95/p99 latency rather than averages.",
         "Separate TTFT fixes (parallelism, smaller prompt, prompt cache) from TPOT fixes (smaller model, quantization, speculative decoding).",
         "Note that structured JSON outputs sometimes hide visible progress unless you stream partial fields or UI status pings."
       ],
-      "visual_kind": "cost_latency_sim",
-      "visual_config": {
-        "mode": "latency"
-      },
       "lab_id": null,
       "jargon_terms": [
         "TTFT",
@@ -68,7 +64,7 @@
           "options": [
             "It increases network packets",
             "It forces temperature to 0",
-            "Shorter prompts cut quadratic prefill compute while removing distracting middle chunks",
+            "Shorter prompts cut prefill compute while removing distracting middle chunks",
             "It skips the tokenizer"
           ],
           "correct_index": 2,
@@ -77,6 +73,9 @@
           "trap_note": "Verify Recall@5 first so trimming does not drop needed facts.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "ttft"
       ]
     },
     {
@@ -91,7 +90,7 @@
       "difficulty": 3,
       "analogy_title": "Clinic Triage Desk Instead of Sending Every Fever to a Neurosurgeon",
       "analogy_body": "You do not ask a brain surgeon to hand out paracetamol for a mild headache. A smart clinic sends 75 percent of routine cases to a fast, affordable nurse desk and escalates only complicated cases to the specialist. That single routing habit cuts hospital bills dramatically while keeping care sharp.",
-      "body_markdown": "Early AI prototypes send every single click straight to the most expensive frontier model. At 50 users that costs pocket change. At 50,000 users it turns into a $30,000/month bill burning your startup's margin on trivial classification and formatting tasks.\n\nThree safe levers drive 70 percent+ savings when backed by an offline eval gate:\n\n1. Tiered Model Routing: classify incoming requests cheaply (rules, regex, or a tiny router model). Route 70 to 80 percent easy tasks like tagging, simple FAQ lookups, and short extraction to a model that is 10x to 30x cheaper, escalating low-confidence or multi-step reasoning straight to the frontier model.\n2. Prompt Caching (prefix caching): keep static system instructions, tool schemas, and shared handbook docs STRICTLY at the very start of the prompt. Putting a dynamic timestamp or user name at line 1 destroys the shared prefix and wipes out 75 to 90 percent cache-read discounts.\n3. Exact and Semantic Caching: exact-match caching keys on (tenant_id, model_version, normalized_prompt) for deterministic repeats. Semantic caching skips the LLM when a new question looks very similar by cosine distance, BUT watch out for negation traps ('enable 2FA' vs 'disable 2FA' or 'Plan A refund' vs 'Plan B refund' can score >0.95 similarity!). Use semantic caching only for static public FAQs with high thresholds and tenant isolation.\n\nFor offline nightly tasks like bulk summarization or document tagging, provider Batch APIs routinely give an instant 50 percent discount simply for accepting asynchronous completion within 24 hours.\n\nWhen stakeholders ask whether to fine-tune a model on company docs instead, apply the Prompt vs RAG vs Fine-Tuning ladder: start with prompting plus structured outputs, use RAG whenever facts change or need per-user ACL permissions and citations, and reserve fine-tuning (LoRA/SFT or distilling a frontier model into a small 7B to 8B model) for consistent tone, strict formatting, or cutting inference cost once you have 1,000+ clean golden examples.",
+      "body_markdown": "Early AI prototypes send every single click straight to the most expensive frontier model. At 50 users that costs pocket change. At 50,000 users it turns into a $30,000/month bill burning your startup's margin on trivial classification and formatting tasks.\n\nThree safe levers drive 70 percent+ savings when backed by an offline eval gate:\n\n1. Tiered Model Routing: classify incoming requests cheaply (rules, regex, or a tiny router model). Route 70 to 80 percent easy tasks like tagging, simple FAQ lookups, and short extraction to a model that is 10x to 30x cheaper, escalating low-confidence or multi-step reasoning straight to the frontier model.\n2. Prompt Caching (prefix caching): keep static system instructions, tool schemas, and shared handbook docs STRICTLY at the very start of the prompt. Putting a dynamic timestamp or user name at line 1 destroys the shared prefix and wipes out the cache-read discount (commonly around 90 percent off cached input tokens; some providers also charge about 1.25x for the first write).\n3. Exact and Semantic Caching: exact-match caching keys on (tenant_id, model_version, normalized_prompt) for deterministic repeats. Semantic caching skips the LLM when a new question looks very similar by cosine distance, BUT watch out for negation traps ('enable 2FA' vs 'disable 2FA' or 'Plan A refund' vs 'Plan B refund' can score >0.95 similarity!). Use semantic caching only for static public FAQs with high thresholds and tenant isolation.\n\nFor offline nightly tasks like bulk summarization or document tagging, provider Batch APIs routinely give an instant 50 percent discount simply for accepting asynchronous completion within 24 hours.\n\nWhen stakeholders ask whether to fine-tune a model on company docs instead, apply the Prompt vs RAG vs Fine-Tuning ladder: start with prompting plus structured outputs, use RAG whenever facts change or need per-user ACL permissions and citations, and reserve fine-tuning (LoRA/SFT or distilling a frontier model into a small 7B to 8B model) for consistent tone, strict formatting, or cutting inference cost once you have 1,000+ clean golden examples.",
       "production_failure": "An engineer put 'Current UTC time: 2026-12-24 07:01:22' at the top of a 6,000-token system prompt. Every single request missed prefix prompt caching by 1 byte, quietly costing an extra $8,000 per month.",
       "worked_example": "1M calls/month at $0.030 frontier cost = $30,000. Route 75 percent to a small model at $0.002 (750k x 0.002 = $1,500) + keep 25 percent on frontier (250k x 0.030 = $7,500). Total drops to $9,000 (70 percent saved) before even adding prompt caching or batch discounts.",
       "interview_angles": [
@@ -99,10 +98,6 @@
         "Always point out why dynamic timestamps belong at the END of prompts, never the prefix.",
         "Give a concrete semantic cache failure ('cancel order' vs 'do not cancel order')."
       ],
-      "visual_kind": "cost_latency_sim",
-      "visual_config": {
-        "mode": "cost"
-      },
       "lab_id": "10_model_cost_router",
       "jargon_terms": [
         "Prompt Caching",
@@ -155,6 +150,10 @@
           "trap_note": "Always verify routed small-model accuracy against your golden eval set.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "cost_router",
+        "prompt_caching"
       ]
     },
     {
@@ -177,10 +176,6 @@
         "Always check backwards timestamps inside TokenBucket.allow.",
         "Note why jitter prevents the thundering herd when 20 clients retry simultaneously."
       ],
-      "visual_kind": "concurrency_bucket_sim",
-      "visual_config": {
-        "mode": "bucket"
-      },
       "lab_id": "04_token_bucket_streaming",
       "jargon_terms": [
         "Event Loop",
@@ -234,6 +229,11 @@
           "trap_note": "Also honor the server Retry-After header on HTTP 429 when provided.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "token_bucket",
+        "asyncio_timeline",
+        "sse"
       ]
     },
     {
@@ -256,10 +256,6 @@
         "Highlight parallel wave grouping directly tied to cutting multi-tool agent latency.",
         "Always validate both missing dependency names and cycle detection before running tasks."
       ],
-      "visual_kind": "concurrency_bucket_sim",
-      "visual_config": {
-        "mode": "dag"
-      },
       "lab_id": "11_agent_dag_scheduler",
       "jargon_terms": [
         "Topological Sort",
@@ -291,7 +287,7 @@
             "[[A, B, C]]"
           ],
           "correct_index": 0,
-          "explanation": "A and B can run simultaneously in Wave 1, cutting wall time in half; C runs in Wave 2 once both finish.",
+          "explanation": "A and B can run simultaneously in Wave 1, so Wave 1 lasts only as long as the slower of the two; C runs in Wave 2 once both finish.",
           "reteach_analogy": "Boil water and chop veggies together, then toss pasta in once both are ready.",
           "trap_note": "Group each full frontier level before pushing newly zeroed nodes to the next wave.",
           "difficulty": 1
@@ -311,6 +307,9 @@
           "trap_note": "Note sorting inside each wave solely for deterministic output adds tiny O(V log V) overhead.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "dag_scheduler"
       ]
     }
   ]

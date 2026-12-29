@@ -17,7 +17,7 @@
       "difficulty": 1,
       "analogy_title": "Bicycle Gears Going Uphill vs Downhill",
       "analogy_body": "Think of riding a geared bicycle up a steep flyover. In low gear your pedals spin very fast, yet your legs barely strain because the chain multiplies your force at the rear wheel. On a flat road in high gear the pedals turn slowly while the bike flies forward. A robot gearbox does the exact same trade between speed and torque, because a small DC motor loves spinning fast with tiny twisting force.",
-      "body_markdown": "Every mobile robot starts with a simple physics tug-of-war: twisting force (Torque, measured in Newton-metres, N-m) versus spinning speed (RPM). A bare toy DC motor spins around 9,000 RPM with very little torque, so hooking it directly to a heavy wheel makes it hum and refuse to move.\n\nA gearbox fixes this mismatch. With a gear ratio `G` (for example `30:1`), the motor turns 30 times for every 1 wheel turn. Ignoring gearbox friction for a quick estimate, ideal wheel speed drops to `RPM_motor / G` (`9000 / 30 = 300 RPM`) while ideal torque rises to `T_motor * G`. Real spur or planetary gearboxes lose energy as heat and noise, typically keeping 70% to 85% efficiency (`eta`).\n\nWheel radius `r` converts torque back into linear pushing force `F = T_wheel / r` and converts wheel speed into forward robot speed `v = 2 * pi * r * (RPM_wheel / 60)`. Choosing a 65 mm diameter wheel (`r = 0.0325 m`) gives twice the linear force of a 130 mm wheel at the same gearbox torque, though top speed drops by half. That is why heavy warehouse carts use compact high-torque wheels while racing rovers pick larger rims.\n\nOn a two-wheel differential-drive chassis with a rear caster wheel, keep the centre of mass slightly ahead of the caster and mostly over the two drive wheels. If 75% of a 2.0 kg rover rests on the drive tyres, traction stays strong on smooth office tiles. If only 30% rests on them, the tyres spin helplessly while trying to climb a 5 degree ramp.",
+      "body_markdown": "Every mobile robot starts with a simple physics tug-of-war: twisting force (Torque, measured in Newton-metres, N-m) versus spinning speed (RPM). A bare toy DC motor spins around 9,000 RPM with very little torque, so hooking it directly to a heavy wheel makes it hum and refuse to move.\n\nA gearbox fixes this mismatch. With a gear ratio `G` (for example `30:1`), the motor turns 30 times for every 1 wheel turn. Ignoring gearbox friction for a quick estimate, ideal wheel speed drops to `RPM_motor / G` (`9000 / 30 = 300 RPM`) while ideal torque rises to `T_motor * G`. Real spur or planetary gearboxes lose energy as heat and noise, typically keeping 70% to 85% efficiency (`eta`).\n\nWheel radius `r` converts torque back into linear pushing force `F = T_wheel / r` and converts wheel speed into forward robot speed `v = 2 * pi * r * (RPM_wheel / 60)`. Choosing a 65 mm diameter wheel (`r = 0.0325 m`) gives twice the linear force of a 130 mm wheel at the same gearbox torque, though top speed drops by half. That is why heavy warehouse carts use compact high-torque wheels while racing rovers pick larger rims.\n\nOn a two-wheel differential-drive chassis with a rear caster wheel, keep the centre of mass slightly ahead of the caster and mostly over the two drive wheels. If 75% of a 2.0 kg rover rests on the drive tyres, traction stays strong on smooth office tiles. If only 30% rests on them, the tyres can spin helplessly on a dusty 5 degree ramp.",
       "production_failure": "A student team sized a 1.8 kg delivery rover only for flat corridor cruising at 0.6 m/s using 100 mm wheels and a 10:1 gearbox. During the live demo, the rover hit a 12 mm doorway threshold strip, motor current jumped to stall level, and the wheels stopped dead while the plastic gears stripped two teeth.",
       "worked_example": "A 2.0 kg rover (`m * g = 19.62 N`) climbs a 10 degree ramp with rolling resistance coefficient `0.05`. Required force is `F = 19.62 * (sin(10 deg) + 0.05 * cos(10 deg)) = 19.62 * (0.1736 + 0.0492) = 4.37 N`. With two drive wheels of radius `r = 0.0325 m`, each wheel needs `T_wheel = (4.37 / 2) * 0.0325 = 0.071 N-m`. Adding a `2.0x` safety margin gives `0.142 N-m` continuous-to-peak target per wheel. With a `30:1` gearbox at `0.75` efficiency, motor shaft torque required is `0.142 / (30 * 0.75) = 0.0063 N-m` (6.3 mN-m), and at `150 RPM` wheel speed linear velocity is `2 * pi * 0.0325 * (150 / 60) = 0.51 m/s`.",
       "interview_angles": [
@@ -25,8 +25,6 @@
         "Walk through how doubling wheel diameter halves pushing force while doubling top speed for the same motor and gearbox.",
         "Describe why centre-of-mass placement on a two-wheel plus caster chassis directly affects wheel slip and encoder accuracy."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Torque",
@@ -61,7 +59,10 @@
           "url": "https://www.falstad.com/circuit/"
         }
       ],
-      "tradeoffs_note": "Higher gear ratios give strong hill-climbing torque and smoother low-speed control, yet they add backlash, noise, friction loss, and lower top speed. Larger wheels clear small bumps more easily, yet they demand more torque and increase tipping risk."
+      "tradeoffs_note": "Higher gear ratios give strong hill-climbing torque and smoother low-speed control, yet they add backlash, noise, friction loss, and lower top speed. Larger wheels clear small bumps more easily, yet they demand more torque and increase tipping risk.",
+      "sims": [
+        "rob_ch05_l01"
+      ]
     },
     {
       "chapter_slug": "rob_ch05_l02",
@@ -78,7 +79,7 @@
       "difficulty": 2,
       "analogy_title": "Four-Gate Water Valve Reversing a Paddle Wheel",
       "analogy_body": "Imagine four gates arranged in the shape of the letter H around a spinning water paddle. Open the top-left and bottom-right gates and water flows left-to-right, spinning the paddle forward. Open the top-right and bottom-left gates instead and water pushes right-to-left, reversing the spin. Open both gates on the same vertical leg at once and water shorts straight down the drain without turning the paddle. That destructive shortcut is shoot-through.",
-      "body_markdown": "Microcontroller GPIO pins can only supply about 12 mA to 40 mA at 3.3 V, whereas a modest 12 V gear motor draws 0.4 A cruising and 2.5 A to 4.0 A when stalled. Connecting a motor directly to a GPIO pin kills the microcontroller instantly. An H-bridge driver IC (such as TB6612FNG or DRV8833 for small bots, or BTN7971B for heavier bots) sits between your logic pin and your motor battery.\n\nEach H-bridge has four MOSFET switches. Turning on diagonal pairs drives forward or reverse. Turning on both low-side switches shorts the motor leads together for active braking (fast stop), while turning all four off lets the motor coast freely. Good drivers build in hardware dead-time (a few hundred nanoseconds) so one switch finishes closing before its vertical partner opens, preventing shoot-through.\n\nTo vary speed smoothly without wasting voltage as heat, you pulse the enable pin using PWM (Pulse-Width Modulation) at 15 kHz to 25 kHz. Above 20 kHz sits outside human hearing so the motor does not whine loudly in a quiet office. At 40% duty cycle on a 12 V rail, average voltage across the winding is roughly 4.8 V.\n\nOlder bipolar drivers like the L298N drop 2.0 V to 3.2 V internally. At 2.0 A that wastes `2.5 V * 2.0 A = 5.0 W` of heat on the driver heatsink and starves your motor. A modern MOSFET driver with `0.15 ohm` combined `Rds(on)` wastes only `2.0^2 * 0.15 = 0.6 W`, giving longer battery life and a cooler board. As a spinning motor speeds up, its coils generate opposing back-EMF proportional to RPM, which naturally limits steady current; at zero RPM startup there is no back-EMF, so current spikes near stall until motion builds. Always verify both continuous current and peak stall current, add a hardware fuse or current limit, and route logic pull-down resistors on enable/PWM pins so motors stay off during MCU boot or reset.",
+      "body_markdown": "Microcontroller GPIO pins can only supply about 12 mA to 40 mA at 3.3 V, whereas a modest 12 V gear motor draws 0.4 A cruising and 2.5 A to 4.0 A when stalled. Connecting a motor directly to a GPIO pin badly overloads the pin and can kill the microcontroller. An H-bridge driver IC (such as TB6612FNG for small 12 V bots, DRV8833 for packs below its 10.8 V limit, or a pair of BTN7971B half-bridges for heavier bots) sits between your logic pin and your motor battery.\n\nEach H-bridge has four MOSFET switches. Turning on diagonal pairs drives forward or reverse. Turning on both low-side switches shorts the motor leads together for active braking (fast stop), while turning all four off lets the motor coast freely. Good drivers build in hardware dead-time (a few hundred nanoseconds) so one switch is fully off before its vertical partner turns on, preventing shoot-through.\n\nTo vary speed smoothly without wasting voltage as heat, you pulse the enable pin using PWM (Pulse-Width Modulation) at 15 kHz to 25 kHz. Above 20 kHz sits outside human hearing so the motor does not whine loudly in a quiet office. At 40% duty cycle on a 12 V rail, average voltage across the winding is roughly 4.8 V.\n\nOlder bipolar drivers like the L298N drop 1.8 V to 3.2 V internally at 1 A, and up to 4.9 V at 2 A. At 2.0 A that can waste `4.9 V * 2.0 A = 9.8 W` of heat on the driver heatsink and starves your motor. A modern MOSFET driver with `0.15 ohm` combined `Rds(on)` wastes only `2.0^2 * 0.15 = 0.6 W`, giving longer battery life and a cooler board. As a spinning motor speeds up, its coils generate opposing back-EMF proportional to RPM, which naturally limits steady current; at zero RPM startup there is no back-EMF, so current spikes near stall until motion builds. Always verify both continuous current and peak stall current, add a hardware fuse or current limit, and route logic pull-down resistors on enable/PWM pins so motors stay off during MCU boot or reset.",
       "production_failure": "A bench prototype used an L298N with floating PWM pins during ESP32 boot. Every time the firmware rebooted after a watchdog reset, the rover lunged forward for 180 ms before `setup()` finished configuring outputs, eventually rolling off the test desk and snapping a USB cable.",
       "worked_example": "Suppose your 12 V gear motor has `0.35 A` no-load current, `0.90 A` rated load current, and `3.6 A` stall current. You compare an L298N (`V_drop = 2.6 V`) against a TB6612FNG (`R_total = 0.5 ohm`, rated `1.2 A` continuous / `3.2 A` peak) and a DRV8871 (`R_total = 0.56 ohm`, rated `3.6 A` peak with built-in current limiting). At `1.0 A` load, the L298N dissipates `2.6 W` and delivers only `9.4 V` to the motor. The DRV8871 dissipates `1.0^2 * 0.56 = 0.56 W`, delivers `11.44 V`, and clamps stall surges instead of burning up. Adding a `10 kohm` pull-down resistor on both input pins guarantees safe-stop coasting whenever the MCU resets.",
       "interview_angles": [
@@ -86,8 +87,6 @@
         "Compare active braking (both low-side FETs on) versus coasting (all FETs off) and when each is preferred.",
         "Calculate conduction heat loss in a MOSFET driver versus fixed voltage drop in an older BJT driver like L298N."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "H-Bridge",
@@ -110,7 +109,7 @@
         "Schematic/Diagram showing H-bridge power rail, bulk capacitor, fuse, pull-downs, and common ground",
         "Source/Build Steps firmware snippet configuring 20 kHz PWM and safe-stop boot defaults",
         "Test Results & Demo table of current draw and driver temperature across duty cycles",
-        "Limitations & Lessons Learned explaining back-EMF spikes and why bulk caps sit next to VM/GND"
+        "Limitations & Lessons Learned explaining inductive kickback and why bulk caps sit next to VM/GND"
       ],
       "tool_links": [
         {
@@ -119,10 +118,13 @@
         },
         {
           "label": "ESP-IDF LEDC PWM Docs",
-          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/"
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/ledc.html"
         }
       ],
-      "tradeoffs_note": "Choosing a 20 kHz PWM frequency eliminates audible whine, yet higher frequency increases MOSFET switching losses slightly. Active braking stops the rover much faster on slopes, yet it converts kinetic energy into short current spikes inside the driver."
+      "tradeoffs_note": "Choosing a 20 kHz PWM frequency eliminates audible whine, yet higher frequency increases MOSFET switching losses slightly. Active braking stops the rover much faster on slopes, yet it converts kinetic energy into short current spikes inside the driver.",
+      "sims": [
+        "rob_ch05_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch05_l03",
@@ -139,16 +141,14 @@
       "difficulty": 2,
       "analogy_title": "Two Turnstile Counters Telling Both Speed and Direction",
       "analogy_body": "Imagine two laser beams placed a few centimetres apart across a Metro station turnstile, labeled A and B. If a commuter walks forward, beam A breaks first and beam B breaks second. If they walk backward, B breaks before A. Counting how many times the beams flicker tells you how fast the crowd moves, and checking which beam fired first tells you whether they entered or exited.",
-      "body_markdown": "Without wheel feedback, your rover drives blind: battery voltage drops over 30 minutes, left and right motors differ by 8% due to friction, and carpet slows you down. A quadrature encoder mounts a magnetic ring or slotted disc onto the motor shaft with two sensors (Channel A and Channel B) shifted by 90 electrical degrees.\n\nBecause of that 90 degree phase shift, there are four unique edge transitions per cycle: `00 -> 10 -> 11 -> 01 -> 00` for forward, and the reverse sequence for backward. Decoding all four edges (`x4` decoding) gives four times the resolution of counting only rising edges on Channel A. If your encoder specifies `11 PPR` (pulses per revolution) on the motor shaft and your gearbox ratio is `30:1`, then `x4` decoding yields `11 * 4 * 30 = 1,320 ticks per wheel revolution`.\n\nOn a 65 mm wheel (`circumference = pi * 0.065 = 0.2042 m`), each single tick represents `0.2042 / 1320 = 0.155 mm` of travel. Sampling tick deltas every fixed window `dt` (say `20 ms`, or `50 Hz`) gives wheel RPM as `(delta_ticks / 1320) * (60 / 0.020)`. Watch out for quantization noise at creeping speeds: if the wheel moves only 2 ticks in `20 ms`, a single missed tick edge creates a huge 50% RPM jump. Measuring elapsed time between consecutive ticks (period measurement) or filtering lightly fixes low-speed jitter.\n\nAlso remember to read encoder counters inside an atomic critical section (copy and zero under brief interrupt disable, or use ESP32 hardware PCNT) so the main loop never reads a half-updated 32-bit integer.",
-      "production_failure": "A team polled encoder pins inside a 10 ms Arduino `loop()` instead of using interrupts or hardware pulse counters. Above 0.45 m/s, pulses arrived faster than the loop could catch them (especially during Wi-Fi prints), so the robot under-counted wheel travel by 22% and crashed into a hallway wall while claiming it still had 40 cm left.",
-      "worked_example": "Given `11 PPR` rear-shaft Hall encoder, `30:1` gearbox, `x4` quadrature decoding, and `65 mm` wheel diameter: ticks per wheel turn = `11 * 4 * 30 = 1,320`. Distance per tick = `204.2 mm / 1320 = 0.1547 mm`. If the wheel turns exactly `1,320` ticks after you manually roll the rover forward, theoretical distance is `204.2 mm`. After a 5-turn push (`6,600` ticks), expected travel is `1.021 m`. If tape measurement shows `1.038 m`, your effective wheel diameter is actually `66.1 mm` (1.66% larger due to tyre compression or manufacturing tolerance), which you calibrate directly into firmware.",
+      "body_markdown": "Without wheel feedback, your rover drives blind: battery voltage drops over 30 minutes, left and right motors differ by 8% due to friction, and carpet slows you down. A quadrature encoder mounts a magnetic ring or slotted disc onto the motor shaft with two sensors (Channel A and Channel B) shifted by 90 electrical degrees.\n\nBecause of that 90 degree phase shift, there are four unique edge transitions per cycle: `00 -> 10 -> 11 -> 01 -> 00` for forward, and the reverse sequence for backward. Decoding all four edges (`x4` decoding) gives four times the resolution of counting only rising edges on Channel A. If your encoder specifies `11 PPR` (pulses per revolution) on the motor shaft and your gearbox ratio is `30:1`, then `x4` decoding yields `11 * 4 * 30 = 1,320 ticks per wheel revolution`.\n\nOn a 65 mm wheel (`circumference = pi * 0.065 = 0.2042 m`), each single tick represents `0.2042 / 1320 = 0.155 mm` of travel. Sampling tick deltas every fixed window `dt` (say `20 ms`, or `50 Hz`) gives wheel RPM as `(delta_ticks / 1320) * (60 / 0.020)`. Watch out for quantization noise at creeping speeds: if the wheel moves only 2 ticks in `20 ms`, a single missed tick edge creates a huge 50% RPM jump. Measuring elapsed time between consecutive ticks (period measurement) or filtering lightly fixes low-speed jitter.\n\nAlso remember to read encoder counters inside an atomic critical section (copy and zero under brief interrupt disable, or use ESP32 hardware PCNT) so the main loop never reads a half-updated counter or loses ticks that land between the copy and the zero.",
+      "production_failure": "A team polled encoder pins inside an Arduino `loop()` that took about 0.35 ms per pass instead of using interrupts or hardware pulse counters. Above 0.45 m/s, pulses arrived faster than the loop could catch them (especially during Wi-Fi prints), so the robot under-counted wheel travel by 22% and crashed into a hallway wall while claiming it still had 40 cm left.",
+      "worked_example": "Given `11 PPR` rear-shaft Hall encoder, `30:1` gearbox, `x4` quadrature decoding, and `65 mm` wheel diameter: ticks per wheel turn = `11 * 4 * 30 = 1,320`. Distance per tick = `204.2 mm / 1320 = 0.1547 mm`. If the wheel turns exactly `1,320` ticks after you manually roll the rover forward, theoretical distance is `204.2 mm`. After a 5-turn push (`6,600` ticks), expected travel is `1.021 m`. If tape measurement shows `1.038 m`, your effective wheel diameter is actually `66.1 mm` (1.66% larger due to manufacturing tolerance or a thicker tread), which you calibrate directly into firmware.",
       "interview_angles": [
         "Explain why a single-channel optical slot encoder cannot determine direction, whereas 90-degree-shifted quadrature channels can.",
         "Describe the difference between fixed-window pulse counting (M-method) and inter-pulse timing (T-method) at low RPM.",
         "Explain how to handle 32-bit tick counter rollover and atomic reads when an ISR updates the encoder count."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Quadrature Encoder",
@@ -176,14 +176,17 @@
       "tool_links": [
         {
           "label": "ESP-IDF PCNT Pulse Counter Docs",
-          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/"
+          "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/pcnt.html"
         },
         {
           "label": "Wokwi ESP32 Simulator",
           "url": "https://docs.wokwi.com/"
         }
       ],
-      "tradeoffs_note": "Sampling faster (for example every 5 ms) gives lower control lag for PID loops, yet it increases integer quantization jumps at slow wheel speeds. Higher PPR encoders solve both problems at the cost of higher CPU interrupt rates unless hardware counters are used."
+      "tradeoffs_note": "Sampling faster (for example every 5 ms) gives lower control lag for PID loops, yet it increases integer quantization jumps at slow wheel speeds. Higher PPR encoders solve both problems at the cost of higher CPU interrupt rates unless hardware counters are used.",
+      "sims": [
+        "rob_ch05_l03"
+      ]
     },
     {
       "chapter_slug": "rob_ch05_l04",
@@ -208,8 +211,6 @@
         "Walk through integrator windup using a physical blocked-wheel example and describe clamping or conditional integration anti-windup.",
         "Describe step-response metrics: rise time, overshoot percentage, settling time, and steady-state error."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r08_pid_controller",
       "jargon_terms": [
         "Closed-Loop Control",
@@ -244,7 +245,10 @@
           "url": "https://docs.ros.org/en/jazzy/Concepts.html"
         }
       ],
-      "tradeoffs_note": "A higher `Kp` gives snappy acceleration yet lowers stability margin and magnifies encoder noise. Derivative damping calms overshoot yet amplifies high-frequency quantization jitter unless filtered gently or kept small."
+      "tradeoffs_note": "A higher `Kp` gives snappy acceleration yet lowers stability margin and magnifies encoder noise. Derivative damping calms overshoot yet amplifies high-frequency quantization jitter unless filtered gently or kept small.",
+      "sims": [
+        "rob_ch05_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch05_l05",
@@ -261,16 +265,14 @@
       "difficulty": 2,
       "analogy_title": "Manual Wheelchair Turns on a Tiled Floor",
       "analogy_body": "Picture sitting in a manual wheelchair. Push both wheels forward equally and you roll straight. Push the right wheel faster than the left wheel and you arc smoothly to the left. Push the left wheel backward while pushing the right forward and you spin in place like a compass needle. Differential-drive kinematics is just that exact wheelchair math written down with track width and wheel speed.",
-      "body_markdown": "Robots think in body commands: linear velocity `v` (m/s forward) and angular velocity `w` (rad/s counter-clockwise). Your two motors only understand left wheel linear speed `v_l` and right wheel linear speed `v_r`. Given wheel separation (track width) `L` measured centre-to-centre between tyres:\n\n- **Inverse kinematics** (command to wheels): `v_l = v - (w * L) / 2` and `v_r = v + (w * L) / 2`.\n- **Forward kinematics** (wheels to robot motion): `v = (v_r + v_l) / 2` and `w = (v_r - v_l) / L`.\n\nTo estimate pose `(x, y, theta)` from encoder deltas `(ds_l, ds_r)`, compute `ds = (ds_r + ds_l) / 2` and `dtheta = (ds_r - ds_l) / L`. Using **midpoint integration** reduces turning error dramatically compared to naive Euler updates:\n\n`x += ds * cos(theta + dtheta / 2)`\n`y += ds * sin(theta + dtheta / 2)`\n`theta = normalize_angle(theta + dtheta)`\n\nAlways wrap `theta` into `[-pi, +pi]` so crossing 180 degrees never creates a sudden 360 degree jump in downstream controllers.\n\nEven perfect math suffers **odometry drift**. A tiny 1% error in left vs right wheel diameter makes a robot commanded to drive straight drift sideways into an arc. A 3 mm error in track width `L` ruins every 90 degree corner turn. Worse, wheel slip on dusty tiles or carpet pile changes `theta` silently, and every future metre multiplies that heading mistake into metres of position error. That is why encoders are always calibrated first (UMBmark square test) and later fused with an IMU and LiDAR.",
-      "production_failure": "A mapping rover ran a 4-corner corridor loop using uncalibrated odometry where effective track width was off by 6% (212 mm entered instead of 200 mm actual). After four 90-degree turns, the reported heading was wrong by 21.6 degrees, twisting a rectangular office floorplan into a slanted bow-tie.",
+      "body_markdown": "Robots think in body commands: linear velocity `v` (m/s forward) and angular velocity `w` (rad/s counter-clockwise). Your two motors only understand left wheel linear speed `v_l` and right wheel linear speed `v_r`. Given wheel separation (track width) `L` measured centre-to-centre between tyres:\n\n- **Inverse kinematics** (command to wheels): `v_l = v - (w * L) / 2` and `v_r = v + (w * L) / 2`.\n- **Forward kinematics** (wheels to robot motion): `v = (v_r + v_l) / 2` and `w = (v_r - v_l) / L`.\n\nTo estimate pose `(x, y, theta)` from encoder deltas `(ds_l, ds_r)`, compute `ds = (ds_r + ds_l) / 2` and `dtheta = (ds_r - ds_l) / L`. Using **midpoint integration** reduces turning error dramatically compared to naive Euler updates:\n\n`x += ds * cos(theta + dtheta / 2)`\n`y += ds * sin(theta + dtheta / 2)`\n`theta = normalize_angle(theta + dtheta)`\n\nAlways wrap `theta` into `[-pi, +pi]` so crossing 180 degrees never creates a sudden 360 degree jump in downstream controllers.\n\nEven perfect math suffers **odometry drift**. A tiny 1% error in left vs right wheel diameter makes a robot commanded to drive straight drift sideways into an arc. A 3 mm error in track width `L` adds about 1.4 degrees of heading error to every 90 degree turn on a 0.20 m chassis. Worse, wheel slip on dusty tiles or carpet pile changes `theta` silently, and every future metre multiplies that heading mistake into metres of position error. That is why encoders are always calibrated first (UMBmark square test) and later fused with an IMU and LiDAR.",
+      "production_failure": "A mapping rover ran a 4-corner corridor loop using uncalibrated odometry where effective track width was off by 6% (212 mm entered instead of 200 mm actual). After four 90-degree turns closed on odometry, the real heading was wrong by 21.6 degrees, twisting a rectangular office floorplan into a slanted bow-tie.",
       "worked_example": "Take track width `L = 0.20 m`. To cruise at `v = 0.40 m/s` while turning left at `w = 0.50 rad/s`: `v_l = 0.40 - (0.50 * 0.20) / 2 = 0.35 m/s`, and `v_r = 0.40 + 0.05 = 0.45 m/s`. Over one `0.10 s` slice, `ds_l = 0.035 m`, `ds_r = 0.045 m`, so `ds = 0.040 m` and `dtheta = 0.010 / 0.20 = 0.05 rad` (2.86 degrees). Starting at `(0, 0, 0)`, midpoint integration updates `theta_mid = 0.025 rad`, giving `x = 0.040 * cos(0.025) = 0.03999 m`, `y = 0.040 * sin(0.025) = 0.00100 m`, and `theta = 0.05 rad`.",
       "interview_angles": [
         "Derive both forward and inverse differential-drive equations cleanly and state what happens when `v_l = -v_r`.",
         "Explain why midpoint integration beats naive Euler integration during curved arcs.",
         "Describe how a UMBmark clockwise/counter-clockwise square test separates wheel-diameter mismatch from track-width error."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r09_diff_drive_odometry",
       "jargon_terms": [
         "Forward Kinematics",
@@ -298,14 +300,17 @@
       "tool_links": [
         {
           "label": "ROS 2 Control Diff Drive",
-          "url": "https://control.ros.org/"
+          "url": "https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html"
         },
         {
           "label": "ROS 2 Concepts Overview",
           "url": "https://docs.ros.org/en/jazzy/Concepts.html"
         }
       ],
-      "tradeoffs_note": "A wider track width makes heading control less sensitive to wheel slip and reduces tipping risk, yet it makes turning inside narrow doorways harder. Pure encoder odometry is cheap and smooth over 1 m to 2 m, yet it can never detect pure wheel skidding without external sensors."
+      "tradeoffs_note": "A wider track width makes heading control less sensitive to wheel slip and reduces tipping risk, yet it makes turning inside narrow doorways harder. Pure encoder odometry is cheap and smooth over 1 m to 2 m, yet it can never detect pure wheel skidding without external sensors.",
+      "sims": [
+        "rob_ch05_l05"
+      ]
     },
     {
       "chapter_slug": "rob_ch05_l06",
@@ -322,16 +327,14 @@
       "difficulty": 2,
       "analogy_title": "Train Driver Dead-Man Handle and Bumper Gate",
       "analogy_body": "A train driver must keep pressing a dead-man handle every few seconds. If the driver faints or lets go, the train brakes automatically without waiting for anyone to shout stop. Your remote rover needs the same rule: unless fresh drive commands keep arriving and the front distance sensor sees clear space, the motors drop straight to zero.",
-      "body_markdown": "The moment you add wireless remote control to a heavy wheeled robot, you move from toy electronics to real kinetic risk. Good engineers treat safety as a layered hierarchy where lower, simpler layers always overrule higher smart layers:\n\n1. **Layer 1 (Hardware E-stop & fuse)**: A physical red push-button switch disconnects motor rail power directly in hardware. Software cannot override it.\n2. **Layer 2 (Command watchdog)**: Every valid joystick/teleop packet refreshes `last_cmd_ms = now_ms()`. If `now_ms() - last_cmd_ms > 300 ms` (for example Wi-Fi stalls or your laptop freezes), firmware zeroes both target velocities immediately.\n3. **Layer 3 (Obstacle stop gate)**: A front ultrasonic or Time-of-Flight (ToF) sensor checks forward clearance continuously. When distance drops below `0.35 m` (or sensor reads invalid timeout), forward velocity commands are clamped to `<= 0` while still allowing cautious reverse to back out.\n4. **Layer 4 (Operator control)**: Normal remote driving over Wi-Fi/BLE or serial, clamped by acceleration slew limits so jerky thumb flicks do not tip the chassis or spike stall current.\n\nLog every state transition (`IDLE`, `TELEOP`, `OBSTACLE_HOLD`, `WATCHDOG_TIMEOUT`, `ESTOP_LATCHED`) with timestamp, last distance, and battery voltage. Require an explicit neutral command (`v = 0, w = 0`) plus reset button press before leaving `WATCHDOG_TIMEOUT` so the rover never leaps forward unexpectedly the instant Wi-Fi reconnects.",
+      "body_markdown": "The moment you add wireless remote control to a heavy wheeled robot, you move from toy electronics to real kinetic risk. Good engineers treat safety as a layered hierarchy where lower, simpler layers always overrule higher smart layers:\n\n1. **Layer 1 (Hardware E-stop & fuse)**: A physical red push-button switch disconnects motor rail power directly in hardware. Software cannot override it.\n2. **Layer 2 (Command watchdog)**: Every valid joystick/teleop packet refreshes `last_cmd_ms = now_ms()`. If `now_ms() - last_cmd_ms > 350 ms` (for example Wi-Fi stalls or your laptop freezes), firmware zeroes both target velocities immediately.\n3. **Layer 3 (Obstacle stop gate)**: A front ultrasonic or Time-of-Flight (ToF) sensor checks forward clearance continuously. When distance drops below `0.35 m` (or sensor reads invalid timeout), forward velocity commands are clamped to `<= 0` while still allowing cautious reverse to back out.\n4. **Layer 4 (Operator control)**: Normal remote driving over Wi-Fi/BLE or serial, clamped by acceleration slew limits so jerky thumb flicks do not tip the chassis or spike stall current.\n\nLog every state transition (`IDLE`, `TELEOP`, `OBSTACLE_HOLD`, `WATCHDOG_TIMEOUT`, `ESTOP_LATCHED`) with timestamp, last distance, and battery voltage. Require an explicit neutral command (`v = 0, w = 0`) plus reset button press before leaving `WATCHDOG_TIMEOUT` so the rover never leaps forward unexpectedly the instant Wi-Fi reconnects.",
       "production_failure": "A field engineer drove a prototype rover over weak office Wi-Fi without a command watchdog. The laptop disconnected just after sending `v = 0.6 m/s` forward. Because the ESP32 kept executing the last stored target forever, the rover drove 14 metres down a corridor and bumped a glass lobby door.",
-      "worked_example": "Set control loop rate at `50 Hz` (`20 ms` tick), command sender rate at `10 Hz` (`100 ms`), and watchdog timeout at `350 ms` (allows 2 dropped packets without jittery stops, yet halts travel within `0.35 s`). At max speed `0.50 m/s`, the rover travels at most `0.50 * 0.35 = 0.175 m` (17.5 cm) after total link loss, before braking adds another `~5 cm`. Therefore setting the front obstacle hard-stop threshold to `0.35 m` leaves roughly `12.5 cm` of safety buffer even in a simultaneous sensor + link glitch.",
+      "worked_example": "Set control loop rate at `50 Hz` (`20 ms` tick), command sender rate at `10 Hz` (`100 ms`), and watchdog timeout at `350 ms` (tolerates two missing packets if the next arrives on time). At max speed `0.50 m/s`, the nominal distance before timeout is `0.50 * 0.35 = 0.175 m` (17.5 cm). One extra 20 ms polling period adds 1 cm. With an illustrative 5 cm braking distance that totals 23.5 cm, leaving 11.5 cm of a 35 cm gap before accounting for sensor and actuator delays. Measure worst-case stopping distance under load. A failed sensor cannot guarantee that gap.",
       "interview_angles": [
         "Explain why a software stop button inside a mobile app is never a substitute for a hardware E-stop switch.",
         "Justify choosing a command watchdog timeout (e.g., 300 ms to 500 ms) relative to packet rate and maximum stopping distance.",
         "Describe why recovery from a watchdog fault should require an explicit zero-command / re-arm handshake instead of auto-resuming."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Command Watchdog",
@@ -344,7 +347,7 @@
       "safety_note": "Always test remote stop logic on blocks first. Never drive test rovers near stairs, small children, pets, or fragile glass. Verify the physical E-stop cuts motor power cleanly regardless of what software is running.",
       "build_assignment": "Integrate your Chapter 5 rover with PID wheel speed, a 350 ms command watchdog, a front obstacle stop gate (allowing reverse only when blocked), slew-rate limiting, and a physical E-stop switch; record fault-injection videos for link loss and obstacle approach.",
       "acceptance_tests": [
-        "Killing the remote sender while driving at 0.4 m/s halts both wheels within 400 ms and enters `WATCHDOG_TIMEOUT`.",
+        "Killing the remote sender while driving at 0.4 m/s zeroes both wheel targets within 400 ms, enters `WATCHDOG_TIMEOUT`, and the rover stops shortly after.",
         "Reconnecting the sender with a non-zero command held does NOT move the rover until neutral (`0, 0`) is sent.",
         "Placing a cardboard box at 0.30 m in front blocks forward motion while still allowing low-speed reverse escape.",
         "Pressing the physical E-stop instantly removes motor voltage even if the MCU hangs."
@@ -366,7 +369,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/"
         }
       ],
-      "tradeoffs_note": "A very short watchdog timeout (100 ms) gives crisp stopping distance yet causes annoying stuttering on noisy Wi-Fi. Ultrasonic sensors are cheap for flat walls yet miss angled surfaces and narrow table legs; pairing them with a ToF sensor improves reliability."
+      "tradeoffs_note": "A very short watchdog timeout (100 ms) gives crisp stopping distance yet causes annoying stuttering on noisy Wi-Fi. Ultrasonic sensors are cheap for flat walls yet miss angled surfaces and narrow table legs; pairing them with a ToF sensor improves reliability.",
+      "sims": [
+        "rob_ch05_l06"
+      ]
     }
   ],
   "quizzes": [
@@ -446,11 +452,11 @@
       "options": [
         "1 kHz PWM lacks sufficient resolution to reverse H-bridge direction cleanly",
         "20 kHz PWM doubles continuous motor torque by keeping coil flux saturated",
-        "20 kHz sits above typical human hearing, eliminating audible winding whine",
+        "20 kHz moves the carrier near the upper edge of human hearing and can reduce audible whine",
         "20 kHz removes the need for hardware dead-time on opposite MOSFET legs"
       ],
       "correct_index": 2,
-      "explanation": "At 1 kHz the motor windings vibrate audibly like a buzzer. Pushing PWM to 20 kHz puts that tone beyond normal human hearing.",
+      "explanation": "A 1 kHz carrier can excite audible vibrations. Raising it to 20 kHz can reduce that tone, though mechanical noise may remain.",
       "reteach_analogy": "It is like shifting a buzzing kitchen fan hum past the pitch your ears can notice.",
       "trap_note": "Too high a PWM frequency (like 200 kHz) can waste extra switching heat in MOSFET gates, so 15 kHz to 25 kHz is the sweet spot.",
       "difficulty": 1
@@ -621,7 +627,7 @@
       ],
       "correct_index": 1,
       "explanation": "Without angle wrapping, comparing `+179 deg` and `-179 deg` gives an apparent 358 degree error instead of 2 degrees, making controllers spin wildly.",
-      "reteach_analogy": "On a round clock face, 11:55 is 5 minutes from 12:05, not 11 hours and 50 minutes away.",
+      "reteach_analogy": "On a round clock face, 11:55 is 10 minutes from 12:05, not 11 hours and 50 minutes away.",
       "trap_note": "Wrap angle differences too, not just stored pose `theta`.",
       "difficulty": 1
     },
@@ -629,15 +635,15 @@
       "quiz_id": "q_rob_05_06_1",
       "chapter_slug": "rob_ch05_l06",
       "skill_id": "rob_05_06",
-      "question": "Your rover moves up to 0.5 m/s and receives Wi-Fi teleop packets every 100 ms. Which watchdog timeout strikes a safe practical balance?",
+      "question": "Your rover moves up to 0.5 m/s and receives Wi-Fi teleop packets every 100 ms. Which timeout tolerates two consecutive drops with the next packet on time and expires before 400 ms?",
       "options": [
         "10 ms (fires between every normal packet, causing constant false halts)",
         "5,000 ms (lets rover travel 2.5 metres blindly before cutting drive)",
         "No timeout (hold last commanded speed until an explicit stop arrives)",
-        "350 ms (tolerates 2 missed packets, halts within roughly 0.18 m)"
+        "350 ms (tolerates 2 missed packets, about 0.18 m of travel before nominal expiry)"
       ],
       "correct_index": 3,
-      "explanation": "350 ms is roughly 3.5 packet periods, avoiding false stops on brief Wi-Fi jitter while limiting blind travel under 18 cm before braking.",
+      "explanation": "350 ms is 3.5 packet periods. At 0.5 m/s the nominal timeout distance is 17.5 cm. Add polling delay, actuator response and braking distance.",
       "reteach_analogy": "A dead-man handle lets the driver adjust grip briefly, yet stops the train fast if they collapse.",
       "trap_note": "Never disable watchdogs just because packets occasionally arrive late.",
       "difficulty": 1

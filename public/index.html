@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
 <title>Next Chapter Academy - Interactive AI Engineer &amp; Robotics Handbook</title>
-<meta name="description" content="Free open-source interactive learning platform for AI Engineers, Forward Deployed Engineers, and Robotics &amp; Physical AI engineers: 96 hands-on lessons, 68 live circuit, PCB &amp; robotics simulators, 186 technical deep dives, and 30 coding labs running in your browser." />
+<meta name="description" content="Free open-source interactive learning platform for AI Engineers, Forward Deployed Engineers, and Robotics &amp; Physical AI engineers: 96 hands-on lessons, 118 interactive simulators, 186 technical deep dives, and 30 coding labs running in your browser." />
 <link rel="canonical" href="https://next-chapter-academy.web.app/" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090d' stroke='%2327273a' stroke-width='2'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='ui-monospace,monospace' font-size='26' font-weight='800' fill='%2360a5fa'%3E%3E_%3C/text%3E%3C/svg%3E" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Next Chapter Academy" />
 <meta property="og:title" content="Next Chapter Academy - Interactive AI Engineer &amp; Robotics Handbook" />
-<meta property="og:description" content="96 hands-on lessons, 68 live circuit, PCB &amp; robotics simulators, 186 technical deep dives, and 30 browser coding labs. Free, open source (Apache 2.0), no login." />
+<meta property="og:description" content="96 hands-on lessons, 118 interactive simulators, 186 technical deep dives, and 30 browser coding labs. Free, open source (Apache 2.0), no login." />
 <meta property="og:url" content="https://next-chapter-academy.web.app/" />
 <meta property="og:image" content="https://next-chapter-academy.web.app/og-card.png" />
 <meta property="og:image:width" content="1200" />
@@ -33,13 +33,13 @@
     {
       "@type": "Course",
       "name": "AI Engineer & FDE",
-      "description": "28 hands-on chapters covering LLMs, RAG, Agents, MCP, Evals, Streaming, Python/Node/SQL/K8s systems, 90 deep dives, and 12 coding labs.",
+      "description": "28 hands-on chapters covering LLMs, RAG, Agents, MCP, Evals, Streaming, Python/Node/SQL/K8s systems, 48 interactive simulators, 90 deep dives, and 12 coding labs.",
       "provider": { "@type": "Organization", "name": "Next Chapter Academy", "url": "https://next-chapter-academy.web.app/" }
     },
     {
       "@type": "Course",
       "name": "Robotics, Embedded Systems & Physical AI",
-      "description": "68 interactive lessons with live circuit, digital bus, 2-layer PCB, PID/Nav2 rover, and 2-DOF arm IK simulators, 96 deep dives, and 18 coding labs.",
+      "description": "68 lessons with 70 interactive circuit, firmware, PCB, control, ROS 2, vision and arm simulators, 96 deep dives, and 18 coding labs.",
       "provider": { "@type": "Organization", "name": "Next Chapter Academy", "url": "https://next-chapter-academy.web.app/" }
     }
   ]
@@ -759,53 +759,6 @@
   }
   .jargon:hover { background: var(--ui-tint); border-radius: 3px; }
 
-  /* Interactive Visual Widget Box */
-  .visual-box {
-    background: var(--ui-surface); border: var(--ui-border-w) solid var(--ui-border-strong);
-    border-radius: var(--ui-radius-card); padding: 16px 18px;
-  }
-  .vis-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 12px; font-size: 12.5px; }
-  .vis-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; }
-  .vis-track { flex: 1; height: 9px; border-radius: var(--ui-radius-track); background: var(--ui-surface-2); overflow: hidden; }
-  .vis-fill { height: 100%; border-radius: var(--ui-radius-track); transition: width 0.2s var(--ui-ease); }
-  details.deep-visual-fold {
-    margin-top: 12px; background: var(--ui-surface); border: var(--ui-border-w) solid var(--ui-border);
-    border-radius: var(--ui-radius-card); overflow: hidden;
-  }
-  details.deep-visual-fold > summary {
-    list-style: none; cursor: pointer; padding: 11px 14px; font-size: 13px; font-weight: 600;
-    color: var(--ui-ink); display: flex; justify-content: space-between; align-items: center;
-  }
-  details.deep-visual-fold > summary::-webkit-details-marker { display: none; }
-  #deepVisualFrame { width: 100%; height: 620px; border: none; border-top: var(--ui-border-w) solid var(--ui-border); background: var(--ui-bg); display: block; }
-
-  /* Tier 1 Step-1 Inline Technical Schematic / Concept Blueprint */
-  .step1-blueprint-card {
-    background: var(--ui-surface); border: var(--ui-border-w) solid var(--ui-border);
-    border-radius: var(--ui-radius-card); padding: 14px 14px 12px; margin: 14px 0 18px;
-  }
-  .bp-head {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px; flex-wrap: wrap;
-  }
-  .bp-head-text { display: grid; gap: 3px; min-width: 0; flex: 1 1 200px; }
-  .bp-title { font-size: 14.5px; font-weight: 650; color: var(--ui-ink); line-height: 1.3; }
-  .bp-full-btn { min-height: 30px; padding: 0 11px; font-size: 12px; flex-shrink: 0; }
-  .bp-legend-row {
-    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
-  }
-  .bp-legend-pill {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 3px 9px; border-radius: 999px;
-    background: var(--ui-well); border: var(--ui-border-w) solid var(--ui-border);
-    font-family: var(--ui-mono); font-size: 11px; color: var(--ui-ink-2);
-    max-width: 100%; overflow-wrap: anywhere;
-  }
-  .bp-legend-pill strong { color: var(--ui-ink); font-weight: 600; }
-  .bp-caption {
-    margin-top: 9px; font-size: 12.5px; line-height: 1.5; color: var(--ui-ink-2);
-  }
-
   /* Elemental Content & Computer-Use Focus Layer (zero-overlap flow header strip) */
   .el-block {
     position: relative;
@@ -862,8 +815,6 @@
   }
   body.el-xray .el-block > .callout-card,
   .el-block.is-el-pinned > .callout-card,
-  body.el-xray .el-block > #step1BlueprintSlot > .step1-blueprint-card,
-  .el-block.is-el-pinned > #step1BlueprintSlot > .step1-blueprint-card,
   body.el-xray .el-block > .quiz-card,
   .el-block.is-el-pinned > .quiz-card,
   body.el-xray .el-block > .step-section,
@@ -881,9 +832,7 @@
   body.el-xray .el-block > .quiz-card,
   .el-block.is-el-pinned > .quiz-card,
   body.el-xray .el-block > .dd-summary,
-  .el-block.is-el-pinned > .dd-summary,
-  body.el-xray .el-block > #step1BlueprintSlot > .step1-blueprint-card,
-  .el-block.is-el-pinned > #step1BlueprintSlot > .step1-blueprint-card {
+  .el-block.is-el-pinned > .dd-summary {
     border: none;
   }
   body.el-xray .el-block > .step-section,
@@ -941,11 +890,6 @@
     }
     #elXrayBtn span.el-xray-lbl { display: none; }
     .el-id-tag { max-width: 185px; }
-  }
-
-  /* Tier 2 A2UI Interactive Visual Surface (Deep Obsidian Chrome) */
-  .visual-box.is-a2ui {
-    padding: 0; overflow: hidden; background: var(--ui-surface);
   }
 
   /* Interactive Electronics, PCB & Robotics Simulator */
@@ -1095,182 +1039,21 @@
   }
   .sim-clickable { cursor: pointer; }
   .sim-clickable:hover { opacity: 0.9; }
-  .a2ui-step1-svg {
-    width: 100%; border-radius: var(--ui-radius-subcard); overflow: hidden;
-    background: #09090d; border: var(--ui-border-w) solid var(--ui-border);
+  /* Lab-mode simulators: full-width diagram on top, telemetry and controls below. */
+  .sim-shell.is-lab .sim-body { grid-template-columns: minmax(0, 1fr); }
+  .sim-shell.is-lab .sim-stage-col { border-right: 0; border-bottom: var(--ui-border-w) solid var(--ui-border); }
+  .sim-shell.is-lab .sim-meters { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .sim-shell.is-lab .sim-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; align-items: end; }
+  .sim-ctrl input[type="text"] {
+    width: 100%; background: #141418; color: var(--ui-ink); border: 1px solid var(--ui-border-strong);
+    border-radius: 8px; padding: 7px 9px; font-size: 13px; font-family: var(--ui-mono);
   }
-  .a2ui-step1-svg svg { width: 100%; height: auto; display: block; }
-  .a2ui-surface {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
-    padding: 16px; min-width: 0;
-  }
-  .a2ui-surface > * { min-width: 0; }
-  .a2ui-header {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 10px; flex-wrap: wrap;
-  }
-  .a2ui-header-text { display: grid; gap: 3px; min-width: 0; flex: 1 1 200px; }
-  .a2ui-badge {
-    font-family: var(--ui-mono); font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.05em; text-transform: uppercase; color: var(--ui-muted);
-  }
-  .a2ui-title {
-    margin: 0; font-size: 15.5px; font-weight: 650; color: var(--ui-ink);
-    line-height: 1.3; letter-spacing: -0.015em;
-  }
-  .a2ui-subtitle {
-    margin: 0; font-size: 12.5px; color: var(--ui-muted); line-height: 1.45;
-  }
-  .a2ui-scene-wrap {
-    width: 100%; min-width: 0; border-radius: var(--ui-radius-card);
-    overflow: hidden; background: #09090d; border: var(--ui-border-w) solid var(--ui-border-strong);
-  }
-  .a2ui-scene-wrap svg { width: 100%; height: auto; display: block; }
-  .a2ui-controls {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
-    padding: 11px 12px; border-radius: var(--ui-radius-subcard);
-    background: var(--ui-well); border: var(--ui-border-w) solid var(--ui-border);
-  }
-  .a2ui-ctrl-group { display: grid; gap: 7px; min-width: 0; }
-  .a2ui-ctrl-label {
-    font-family: var(--ui-mono); font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.04em; color: var(--ui-muted);
-  }
-  .a2ui-toggle-row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-  .a2ui-toggle-btn {
-    min-height: 36px; padding: 6px 12px; border-radius: var(--ui-radius-control);
-    border: var(--ui-border-w) solid var(--ui-border-strong);
-    background: var(--ui-surface-2); color: var(--ui-ink-2);
-    font-size: 12.5px; font-weight: 560; cursor: pointer;
-    white-space: normal; text-align: left; line-height: 1.25;
-    transition: background var(--ui-dur-fast) var(--ui-ease), border-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
-  }
-  .a2ui-toggle-btn:hover { background: var(--ui-surface-hover); border-color: var(--ui-border-hover); color: var(--ui-ink); }
-  .a2ui-toggle-btn.is-active {
-    background: var(--ui-accent); color: var(--ui-accent-ink);
-    border-color: transparent; font-weight: 650;
-  }
-  .a2ui-slider-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  }
-  .a2ui-slider-val {
-    font-family: var(--ui-mono); font-size: 11.5px; font-weight: 650;
-    color: var(--ui-ink); padding: 2px 8px; border-radius: var(--ui-radius-badge);
-    background: var(--ui-surface-2); border: var(--ui-border-w) solid var(--ui-border-strong);
-  }
-  .a2ui-slider {
-    width: 100%; min-height: 32px; accent-color: var(--ui-accent); cursor: pointer;
-  }
-  .a2ui-metrics {
-    display: flex; flex-wrap: wrap; gap: 8px; min-width: 0;
-  }
-  .a2ui-metric {
-    flex: 1 1 135px; min-width: 0; display: grid; gap: 2px;
-    padding: 8px 11px; border-radius: var(--ui-radius-subcard);
-    border: var(--ui-border-w) solid var(--ui-border); background: var(--ui-well);
-  }
-  .a2ui-metric-label {
-    font-family: var(--ui-mono); font-size: 10px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.04em; color: var(--ui-muted);
-  }
-  .a2ui-metric-val {
-    font-family: var(--ui-mono); font-size: 13px; font-weight: 700;
-    color: var(--ui-ink); overflow-wrap: anywhere;
-  }
-  .a2ui-metric.tone-blue { background: #0e1622; border-color: rgba(96, 165, 250, 0.48); }
-  .a2ui-metric.tone-blue .a2ui-metric-val { color: #93c5fd; }
-  .a2ui-metric.tone-green { background: #0c1913; border-color: rgba(74, 222, 128, 0.45); }
-  .a2ui-metric.tone-green .a2ui-metric-val { color: #86efac; }
-  .a2ui-metric.tone-amber { background: #19150b; border-color: rgba(251, 191, 36, 0.46); }
-  .a2ui-metric.tone-amber .a2ui-metric-val { color: #fcd34d; }
-  .a2ui-metric.tone-red { background: #1b1010; border-color: rgba(248, 113, 113, 0.48); }
-  .a2ui-metric.tone-red .a2ui-metric-val { color: #fca5a5; }
-  .a2ui-steps {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-  }
-  .a2ui-step-card {
-    display: flex; align-items: flex-start; gap: 9px; min-width: 0;
-    padding: 10px 11px; border-radius: var(--ui-radius-subcard);
-    background: var(--ui-well); border: var(--ui-border-w) solid var(--ui-border);
-  }
-  .a2ui-step-num {
-    flex: 0 0 auto; width: 22px; height: 22px; border-radius: var(--ui-radius-round);
-    display: inline-flex; align-items: center; justify-content: center;
-    background: var(--ui-surface-2); border: var(--ui-border-w) solid var(--ui-border-strong);
-    font-family: var(--ui-mono); font-size: 11px; font-weight: 700; color: var(--ui-ink);
-  }
-  .a2ui-step-body { display: grid; gap: 2px; min-width: 0; }
-  .a2ui-step-title { font-size: 12.5px; font-weight: 650; color: var(--ui-ink); line-height: 1.3; }
-  .a2ui-step-text { font-size: 12px; color: var(--ui-ink-2); line-height: 1.45; overflow-wrap: anywhere; }
-  .a2ui-aha {
-    display: grid; gap: 3px; padding: 10px 12px; border-radius: var(--ui-radius-subcard);
-    background: linear-gradient(180deg, var(--ui-surface-2) 0%, var(--ui-well) 100%);
-    border: var(--ui-border-w) solid var(--ui-border-strong);
-    border-left: 3px solid var(--ui-accent);
-  }
-  .a2ui-aha-label {
-    font-family: var(--ui-mono); font-size: 10px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.05em; color: var(--ui-muted);
-  }
-  .a2ui-aha-text { font-size: 13px; color: var(--ui-ink); line-height: 1.5; }
-  details.a2ui-json-fold {
-    background: var(--ui-well); border: var(--ui-border-w) solid var(--ui-border);
-    border-radius: var(--ui-radius-subcard); overflow: hidden;
-  }
-  details.a2ui-json-fold > summary {
-    list-style: none; cursor: pointer; padding: 9px 12px;
-    font-family: var(--ui-mono); font-size: 11.5px; font-weight: 600;
-    color: var(--ui-muted); display: flex; justify-content: space-between; align-items: center;
-  }
-  details.a2ui-json-fold > summary::-webkit-details-marker { display: none; }
-  details.a2ui-json-fold > summary:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
-  .a2ui-json-pre {
-    margin: 0; padding: 10px 12px; max-height: 260px; overflow: auto;
-    border-top: var(--ui-border-w) solid var(--ui-border);
-    background: var(--ui-bg); color: var(--ui-ink-2);
-    font-family: var(--ui-mono); font-size: 11px; line-height: 1.45;
-    white-space: pre-wrap; word-break: break-word;
-  }
-  .a2ui-fallback { font-size: 13px; color: var(--ui-muted); line-height: 1.5; }
-
-  /* Optional Technical Whiteboard Diagram (Archify Fold) */
-  .rich-visual-card {
-    background: var(--ui-well); border: var(--ui-border-w) solid var(--ui-border-strong);
-    border-radius: var(--ui-radius-card); overflow: hidden; margin-bottom: 12px;
-  }
-  details.deep-visual-fold .rv-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 9px 12px; background: var(--ui-surface);
-    border-top: var(--ui-border-w) solid var(--ui-border);
-    border-bottom: var(--ui-border-w) solid var(--ui-border);
-  }
-  .rv-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .rv-badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-  .rv-title { font-size: 13px; font-weight: 600; color: var(--ui-ink); }
-  .rv-frame {
-    width: 100%; height: 560px; border: 0; display: block; background: #050506;
-  }
-  .rv-frame.is-archify { height: 560px; }
-  #visualFullDialog {
-    width: min(1320px, calc(100vw - 24px)); height: 90dvh; max-height: 90dvh;
-  }
-  #visualFullDialog[open] { display: flex; flex-direction: column; }
-  #visualFullFrame { width: 100%; flex: 1; border: 0; background: #050506; display: block; }
-  #visualFullSvgWrap {
-    flex: 1; min-height: 0; overflow: auto; padding: 18px;
-    background: #09090d; display: flex; align-items: center; justify-content: center;
-  }
-  #visualFullSvgWrap svg { width: 100%; max-width: 1220px; height: auto; display: block; }
-  @media (max-width: 768px) {
-    .a2ui-surface { padding: 12px; gap: 11px; }
-    .a2ui-steps { grid-template-columns: minmax(0, 1fr); }
-    .a2ui-toggle-btn { min-height: var(--ui-h-touch); flex: 1 1 auto; text-align: center; justify-content: center; }
-    .a2ui-fullscreen-btn { min-height: 36px; }
-    .a2ui-metric { flex: 1 1 calc(50% - 4px); }
-    .rv-frame { height: 420px; }
-    .rv-frame.is-archify { height: 380px; }
-    #visualFullDialog { width: 100vw; height: 94dvh; max-height: 94dvh; }
-    #visualFullSvgWrap { padding: 10px; }
+  .sim-missions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sim-drag { cursor: grab; touch-action: none; }
+  .sim-drag:focus-visible, .sim-clickable:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  @media (max-width: 640px) {
+    .sim-shell.is-lab .sim-stage { overflow-x: auto; justify-content: flex-start; }
+    .sim-shell.is-lab .sim-stage svg { width: auto; min-width: 600px; max-width: none; }
   }
 
   /* Inline / Docked / Fullscreen Coding Lab Card */
@@ -1436,10 +1219,6 @@
     margin: 0 0 14px; font-size: 14.5px; line-height: 1.65; color: var(--ui-ink-2);
     padding: 12px 14px; border-radius: var(--ui-radius-subcard); background: var(--ui-well);
     border: var(--ui-border-w) solid var(--ui-border); border-left: 2.5px solid var(--ui-ink);
-  }
-  .dd-visual-box {
-    border: var(--ui-border-w) solid var(--ui-border-strong); border-radius: var(--ui-radius-card);
-    background: var(--ui-well); padding: 12px;
   }
   .dd-md { font-size: 14.5px; line-height: 1.72; color: var(--ui-ink-2); }
   .dd-md h2, .dd-md h3 { color: var(--ui-ink); margin: 16px 0 8px; font-size: 15.5px; }
@@ -1664,7 +1443,7 @@
 </head>
 <body>
 
-<noscript><div style="padding:24px;max-width:720px;margin:40px auto;font-family:sans-serif;color:#f4f4f6;"><h1>Next Chapter Academy</h1><p>Free open-source interactive handbook for AI Engineers (28 chapters, 90 deep dives, 12 coding labs) and Robotics / Physical AI Engineers (68 lessons, 68 live circuit/PCB/robotics simulators, 96 deep dives, 18 coding labs). Enable JavaScript to use the interactive simulators and coding labs.</p></div></noscript>
+<noscript><div style="padding:24px;max-width:720px;margin:40px auto;font-family:sans-serif;color:#f4f4f6;"><h1>Next Chapter Academy</h1><p>Free open-source interactive handbook for AI Engineers (28 chapters, 48 interactive simulators, 90 deep dives, 12 coding labs) and Robotics / Physical AI Engineers (68 lessons, 70 interactive simulators, 96 deep dives, 18 coding labs). Enable JavaScript to use the interactive simulators and coding labs.</p></div></noscript>
 
 <div id="appView">
   <header class="topbar">
@@ -1869,33 +1648,14 @@
   <div class="dlg-body" id="deepDiveBody"></div>
 </dialog>
 
-<!-- Full-Screen Visual Diagram Modal (supports live A2UI SVG & Archify iframe) -->
-<dialog id="visualFullDialog" closedby="any" aria-labelledby="visualFullTitle">
-  <div class="dlg-head">
-    <h1 id="visualFullTitle">Interactive Visual</h1>
-    <form method="dialog"><button type="submit" class="btn" style="min-height:30px;padding:0 10px;">Close</button></form>
-  </div>
-  <div id="visualFullSvgWrap" class="hidden"></div>
-  <iframe id="visualFullFrame" sandbox="allow-scripts allow-same-origin" title="Full-Screen Interactive Visual"></iframe>
-</dialog>
 
-<script src="/assets/visual_packs/pack_ch01_ch07.js"></script>
-<script src="/assets/visual_packs/pack_ch08_ch14.js"></script>
-<script src="/assets/visual_packs/pack_ch15_ch21.js"></script>
-<script src="/assets/visual_packs/pack_ch22_ch28.js"></script>
-<script src="/assets/visual_packs/deep_dives_llm.js"></script>
-<script src="/assets/visual_packs/deep_dives_rag.js"></script>
-<script src="/assets/visual_packs/deep_dives_agents_evals.js"></script>
-<script src="/assets/visual_packs/deep_dives_perf_systems.js"></script>
-<script src="/assets/visual_packs/ai_schematics_pack.js"></script>
-<script src="/assets/static_runtime.js"></script>
-<script src="/assets/coach_visuals.js"></script>
+<script src="/assets/static_runtime.js?v=2"></script>
+<script src="/assets/sims/engine.js?v=3"></script>
 <script>
 const STATE = {
   courseId: "ai-engineer",
   courses: [],
-  roboticsPacksLoaded: false,
-  roboticsPacksPromise: null,
+  simPackPromises: {},
   view: "landing",
   toc: null,
   roadmapFilter: "all",
@@ -1936,22 +1696,10 @@ const STATE = {
   elSelectedText: "",
 };
 
-const ROBOTICS_VISUAL_PACKS = [
-  "robotics_pack_ch01_ch04.js",
-  "robotics_pack_ch05_ch08.js",
-  "robotics_pack_ch09_ch12.js",
-  "robotics_schematics_ch01_ch04.js",
-  "robotics_schematics_ch05_ch08.js",
-  "robotics_schematics_ch09_ch12.js",
-  "robotics_sim_engine.js",
-  "robotics_sim_ch01_ch04.js",
-  "robotics_sim_ch05_ch08.js",
-  "robotics_sim_ch09_ch12.js",
-  "robotics_dd_01.js",
-  "robotics_dd_02.js",
-  "robotics_dd_03.js",
-  "robotics_dd_04.js",
-];
+const SIM_PACKS = {
+  "ai-engineer": ["ai_ch01_ch07.js", "ai_ch08_ch18.js", "ai_ch19_ch28.js"],
+  robotics: ["robotics_ch01_ch04.js", "robotics_ch05_ch08.js", "robotics_ch09_ch12.js"],
+};
 
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1991,7 +1739,7 @@ function getLessonCodeOrNum(ch) {
   if (isRobotics()) return ch.lesson_code || String(ch.chapter_num || "");
   return String(ch.chapter_num || "");
 }
-function loadScriptOnce(src) {
+function loadScriptOnce(src, retry = true) {
   return new Promise((resolve) => {
     if (document.querySelector(`script[data-lazy-pack="${src}"]`)) {
       resolve(true);
@@ -2002,21 +1750,22 @@ function loadScriptOnce(src) {
     s.async = false;
     s.dataset.lazyPack = src;
     s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
+    s.onerror = () => {
+      s.remove();
+      resolve(retry ? loadScriptOnce(src, false) : false);
+    };
     document.head.appendChild(s);
   });
 }
-function ensureCourseVisualPacks(courseId) {
-  if (courseId !== "robotics") return Promise.resolve(true);
-  if (STATE.roboticsPacksLoaded) return Promise.resolve(true);
-  if (STATE.roboticsPacksPromise) return STATE.roboticsPacksPromise;
-  STATE.roboticsPacksPromise = Promise.all(
-    ROBOTICS_VISUAL_PACKS.map((f) => loadScriptOnce(`/assets/visual_packs/${f}`))
-  ).then(() => {
-    STATE.roboticsPacksLoaded = true;
-    return true;
-  });
-  return STATE.roboticsPacksPromise;
+function ensureCourseSimPacks(courseId) {
+  if (!STATE.simPackPromises[courseId]) {
+    STATE.simPackPromises[courseId] = Promise.all((SIM_PACKS[courseId] || []).map((f) => loadScriptOnce(`/assets/sims/${f}?v=3`)))
+      .then(results => {
+        if (results.includes(false)) delete STATE.simPackPromises[courseId];
+        return results;
+      });
+  }
+  return STATE.simPackPromises[courseId];
 }
 
 function updateCourseChrome() {
@@ -2168,9 +1917,6 @@ async function selectCourse(courseId, targetView = "roadmap", openSlug = null) {
   const nextCourse = courseId === "robotics" ? "robotics" : "ai-engineer";
   const changed = STATE.courseId !== nextCourse || !STATE.toc;
   STATE.courseId = nextCourse;
-  if (window.CoachVisuals && typeof window.CoachVisuals.setActiveCourse === "function") {
-    window.CoachVisuals.setActiveCourse(STATE.courseId);
-  }
   if (changed) {
     STATE.toc = null;
     STATE.roadmapFilter = "all";
@@ -2198,7 +1944,7 @@ async function selectCourse(courseId, targetView = "roadmap", openSlug = null) {
   }
   updateCourseChrome();
   document.getElementById("roadmapRoot").innerHTML = `<div class="empty">Loading ${isRobotics() ? "Robotics & Physical AI" : "AI Engineer"} roadmap...</div>`;
-  await Promise.all([ensureCourseVisualPacks(STATE.courseId), refreshAllMeta()]);
+  await Promise.all([ensureCourseSimPacks(STATE.courseId), refreshAllMeta()]);
   updateCourseChrome();
 
   const savedSlug = readSavedChapterSlug(STATE.courseId);
@@ -2240,7 +1986,7 @@ async function switchView(view) {
     return;
   }
   if (!STATE.toc) {
-    await Promise.all([ensureCourseVisualPacks(STATE.courseId), refreshAllMeta()]);
+    await Promise.all([ensureCourseSimPacks(STATE.courseId), refreshAllMeta()]);
     updateCourseChrome();
   }
   if (view === "roadmap") {
@@ -2360,13 +2106,6 @@ function buildContextPayload(elIdOverride = "", modeOverride = "") {
   const mode = modeOverride || (selText ? "selected" : (STATE.elPinnedId && STATE.elPinnedId === elId ? "pinned" : (elId ? "hover" : "page")));
   const ddOpen = document.getElementById("deepDiveDialog")?.open;
   const ddSlug = ddOpen && STATE.ddCurrent ? STATE.ddCurrent.slug : "";
-  const legendItems = [];
-  if (block && block.querySelectorAll) {
-    block.querySelectorAll(".bp-legend-pill").forEach(p => {
-      const t = (p.textContent || "").trim();
-      if (t) legendItems.push(t);
-    });
-  }
   const params = new URLSearchParams();
   if (STATE.courseId) params.set("c", STATE.courseId);
   if (STATE.currentChapterSlug) params.set("s", STATE.currentChapterSlug);
@@ -2374,9 +2113,7 @@ function buildContextPayload(elIdOverride = "", modeOverride = "") {
   if (ddSlug) params.set("dd", ddSlug);
   const urlHash = "#" + params.toString();
 
-  const simState = (isRobotics() && window.NcaSimEngine && typeof window.NcaSimEngine.getLiveState === "function")
-    ? window.NcaSimEngine.getLiveState()
-    : null;
+  const simState = window.NcaSimEngine.getLiveState();
 
   return {
     course_id: STATE.courseId,
@@ -2389,7 +2126,6 @@ function buildContextPayload(elIdOverride = "", modeOverride = "") {
     mode,
     selected_text: selText,
     block_excerpt: excerpt,
-    schematic_legend: legendItems,
     deep_dive_slug: ddSlug,
     sim_state: simState,
     url_hash: urlHash,
@@ -2411,7 +2147,6 @@ function formatContextForAI(ctx) {
     if (s.summary) lines.push(`Simulator State: ${s.summary}`);
   }
   if (ctx.selected_text) lines.push(`Selected Text: "${ctx.selected_text}"`);
-  if (ctx.schematic_legend && ctx.schematic_legend.length) lines.push(`Legend: ${ctx.schematic_legend.join(" | ")}`);
   if (ctx.block_excerpt) lines.push(`Context: ${ctx.block_excerpt}`);
   return lines.join("\n");
 }
@@ -2455,7 +2190,7 @@ function updateElHud() {
   document.getElementById("elHudId").textContent = ctx.element_id || "(selection)";
   document.getElementById("elHudLabel").textContent = [ctx.course_id === "robotics" ? "Robotics" : "AI Engineer", ctx.lesson_ref, ctx.element_label].filter(Boolean).join(" · ");
   const qEl = document.getElementById("elHudQuote");
-  const preview = ctx.selected_text ? `"${ctx.selected_text.slice(0, 140)}"` : (ctx.schematic_legend.length ? ctx.schematic_legend.slice(0, 3).join(" · ") : "");
+  const preview = ctx.selected_text ? `"${ctx.selected_text.slice(0, 140)}"` : "";
   if (preview) { qEl.textContent = preview; qEl.classList.remove("hidden"); }
   else { qEl.textContent = ""; qEl.classList.add("hidden"); }
   const pinBtn = document.getElementById("elHudPinBtn");
@@ -2580,13 +2315,13 @@ function openJargonDialog(term) {
     openDeepDive(term, false);
     return;
   }
-  const hasFlagship = Boolean(g.has_deep_dive_visual || g.deep_dive_tier === "flagship");
+  const hasFlagship = Boolean(g.deep_dive_tier === "flagship");
   const isStudied = Boolean(g.studied);
   const ddTarget = g.deep_dive_slug || g.term;
   document.getElementById("jargonTitle").textContent = g.term;
   document.getElementById("jargonBody").innerHTML = `
     <div class="jargon-meta-row">
-      ${hasFlagship ? `<span class="pill pill-accent">Interactive Visual</span>` : `<span class="pill">Deep Dive Guide</span>`}
+      ${hasFlagship ? `<span class="pill pill-accent">Flagship</span>` : `<span class="pill">Deep Dive Guide</span>`}
       ${isStudied ? `<span class="pill pill-ok">Studied</span>` : ""}
     </div>
     <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:var(--ui-ink);">${fmtInline(g.plain_definition)}</p>
@@ -2669,13 +2404,13 @@ async function openDeepDive(slugOrTerm, isBack = false) {
   body.innerHTML = `
     ${d.summary ? elWrap(`${ddPrefix}:summary`, "Summary", `<div class="dd-summary">${inlineCode(d.summary)}</div>`) : ""}
 
-    ${elWrap(`${ddPrefix}:visual`, "Interactive Visual Mechanic", `
+    ${elWrap(`${ddPrefix}:visual`, "Interactive Simulator", `
     <div class="dd-section">
       <div class="dd-sec-title">
-        <span>1. Interactive Visual Mechanic</span>
-        ${d.tier === "flagship" ? `<span class="pill pill-accent">Flagship</span>` : `<span class="pill">${isRobotics() ? "Lesson Visual" : "Chapter Visual"}</span>`}
+        <span>1. Interactive Simulator</span>
+        ${d.tier === "flagship" ? `<span class="pill pill-accent">Flagship</span>` : ""}
       </div>
-      <div class="dd-visual-box" id="ddVisualBox"></div>
+      <div id="ddVisualBox"></div>
     </div>`)}
 
     ${elWrap(`${ddPrefix}:mechanics`, "How It Actually Works", `
@@ -2721,14 +2456,7 @@ async function openDeepDive(slugOrTerm, isBack = false) {
   `;
   body.scrollTop = 0;
 
-  const visBox = document.getElementById("ddVisualBox");
-  if (visBox && window.CoachVisuals && typeof window.CoachVisuals.mountDeepDiveVisual === "function") {
-    window.CoachVisuals.mountDeepDiveVisual(visBox, d.visual_key || "", d.chapter_slug || "", {
-      onFullScreen: (title, svgMarkup) => openVisualFullScreenSvg(title, svgMarkup),
-    });
-  } else if (visBox) {
-    visBox.innerHTML = `<div class="empty">Visual module loading...</div>`;
-  }
+  STATE.ddSim = mountSim(document.getElementById("ddVisualBox"), d.sim, (d.sim_wins || []).slice());
 
   body.querySelectorAll(".jargon").forEach(el => {
     el.addEventListener("click", () => openDeepDive(el.dataset.term, false));
@@ -2747,60 +2475,24 @@ async function openDeepDive(slugOrTerm, isBack = false) {
   }
 }
 
-/* ---------------- VISUAL BLUEPRINTS & SIMULATORS (IN coach_visuals.js) ---------------- */
-const ARCHIFY_SLUGS = new Set([
-  "ch04_chunking_ingestion",
-  "ch05_embeddings_ann_hnsw",
-  "ch07_multitenant_acl_rewriting",
-  "ch08_structured_outputs",
-  "ch09_react_vs_graphs",
-  "ch10_mcp_security",
-  "ch12_evals_golden_retrieval",
-  "ch14_guardrails_injection_pii",
-  "ch15_latency_streaming",
-  "ch23_node_event_loop",
-]);
-
-function openVisualFullScreenSvg(title, svgMarkup) {
-  const dlg = document.getElementById("visualFullDialog");
-  const ttl = document.getElementById("visualFullTitle");
-  const frame = document.getElementById("visualFullFrame");
-  const svgWrap = document.getElementById("visualFullSvgWrap");
-  if (!dlg || !ttl || !svgWrap) return;
-  ttl.textContent = title || "Interactive Visual";
-  if (frame) {
-    frame.classList.add("hidden");
-    frame.removeAttribute("src");
-  }
-  svgWrap.innerHTML = svgMarkup || "";
-  svgWrap.classList.remove("hidden");
-  if (!dlg.open) dlg.showModal();
-}
-window.openVisualFullScreenSvg = openVisualFullScreenSvg;
-
-function openVisualFullScreenIframe(title, url) {
-  const dlg = document.getElementById("visualFullDialog");
-  const ttl = document.getElementById("visualFullTitle");
-  const frame = document.getElementById("visualFullFrame");
-  const svgWrap = document.getElementById("visualFullSvgWrap");
-  if (!dlg || !ttl || !frame) return;
-  ttl.textContent = title || "Technical Whiteboard Diagram";
-  if (svgWrap) {
-    svgWrap.classList.add("hidden");
-    svgWrap.innerHTML = "";
-  }
-  frame.classList.remove("hidden");
-  frame.src = url;
-  if (!dlg.open) dlg.showModal();
+/* ---------------- INTERACTIVE SIMULATORS (assets/sims) ---------------- */
+function mountSim(container, key, wins) {
+  return window.NcaSimEngine.mount(container, key, {
+    wins,
+    onStateChange: () => updateElHud(),
+    onWin: (slug, list) => api(`${apiBase()}/book/sims/${encodeURIComponent(slug)}/wins`, { method: "POST", body: JSON.stringify({ wins: list }) }),
+  });
 }
 
-function mountVisualWidget(container, slug, kind, cfg) {
-  if (window.CoachVisuals && typeof window.CoachVisuals.mountStep2Simulator === "function") {
-    window.CoachVisuals.mountStep2Simulator(container, slug, kind, {
-      ...(cfg || {}),
-      onFullScreen: (title, svgMarkup) => openVisualFullScreenSvg(title, svgMarkup),
-    });
-  }
+function simMissionStats(keys, wins) {
+  let total = 0, won = 0;
+  (keys || []).forEach((k) => {
+    const p = window.NcaSimEngine.getPreset(k);
+    if (!p) return;
+    total += window.NcaSimEngine.missionsOf(p).length;
+    won += ((wins || {})[k] || []).length;
+  });
+  return { total, won };
 }
 
 /* ---------------- DATA LOADERS ---------------- */
@@ -2812,7 +2504,7 @@ function allChapters() {
 function getRecommendedChapter() {
   const chs = allChapters();
   if (!chs.length) return null;
-  return chs.find(c => c.status === "reading") || chs.find(c => c.status === "unread") || chs[chs.length - 1];
+  return chs.find(c => c.status === "reading") || chs.find(c => c.status !== "completed") || chs[chs.length - 1];
 }
 
 async function refreshAllMeta() {
@@ -2934,8 +2626,8 @@ function renderRoadmap() {
           ${visible.map(c => {
             const isNext = rec && c.chapter_slug === rec.chapter_slug;
             const labTag = c.lab_id ? `<span class="pill ${c.lab_best_pass_rate >= 100 ? "pill-ok" : "pill-accent"}">LAB ${c.lab_best_pass_rate >= 100 ? "PASS" : (c.lab_best_pass_rate || 0) + "%"}</span>` : "";
-            const hasA2ui = Boolean(window.CoachVisuals && typeof window.CoachVisuals.getPack === "function" && window.CoachVisuals.getPack(c.chapter_slug));
-            const visTag = `${hasA2ui ? `<span class="pill">A2UI</span>` : ""}${!rob && ARCHIFY_SLUGS.has(c.chapter_slug) ? `<span class="pill">ARCH</span>` : ""}`;
+            const ms = simMissionStats(c.sims, c.sim_wins);
+            const visTag = ms.total ? `<span class="pill ${ms.won >= ms.total ? "pill-ok" : ""}">SIM ${ms.won}/${ms.total}</span>` : "";
             const stepTagText = rob
               ? `Lesson ${esc(c.lesson_code || String(c.chapter_num))}`
               : `Step ${String(c.chapter_num).padStart(2, "0")}`;
@@ -3252,7 +2944,7 @@ async function openChapter(slug, scrollToId = null) {
     window.NcaSimEngine.destroyActive();
   }
   stashLabCard();
-  await ensureCourseVisualPacks(STATE.courseId);
+  await ensureCourseSimPacks(STATE.courseId);
   const res = await api(`${apiBase()}/book/chapters/${encodeURIComponent(slug)}`);
   if (!res.ok) return;
   STATE.currentChapterSlug = slug;
@@ -3303,8 +2995,6 @@ function renderChapter() {
   const isDone = prog.status === "completed";
   const hasLab = Boolean(d.lab);
   const root = document.getElementById("chapterRoot");
-  const labInfo = hasLab ? STATE.labs.find(l => l.lab_id === d.lab.lab_id) : null;
-  const hasDeepVisual = Boolean(!rob && labInfo && labInfo.has_visual);
 
   const acceptanceTests = Array.isArray(ch.acceptance_tests) ? ch.acceptance_tests : [];
   const portfolioItems = Array.isArray(ch.portfolio_items) ? ch.portfolio_items : [];
@@ -3351,7 +3041,7 @@ function renderChapter() {
 
     <div class="step-rail" aria-label="Lesson steps">
       <button type="button" class="step-chip" data-jump="step-concept">1. Concept</button>
-      <button type="button" class="step-chip" data-jump="step-visual">2. Visual</button>
+      <button type="button" class="step-chip" data-jump="step-visual">2. Simulator</button>
       ${hasLab ? `<button type="button" class="step-chip ${STATE.currentLabBestPassRate >= 100 ? "done" : ""}" id="labStepChip" data-jump="step-lab">${stepLabNum}. Code Lab</button>` : ""}
       ${hasGate ? `<button type="button" class="step-chip ${acceptanceTests.length > 0 && accDoneSet.size >= acceptanceTests.length ? "done" : ""}" id="gateStepChip" data-jump="step-gate">${stepGateNum}. Checks (${accDoneSet.size}/${acceptanceTests.length})</button>` : ""}
       <button type="button" class="step-chip" data-jump="step-quiz">${stepQuizNum}. Quiz (${d.quizzes.length})</button>
@@ -3381,7 +3071,6 @@ function renderChapter() {
     <section class="step-section" id="step-concept">
       <div class="step-heading"><h2><span class="step-num">Step 1</span>Plain Analogy &amp; Core Concept</h2></div>
       ${ch.analogy_body ? elWrap(`${elP}:analogy`, `Everyday Analogy: ${ch.analogy_title || ""}`, `<div class="callout-card callout-analogy"><div class="callout-label">Everyday Analogy · ${esc(ch.analogy_title)}</div><div>${fmtInline(ch.analogy_body)}</div></div>`) : ""}
-      ${elWrap(`${elP}:schematic`, "Technical Schematic & Circuit Diagram", `<div id="step1BlueprintSlot"></div>`)}
       <div class="md" id="chapterBodyMd">${renderMarkdown(ch.body_markdown, (STATE.allGlossary && STATE.allGlossary.length) ? STATE.allGlossary : d.glossary, "", `${elP}:body`, "Concept")}</div>
       ${ch.production_failure ? elWrap(`${elP}:failure`, "What Breaks at 2 AM in Production", `<div class="callout-card callout-fire"><div class="callout-label">What Breaks at 2 AM in Production</div><div>${fmtInline(ch.production_failure)}</div></div>`) : ""}
       ${ch.worked_example ? elWrap(`${elP}:worked`, "Worked Numerical Example", `<div class="callout-card callout-math"><div class="callout-label">Worked Numerical Example</div><div>${fmtInline(ch.worked_example)}</div></div>`) : ""}
@@ -3391,34 +3080,13 @@ function renderChapter() {
     </section>
 
     <!-- STEP 2: VISUAL -->
-    ${elWrap(`${elP}:visual`, rob ? "Interactive Lab Simulator & Visual Story" : "Interactive Visual Story", `
+    ${elWrap(`${elP}:visual`, "Interactive Simulator", `
     <section class="step-section" id="step-visual">
-      <div class="step-heading"><h2><span class="step-num">Step 2</span>${rob ? "Interactive Lab Simulator &amp; Visual Story" : "Interactive Visual Story"}</h2></div>
-      ${rob ? `
-        <div class="sim-mode-tabs hidden" id="simModeTabs" role="tablist" aria-label="Visual learning mode">
-          <button type="button" class="sim-mode-tab is-active" id="simTabBtn" role="tab" aria-selected="true" data-mode="sim">Interactive Lab Simulator</button>
-          <button type="button" class="sim-mode-tab" id="analogyTabBtn" role="tab" aria-selected="false" data-mode="analogy">Everyday Analogy Story</button>
-        </div>
-        <div id="chapterSimBox" class="hidden"></div>
-      ` : ""}
-      <div class="visual-box" id="chapterVisualBox"></div>
-      ${!rob && d.rich_visual && d.rich_visual.kind === "archify" ? `
-        <details class="deep-visual-fold" id="archifyFold">
-          <summary><span>Optional: Open Technical Whiteboard Diagram (Archify)</span><span class="fold-chev">&gt;</span></summary>
-          <div class="rv-head">
-            <div class="rv-title-wrap">
-              <span class="rv-badge">${esc(d.rich_visual.badge)}</span>
-              <span class="rv-title">${esc(d.rich_visual.title)}</span>
-            </div>
-            <button type="button" id="openRichVisualFullBtn" class="btn">Full Screen</button>
-          </div>
-          <iframe class="rv-frame is-archify" id="richVisualFrame" sandbox="allow-scripts allow-same-origin" loading="lazy" title="${esc(d.rich_visual.title)}"></iframe>
-        </details>` : ""}
-      ${hasDeepVisual ? `
-        <details class="deep-visual-fold" id="deepVisualFold">
-          <summary><span>Open Deep-Dive Visual Simulator (Asyncio, Token Bucket &amp; SSE)</span><span class="fold-chev">&gt;</span></summary>
-          <iframe id="deepVisualFrame" sandbox="allow-scripts" title="Deep Dive Visual Guide"></iframe>
-        </details>` : ""}
+      <div class="step-heading"><h2><span class="step-num">Step 2</span>Interactive Simulator</h2></div>
+      <div class="sim-mode-tabs ${ch.sims.length > 1 ? "" : "hidden"}" id="simTabs" role="tablist" aria-label="Simulators for this lesson">
+        ${ch.sims.map((k) => `<button type="button" class="sim-mode-tab" role="tab" data-sim="${esc(k)}">${esc((window.NcaSimEngine.getPreset(k) || {}).title || k)}</button>`).join("")}
+      </div>
+      <div id="chapterSimBox"></div>
     </section>`)}
 
     <!-- STEP 3: GUIDED INLINE CODE LAB (ONLY WHEN THIS LESSON HAS ONE) -->
@@ -3533,93 +3201,21 @@ function renderChapter() {
     </div>
   `;
 
-  const bpSlot = document.getElementById("step1BlueprintSlot");
-  if (bpSlot && window.CoachVisuals && typeof window.CoachVisuals.renderStep1Blueprint === "function") {
-    bpSlot.innerHTML = window.CoachVisuals.renderStep1Blueprint(ch.chapter_slug, ch);
-    bpSlot.querySelectorAll(".bp-full-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const svgWrap = bpSlot.querySelector(".bp-sch-svg");
-        if (svgWrap) openVisualFullScreenSvg(btn.dataset.schTitle || ch.title, svgWrap.innerHTML);
-      });
-    });
-  }
-  const visualBoxEl = document.getElementById("chapterVisualBox");
   const simBoxEl = document.getElementById("chapterSimBox");
-  const simTabsEl = document.getElementById("simModeTabs");
-  const hasRobSim = Boolean(
-    rob &&
-    simBoxEl &&
-    simTabsEl &&
-    window.NcaSimEngine &&
-    typeof window.NcaSimEngine.getPreset === "function" &&
-    window.NcaSimEngine.getPreset(ch.chapter_slug)
-  );
-  if (hasRobSim) {
-    let analogyMounted = false;
-    const setVisualMode = (mode) => {
-      const isSim = mode === "sim";
-      const simBtn = document.getElementById("simTabBtn");
-      const anBtn = document.getElementById("analogyTabBtn");
-      if (simBtn) {
-        simBtn.classList.toggle("is-active", isSim);
-        simBtn.setAttribute("aria-selected", isSim ? "true" : "false");
-      }
-      if (anBtn) {
-        anBtn.classList.toggle("is-active", !isSim);
-        anBtn.setAttribute("aria-selected", !isSim ? "true" : "false");
-      }
-      simBoxEl.classList.toggle("hidden", !isSim);
-      visualBoxEl.classList.toggle("hidden", isSim);
-      if (isSim) {
-        window.NcaSimEngine.mount(simBoxEl, ch.chapter_slug, {
-          onStateChange: () => {
-            if (typeof updateElHud === "function") updateElHud();
-          },
-        });
-      } else {
-        window.NcaSimEngine.destroyActive();
-        if (!analogyMounted) {
-          mountVisualWidget(visualBoxEl, ch.chapter_slug, ch.visual_kind, ch.visual_config || {});
-          analogyMounted = true;
-        }
-        if (typeof updateElHud === "function") updateElHud();
-      }
-    };
-    simTabsEl.classList.remove("hidden");
-    const simTabBtn = document.getElementById("simTabBtn");
-    const analogyTabBtn = document.getElementById("analogyTabBtn");
-    if (simTabBtn) simTabBtn.onclick = () => setVisualMode("sim");
-    if (analogyTabBtn) analogyTabBtn.onclick = () => setVisualMode("analogy");
-    setVisualMode("sim");
-  } else {
-    mountVisualWidget(visualBoxEl, ch.chapter_slug, ch.visual_kind, ch.visual_config || {});
-  }
-  const archifyFold = document.getElementById("archifyFold");
-  const richFrame = document.getElementById("richVisualFrame");
-  if (archifyFold && richFrame && d.rich_visual && d.rich_visual.kind === "archify") {
-    archifyFold.addEventListener("toggle", () => {
-      if (archifyFold.open && !richFrame.getAttribute("src")) {
-        richFrame.src = d.rich_visual.url;
-      }
+  const simWins = { ...(d.sim_wins || {}) };
+  const simTabs = [...document.querySelectorAll("#simTabs [data-sim]")];
+  const showSim = (key) => {
+    simTabs.forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.sim === key);
+      b.setAttribute("aria-selected", b.dataset.sim === key ? "true" : "false");
     });
-  }
-  const fullVisBtn = document.getElementById("openRichVisualFullBtn");
-  if (fullVisBtn && d.rich_visual && d.rich_visual.kind === "archify") {
-    fullVisBtn.onclick = () => {
-      openVisualFullScreenIframe(d.rich_visual.title, d.rich_visual.url);
-    };
-  }
+    simWins[key] = simWins[key] || [];
+    window.NcaSimEngine.destroyActive();
+    mountSim(simBoxEl, key, simWins[key]);
+  };
+  simTabs.forEach((b) => { b.onclick = () => showSim(b.dataset.sim); });
+  showSim(ch.sims[0]);
   renderChapterRecall();
-
-  const dvFold = document.getElementById("deepVisualFold");
-  if (dvFold && hasDeepVisual) {
-    dvFold.addEventListener("toggle", () => {
-      const f = document.getElementById("deepVisualFrame");
-      if (dvFold.open && !f.getAttribute("src")) {
-        f.src = d.lab.visual_url || `/assets/visuals/sprint1-async-streaming-guide.html`;
-      }
-    });
-  }
 
   // Acceptance-Test & Portfolio Evidence Gate Auto-Save
   const collectChecksPayload = () => {
@@ -4007,7 +3603,7 @@ async function resetLab() {
 /* ---------------- EXPLORE DIALOG (CHAPTERS + GLOSSARY + LABS/RECALL) ---------------- */
 async function openExplore(tab = null) {
   if (!STATE.toc) {
-    await Promise.all([ensureCourseVisualPacks(STATE.courseId), refreshAllMeta()]);
+    await Promise.all([ensureCourseSimPacks(STATE.courseId), refreshAllMeta()]);
   }
   updateCourseChrome();
   if (tab) STATE.exploreTab = tab;
@@ -4052,7 +3648,7 @@ function renderExploreBody() {
     });
     const filters = [
       ["all", `All (${stats.total})`],
-      ["flagship", `${stats.flagship} Flagship Visuals`],
+      ["flagship", `${stats.flagship} Flagship`],
       ["studied", `Studied (${stats.studied})`],
       ["unstudied", `Unstudied (${Math.max(0, stats.total - stats.studied)})`],
     ];
@@ -4072,7 +3668,7 @@ function renderExploreBody() {
           <div style="font-size:12.5px;color:var(--ui-ink-2);line-height:1.45;">${fmtInline(item.summary)}</div>
           <div class="dd-card-meta">
             <span class="pill">${esc(item.category || "Core")}</span>
-            ${item.tier === "flagship" ? `<span class="pill pill-accent">Interactive Visual</span>` : `<span class="pill">${rob ? "Lesson Visual" : "Chapter Visual"}</span>`}
+            ${item.tier === "flagship" ? `<span class="pill pill-accent">Flagship</span>` : ""}
           </div>
         </button>`).join("") || `<div class="empty">No matching deep dives.</div>`}</div>`;
     body.querySelectorAll("[data-dd-filter]").forEach(btn => {
@@ -4124,9 +3720,6 @@ function renderExploreBody() {
 /* ---------------- BOOT & EVENTS ---------------- */
 async function bootApp() {
   showApp();
-  if (window.CoachVisuals && typeof window.CoachVisuals.setActiveCourse === "function") {
-    window.CoachVisuals.setActiveCourse(STATE.courseId);
-  }
   updateCourseChrome();
   await fetchCourses();
   renderLanding();
@@ -4382,21 +3975,12 @@ window.addEventListener("resize", () => {
   if (STATE.currentLabId) requestAnimationFrame(syncEditor);
 });
 
-const visualFullDlg = document.getElementById("visualFullDialog");
-if (visualFullDlg) {
-  visualFullDlg.addEventListener("close", () => {
-    const f = document.getElementById("visualFullFrame");
-    const s = document.getElementById("visualFullSvgWrap");
-    if (f) { f.removeAttribute("src"); f.classList.remove("hidden"); }
-    if (s) { s.innerHTML = ""; s.classList.add("hidden"); }
-  });
-}
-
 const deepDiveDlg = document.getElementById("deepDiveDialog");
 if (deepDiveDlg) {
   deepDiveDlg.addEventListener("close", () => {
     STATE.ddHistory = [];
     STATE.ddCurrent = null;
+    if (STATE.ddSim) { STATE.ddSim.destroy(); STATE.ddSim = null; }
   });
 }
 document.getElementById("ddBackBtn").addEventListener("click", () => {

@@ -28,7 +28,8 @@ def test_sliding_window_and_infinite_loop_guard():
     chunks = mod.sliding_window_chunks(text, chunk_words=4, overlap_words=1)
     assert chunks[0] == "w0 w1 w2 w3"
     assert chunks[1] == "w3 w4 w5 w6"
-    assert chunks[-1].endswith("w9")
+    assert chunks[2] == "w6 w7 w8 w9"
+    assert len(chunks) == 3, "Do not emit a tiny duplicate trailing chunk"
     assert mod.sliding_window_chunks("   ", 4, 1) == []
     with pytest.raises(ValueError):
         mod.sliding_window_chunks(text, chunk_words=4, overlap_words=4)
@@ -47,3 +48,4 @@ def test_build_and_expand_parents_deduped():
     hits = [idx["children"][0], idx["children"][1], idx["children"][-1], {"parent_id": "unknown"}]
     parents = mod.expand_to_parents(hits, idx, max_parents=2)
     assert [p["parent_id"] for p in parents] == ["p1", "p2"]
+    assert [p["parent_id"] for p in mod.expand_to_parents(hits, idx, max_parents=1)] == ["p1"]

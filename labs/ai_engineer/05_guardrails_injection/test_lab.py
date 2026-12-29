@@ -32,6 +32,12 @@ def test_redact_pii_reversible():
     assert "[EMAIL_1]" in clean
     assert "[SECRET_1]" in clean
     assert mapping["[EMAIL_1]"] == "alice@example.com"
+    assert "[PHONE_1]" in clean and "415-555-0199" in mapping["[PHONE_1]"]
+
+    two, mapping = mod.redact_pii("a@example.com b@example.com AKIAIOSFODNN7EXAMPLE")
+    assert "AKIAIOSFODNN7EXAMPLE" not in two
+    assert mapping["[EMAIL_1]"] == "a@example.com"
+    assert mapping["[EMAIL_2]"] == "b@example.com"
 
 
 def test_detect_prompt_injection():

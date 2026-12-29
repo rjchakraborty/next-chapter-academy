@@ -114,10 +114,12 @@ static void test_clear_and_null_safety(void) {
     RingBuffer rb = {0};
     uint8_t v = 0u;
     bool ok = rb_init(&rb, storage, 2u, RB_POLICY_DROP_NEW) &&
-              rb_push(&rb, 1u) && rb_push(&rb, 2u) && !rb_push(&rb, 3u);
+              rb_push(&rb, 1u) && rb_push(&rb, 2u) && !rb_push(&rb, 3u) &&
+              rb_pop(&rb, &v);
 
     rb_clear(&rb);
     ok = ok && rb_is_empty(&rb) && (rb.dropped_count == 1u) && !rb_peek(&rb, &v);
+    ok = ok && rb_push(&rb, 9u) && rb_pop(&rb, &v) && (v == 9u);
 
     rb_clear(NULL);
     ok = ok && rb_is_empty(NULL) && !rb_is_full(NULL) && (rb_count(NULL) == 0u) &&

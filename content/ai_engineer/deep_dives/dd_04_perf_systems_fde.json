@@ -7,7 +7,7 @@
       "tier": "flagship",
       "summary": "Time To First Token (TTFT) is the wall-clock delay from sending a user prompt until token number one arrives on screen. It bundles network round-trip, auth/routing, RAG retrieval, reranking, and LLM prefill compute before decoding even begins.",
       "how_it_works_md": "Every LLM request goes through two distinct phases on the GPU and in your backend pipeline before word one appears.\n\n1. Pre-model pipeline work: your API gateway parses the request, checks auth, embeds the user query, runs vector + BM25 search, applies ACL filters, and optionally calls a cross-encoder reranker. If you `await` those steps one after another, latencies stack linearly.\n2. LLM prefill phase: the model reads the entire input prompt (system rules + tools + retrieved chunks + chat history) in one parallel matrix pass to populate the KV cache for every layer. Prefill cost grows roughly linearly at short prompts and quadratically with attention as prompt length climbs into tens of thousands of tokens.\n3. First decode step + network flush: once the KV cache is warm, the model samples token 1 and flushes it through the server SSE buffer.\n\nBecause users perceive silence after 1 to 1.5 seconds as a broken app, cutting TTFT from 6.5s to 0.8s changes user retention far more than speeding up decode from 40 to 60 tokens/sec.",
-      "worked_example_md": "Suppose a support bot logs these span timestamps for one request:\n- `0.00s`: request enters FastAPI\n- `0.00s -> 1.10s`: query rewrite (sequential)\n- `1.10s -> 1.55s`: dense search + BM25 search run sequentially (450 ms)\n- `1.55s -> 2.45s`: cross-encoder reranker on 30 chunks (900 ms)\n- `2.45s -> 4.95s`: uncached 12,000-token prefill on frontier model (2,500 ms)\n- `4.95s`: first SSE token lands -> TTFT = 4,950 ms\n\nFix with three targeted changes:\n```python\n# Run independent lookups concurrently instead of in a waterfall\ndense_hits, bm25_hits, user_acl = await asyncio.gather(\n    vector_search(query_vec, top_k=20),\n    keyword_search(query_text, top_k=20),\n    fetch_user_acl(user_id),\n)\n```\nTrimming reranked context from 20 chunks to 5 chunks and enabling Prompt Caching on the static 5,000-token system prefix drops prefill to 380 ms. New TTFT: ~820 ms.",
+      "worked_example_md": "Suppose a support bot logs these span timestamps for one request:\n- `0.00s`: request enters FastAPI\n- `0.00s -> 1.10s`: query rewrite (sequential)\n- `1.10s -> 1.55s`: dense search + BM25 search run sequentially (450 ms)\n- `1.55s -> 2.45s`: cross-encoder reranker on 30 chunks (900 ms)\n- `2.45s -> 4.95s`: uncached 12,000-token prefill on frontier model (2,500 ms)\n- `4.95s`: first SSE token lands -> TTFT = 4,950 ms\n\nFix with four targeted changes, starting with the lookups:\n```python\n# Run independent lookups concurrently instead of in a waterfall\ndense_hits, bm25_hits, user_acl = await asyncio.gather(\n    vector_search(query_vec, top_k=20),\n    keyword_search(query_text, top_k=20),\n    fetch_user_acl(user_id),\n)\n```\n1. Running the searches concurrently costs only the slower one: 450 ms -> 250 ms.\n2. Skipping the query rewrite on single-turn questions saves the full 1,100 ms.\n3. Reranking 10 candidates instead of 30 takes 900 ms -> 300 ms.\n4. Sending 5 chunks instead of 20 and enabling Prompt Caching on the static 5,000-token system prefix drops prefill to 380 ms.\n\nNew TTFT: `250 + 300 + 380 = 930 ms`.",
       "on_the_job": [
         "Always instrument stage-by-stage span timings (retrieval, rerank, prefill, network flush) and inspect p95/p99 instead of mean TTFT.",
         "Never wait for the full completion before flushing headers; send an SSE `status` event immediately during tool execution so Nginx or ALB does not buffer or time out.",
@@ -27,7 +27,7 @@
         }
       ],
       "related_terms": ["TPOT", "SSE", "Prefill Phase", "KV Cache", "Prompt Caching"],
-      "visual_key": "ttft",
+      "sim": "ttft",
       "chapter_slug": "ch15_latency_streaming"
     },
     {
@@ -36,12 +36,12 @@
       "category": "Performance & Systems",
       "tier": "flagship",
       "summary": "Prompt Caching stores the precomputed GPU KV cache tensors of a static prompt prefix across requests so repeat calls skip recomputing attention over thousands of identical instructions and tool schemas, cutting input token cost by 50 to 90 percent and slashing prefill TTFT.",
-      "how_it_works_md": "During prefill, a Transformer computes Key and Value matrices for every token at every attention layer. Because causal attention is strictly left-to-right, token `i` only depends on tokens `0..i-1`.\n\n1. Prefix matching: when your request arrives, the inference server hashes blocks of tokens from index 0 onward (for example, 128-token or 16-token KV pages under PagedAttention).\n2. Cache hit vs miss: as long as every token from position 0 up to position `N` matches an existing warm block in GPU/host memory, the engine loads those KV tensors directly instead of running matrix multiplications for them. The very first mismatch at index `k` invalidates caching for every token from `k` to the end.\n3. Ordering rule: always place immutable pieces first in strict order: system prompt -> tool definitions -> shared reference docs -> conversation prefix -> dynamic user timestamp, user ID, and latest message at the very end.",
-      "worked_example_md": "Suppose your agent sends 8,000 input tokens per turn (6,500 static system + tool docs, 1,500 live conversation) across 1,000,000 calls/month at $3.00 per 1M fresh input tokens and $0.30 per 1M cached input tokens (90 percent cache read discount).\n\n- Broken prompt (dynamic timestamp on line 1): cache hit = 0%. Monthly input cost = `1M x 8,000 / 1M x $3.00 = $24,000`.\n- Fixed prompt (timestamp moved to the user message tail):\n```python\n# GOOD: static prefix stays byte-identical across every tenant request\nsystem_blocks = [\n    {\"type\": \"text\", \"text\": STATIC_POLICY_AND_TOOLS, \"cache_control\": {\"type\": \"ephemeral\"}}\n]\nmessages = [\n    {\"role\": \"user\", \"content\": f\"[utc={utc_now}] [user={user_id}] {question}\"}\n]\n```\nMonthly input cost = `6,500 cached ($0.30/M = $1,950) + 1,500 fresh ($3.00/M = $4,500) = $6,450`. You save `$17,550/month` and cut prefill TTFT by roughly 3x.",
+      "how_it_works_md": "During prefill, a Transformer computes Key and Value matrices for every token at every attention layer. Because causal attention is strictly left-to-right, the KV entries of token `i` only depend on tokens `0..i`.\n\n1. Prefix matching: when your request arrives, the inference server hashes blocks of tokens from index 0 onward (for example, 128-token or 16-token KV pages under PagedAttention).\n2. Cache hit vs miss: as long as every token from position 0 up to position `N` matches an existing warm block in GPU/host memory, the engine loads those KV tensors directly instead of running matrix multiplications for them. The very first mismatch at index `k` invalidates caching for every token from `k` to the end.\n3. Ordering rule: always place immutable pieces first in strict order: tool definitions and system prompt -> shared reference docs -> conversation prefix -> dynamic user timestamp, user ID, and latest message at the very end.",
+      "worked_example_md": "Suppose your agent sends 8,000 input tokens per turn (6,500 static system + tool docs, 1,500 live conversation) across 1,000,000 calls/month at $3.00 per 1M fresh input tokens and $0.30 per 1M cached input tokens (90 percent cache read discount).\n\n- Broken prompt (dynamic timestamp on line 1): cache hit = 0%. Monthly input cost = `1M x 8,000 / 1M x $3.00 = $24,000`.\n- Fixed prompt (timestamp moved to the user message tail):\n```python\n# GOOD: static prefix stays byte-identical across every tenant request\nsystem_blocks = [\n    {\"type\": \"text\", \"text\": STATIC_POLICY_AND_TOOLS, \"cache_control\": {\"type\": \"ephemeral\"}}\n]\nmessages = [\n    {\"role\": \"user\", \"content\": f\"[utc={utc_now}] [user={user_id}] {question}\"}\n]\n```\nMonthly input cost = `6,500 cached ($0.30/M = $1,950) + 1,500 fresh ($3.00/M = $4,500) = $6,450`. You save `$17,550/month` (ignoring the small surcharge some providers add for cache writes) assuming every static prefix hits. Measure time to first token separately.",
       "on_the_job": [
         "Inspect `usage.cache_read_input_tokens` and `usage.cache_creation_input_tokens` in provider response logs; zero cache reads usually means a dynamic ID, JSON key shuffle, or timestamp crept into line 1.",
         "Sort tool definitions and dictionary keys deterministically before serializing (`json.dumps(..., sort_keys=True)`) so Python dict order never busts the prefix.",
-        "Mind minimum prefix thresholds (often 1,024 tokens) and TTL windows (around 5 minutes); low-traffic endpoints may need light keepalive or batching to stay warm.",
+        "Mind minimum prefix thresholds (512 to 4,096 tokens depending on the model) and TTL windows (around 5 minutes); low-traffic endpoints may need light keepalive or batching to stay warm.",
         "Never place tenant-private data in a shared cache namespace or prefix unless scoped per tenant."
       ],
       "followups": [
@@ -57,7 +57,7 @@
         }
       ],
       "related_terms": ["Prefix Caching", "KV Cache", "Prefill Phase", "TTFT", "Semantic Cache"],
-      "visual_key": "prompt_caching",
+      "sim": "prompt_caching",
       "chapter_slug": "ch16_caching_routing_cost"
     },
     {
@@ -66,11 +66,11 @@
       "category": "Performance & Systems",
       "tier": "flagship",
       "summary": "Server-Sent Events (SSE) is a lightweight HTTP/1.1 or HTTP/2 streaming protocol where the server keeps one response open (`text/event-stream`) and pushes newline-framed `event:` and `data:` chunks as tokens are generated.",
-      "how_it_works_md": "Unlike WebSockets, SSE is one-way server-to-client over standard HTTP, so it passes cleanly through corporate proxies, load balancers, and CDNs without custom upgrade handshakes.\n\n1. Wire framing: each message is separated by a blank line (`\\n\\n`). Inside a frame, lines start with `event:`, `data:`, `id:`, or `retry:`.\n2. TCP reality check: TCP is a byte stream, not a message protocol. A single `data: {\"token\":\"hel\"}\\n\\n` event can arrive split across two `read()` chunks, or three events can arrive glued inside one TCP packet.\n3. Stateful line buffer: robust SSE clients append incoming bytes to a buffer, split ONLY on `\\n\\n` (or `\\r\\n\\r\\n`), parse complete frames, and keep the incomplete trailing tail in the buffer until the next TCP read completes it.",
-      "worked_example_md": "A classic production bug happens when an engineer calls `JSON.parse(chunk)` directly inside `for await (const chunk of stream)`:\n- Packet 1 arrives: `data: {\"delta\":\"Hello\"}\\n\\ndata: {\"del`\n- Packet 2 arrives: `ta\":\" world\"}\\n\\n`\n\nCalling `JSON.parse` on Packet 1 crashes with `SyntaxError: Unterminated string in JSON`.\n\nCorrect stateful SSE parser in JavaScript:\n```js\nlet buffer = \"\";\nconst decoder = new TextDecoder();\nwhile (true) {\n  const { value, done } = await reader.read();\n  if (done) break;\n  buffer += decoder.decode(value, { stream: true });\n  const frames = buffer.split(/\\r?\\n\\r?\\n/);\n  buffer = frames.pop() || \"\"; // keep partial tail for next TCP read\n  for (const frame of frames) {\n    const dataLines = frame\n      .split(/\\r?\\n/)\n      .filter((l) => l.startsWith(\"data:\"))\n      .map((l) => l.slice(5).trimStart());\n    if (!dataLines.length) continue;\n    const payload = dataLines.join(\"\\n\");\n    if (payload === \"[DONE]\") return;\n    handleToken(JSON.parse(payload));\n  }\n}\n```",
+      "how_it_works_md": "Unlike WebSockets, SSE is one-way server-to-client over standard HTTP, without a protocol upgrade. Proxies can still buffer responses or close idle connections.\n\n1. Wire framing: each message is separated by a blank line (`\\n\\n`). Inside a frame, lines start with `event:`, `data:`, `id:`, or `retry:`.\n2. TCP reality check: TCP is a byte stream, not a message protocol. A single `data: {\"token\":\"hel\"}\\n\\n` event can arrive split across two `read()` chunks, or three events can arrive glued inside one TCP packet.\n3. Stateful line buffer: robust SSE clients append incoming bytes to a buffer, recognize LF, CRLF and CR line endings, dispatch at a blank line, parse complete frames, and keep the incomplete trailing tail in the buffer until the next TCP read completes it.",
+      "worked_example_md": "A classic production bug happens when an engineer calls `JSON.parse(chunk)` directly inside `for await (const chunk of stream)`:\n- Packet 1 arrives: `data: {\"delta\":\"Hello\"}\\n\\ndata: {\"del`\n- Packet 2 arrives: `ta\":\" world\"}\\n\\n`\n\nCalling `JSON.parse` on Packet 1 crashes with a `SyntaxError` right at the `data:` prefix. Stripping the prefix is not enough either, because the second event is cut off mid-key.\n\nThis JSON-only SSE reader accepts LF, CRLF and CR, even across byte boundaries. It assumes the application uses `[DONE]` as a terminator. A general EventSource implementation also handles event names, IDs and reconnection.\n\n```js\nasync function readTokens(reader, handleToken) {\n  const decoder = new TextDecoder();\n  let line = \"\", skipLF = false, data = [];\n  try {\n    while (true) {\n      const { value, done } = await reader.read();\n      const text = done ? decoder.decode() : decoder.decode(value, { stream: true });\n      for (const ch of text) {\n        if (skipLF && ch === \"\\n\") { skipLF = false; continue; }\n        skipLF = ch === \"\\r\";\n        if (ch !== \"\\r\" && ch !== \"\\n\") { line += ch; continue; }\n        if (!line && data.length) {\n          const payload = data.join(\"\\n\");\n          data = [];\n          if (payload === \"[DONE]\") return;\n          await handleToken(JSON.parse(payload));\n        } else if (line === \"data\" || line.startsWith(\"data:\")) {\n          data.push(line.slice(5).replace(/^ /, \"\"));\n        }\n        line = \"\";\n      }\n      if (done) break; // discard any event without a terminating blank line\n    }\n  } finally {\n    try { await reader.cancel(); } finally { reader.releaseLock(); }\n  }\n}\n```",
       "on_the_job": [
         "Always decode with `{ stream: true }` in `TextDecoder` so multi-byte UTF-8 emojis or non-ASCII characters split across two TCP packets never turn into replacement diamonds.",
-        "Emit periodic SSE heartbeat comments (`: keepalive\\n\\n`) every 15 seconds while a slow tool runs so AWS ALB or Cloudflare does not drop idle connections at 60s.",
+        "Emit periodic SSE heartbeat comments (`: keepalive\\n\\n`) every 15 seconds while a slow tool runs so proxies with idle timeouts (60s by default on AWS ALB) do not drop the connection.",
         "Note that browser `EventSource` only supports `GET` requests and cannot send `Authorization` headers; use `fetch()` + `ReadableStream` for authenticated `POST /chat` streams.",
         "Handle `[DONE]` or explicit `event: error` frames cleanly because HTTP status `200 OK` was already sent before token 1."
       ],
@@ -87,7 +87,7 @@
         }
       ],
       "related_terms": ["TTFT", "TPOT", "Backpressure", "Event Loop"],
-      "visual_key": "sse",
+      "sim": "sse",
       "chapter_slug": "ch17_asyncio_token_bucket"
     },
     {
@@ -117,7 +117,7 @@
         }
       ],
       "related_terms": ["Backpressure", "Exponential Backoff + Jitter", "Event Loop", "Model Routing"],
-      "visual_key": "token_bucket",
+      "sim": "token_bucket",
       "chapter_slug": "ch17_asyncio_token_bucket"
     },
     {
@@ -127,7 +127,7 @@
       "tier": "flagship",
       "summary": "An Event Loop is a single-threaded cooperative scheduler (in Node.js libuv and Python `asyncio`) that multiplexes thousands of non-blocking network/disk I/O operations on one thread, delegating OS socket waits to `epoll`/`kqueue` and running JS/Python callbacks one at a time.",
       "how_it_works_md": "One bartender serves 200 guests efficiently only because pouring and waiting for coffee machines to brew happens asynchronously while the bartender takes the next order.\n\n1. Non-blocking I/O registration: when you `await fetch(...)` or `db.query(...)`, the runtime hands the socket descriptor to the OS kernel (`epoll` on Linux, `kqueue` on macOS) and immediately returns control to the loop.\n2. Microtask vs macrotask queues (Node.js): after each synchronous turn, Node drains `process.nextTick` and Promise `.then()` microtasks COMPLETELY before advancing to the next libuv phase (`timers` -> `poll` I/O callbacks -> `check` `setImmediate`).\n3. The single-thread rule: while your synchronous JavaScript or Python function is executing (say, `JSON.parse` on a 40 MB payload or a `for` loop computing cosine similarity), NOTHING else on that loop can run. Health checks, SSE flushes, and incoming requests all freeze.",
-      "worked_example_md": "Suppose a Node.js API handles 300 req/s at 8 ms latency. Someone adds synchronous bcrypt or a large regex check taking 250 ms CPU per login:\n- Max theoretical throughput collapses from infinite-I/O concurrency to `1000 / 250 = 4 requests/sec` on that thread.\n- Every unrelated `/healthz` and SSE stream stalls behind that 250 ms CPU block, causing Kubernetes liveness probe failures.\n\n```js\n// BAD: blocks the single event loop thread for ~250ms\nconst hash = bcrypt.hashSync(password, 12);\n\n// GOOD: offloads CPU work to libuv worker threadpool / Worker Threads\nconst hash = await bcrypt.hash(password, 12);\n```\nMonitor **Event Loop Lag** (`monitorEventLoopDelay` in Node `perf_hooks`, or loop heartbeat drift in `asyncio`): healthy p99 lag stays below 10 to 20 ms.",
+      "worked_example_md": "Suppose a Node.js API handles 300 req/s at 8 ms latency. Someone adds synchronous bcrypt or a large regex check taking 250 ms CPU per login:\n- Max theoretical throughput collapses from infinite-I/O concurrency to `1000 / 250 = 4 requests/sec` on that thread.\n- Every unrelated `/healthz` and SSE stream stalls behind that 250 ms CPU block, and once logins exceed 4 per second the backlog grows until Kubernetes liveness probes time out.\n\n```js\n// BAD: blocks the single event loop thread for ~250ms\nconst hash = bcrypt.hashSync(password, 12);\n\n// GOOD: offloads CPU work to libuv worker threadpool / Worker Threads\nconst hash = await bcrypt.hash(password, 12);\n```\nMonitor **Event Loop Lag** (`monitorEventLoopDelay` in Node `perf_hooks`, or loop heartbeat drift in `asyncio`): healthy p99 lag stays below 10 to 20 ms.",
       "on_the_job": [
         "Measure `event_loop_lag_ms` in production metrics; if CPU is at 100 percent on one core while 7 other cores sit idle and p99 spikes across ALL routes, a synchronous call is blocking the loop.",
         "Avoid `fs.readFileSync`, `JSON.parse` on multi-MB blobs, `zlib.gzipSync`, and catastrophic backtracking regexes on hot request paths.",
@@ -147,7 +147,7 @@
         }
       ],
       "related_terms": ["GIL", "SSE", "Backpressure", "Connection Pooling", "Liveness Probe"],
-      "visual_key": "event_loop",
+      "sim": "event_loop",
       "chapter_slug": "ch23_node_event_loop"
     },
     {
@@ -156,13 +156,13 @@
       "category": "Performance & Systems",
       "tier": "flagship",
       "summary": "The Global Interpreter Lock (GIL) is a mutex in standard CPython that allows only one OS thread to execute Python bytecode at any instant, simplifying CPython memory management (reference counting) while capping multi-threaded pure-Python CPU parallelism to a single core.",
-      "how_it_works_md": "CPython tracks object lifetimes via a `ob_refcnt` integer on every object. Making every reference increment/decrement thread-safe with fine-grained locks would slow down single-threaded Python heavily, so CPython guards interpreter state with one global megaphone: the GIL.\n\n1. CPU-bound threads collide: if 4 Python threads run pure-Python math loops on an 8-core machine, CPython forces them to pass the GIL every ~5 ms (`sys.getswitchinterval()`), giving ~1 core total throughput (often SLOWER than 1 thread due to lock contention).\n2. I/O and C-extensions release the GIL: when a thread calls `socket.recv()`, `time.sleep()`, `numpy`, `PyTorch`, or `zlib`, CPython releases the GIL before entering the OS/C call, letting other Python threads run while waiting.\n3. Scaling pattern: use `asyncio` or threads for network/disk I/O, and use `multiprocessing` (`ProcessPoolExecutor`, Gunicorn/Uvicorn multiple `--workers`) or Rust/C extensions for CPU work. Note that Python 3.13+ introduced an optional experimental free-threaded build (`python3.13t`), though standard production deployments still run with the GIL.",
+      "how_it_works_md": "CPython tracks object lifetimes via a `ob_refcnt` integer on every object. Making every reference increment/decrement thread-safe with fine-grained locks would slow down single-threaded Python heavily, so CPython guards interpreter state with one global megaphone: the GIL.\n\n1. CPU-bound threads collide: if 4 Python threads run pure-Python math loops on an 8-core machine, CPython forces them to pass the GIL every ~5 ms (`sys.getswitchinterval()`), giving ~1 core total throughput (often SLOWER than 1 thread due to lock contention).\n2. I/O and C-extensions release the GIL: when a thread calls `socket.recv()`, `time.sleep()`, `numpy`, `PyTorch`, or `zlib`, CPython releases the GIL before entering the OS/C call, letting other Python threads run while waiting.\n3. Scaling pattern: use `asyncio` or threads for network/disk I/O, and use `multiprocessing` (`ProcessPoolExecutor`, Gunicorn/Uvicorn multiple `--workers`) or Rust/C extensions for CPU work. Python 3.13 introduced an optional free-threaded build without the GIL (`python3.13t`), officially supported since 3.14, but the default build still has the GIL.",
       "worked_example_md": "Suppose a FastAPI worker embeds PDF chunking + pure-Python BM25 scoring (200 ms CPU per request) inside `async def` or a `ThreadPoolExecutor`:\n- Under `ThreadPoolExecutor(max_workers=8)` on an 8-vCPU box, 8 concurrent requests serialize behind the GIL -> latency climbs to ~1,600 ms with 1 core saturated and 7 cores mostly idle.\n- Switching CPU scoring to `ProcessPoolExecutor(max_workers=4)` (or vectorizing via `numpy`, which drops the GIL in C):\n```python\nfrom concurrent.futures import ProcessPoolExecutor\n\npool = ProcessPoolExecutor(max_workers=4)\n\nasync def score_endpoint(chunks: list[str]) -> list[float]:\n    loop = asyncio.get_running_loop()\n    return await loop.run_in_executor(pool, cpu_heavy_score, chunks)\n```\nNow 4 separate Python processes hold 4 independent GILs across 4 CPU cores -> throughput scales ~4x.",
       "on_the_job": [
         "Run Uvicorn behind multiple worker processes (`--workers 4`, typically matching CPU cores) when serving mixed Python workloads, not just 1 process with many threads.",
         "Never block an `asyncio` event loop with CPU loops OR sync libraries (`requests`, `psycopg2`); use `httpx`/`asyncpg` for I/O and `ProcessPoolExecutor` for CPU.",
         "Remember that `multiprocessing` duplicates memory per process (beware loading a 2 GB embedding model in 8 separate workers and triggering `OOMKilled`).",
-        "Wait-heavy C libraries like NumPy, OpenCV, and PyTorch release the GIL during C/CUDA kernels, so threads CAN speed up batched array ops."
+        "Compute-heavy C libraries like NumPy, OpenCV, and PyTorch release the GIL during C/CUDA kernels, so threads CAN speed up batched array ops."
       ],
       "followups": [
         {
@@ -177,7 +177,7 @@
         }
       ],
       "related_terms": ["Event Loop", "OOMKilled", "Connection Pooling", "Backpressure"],
-      "visual_key": "gil",
+      "sim": "gil",
       "chapter_slug": "ch22_python_internals"
     },
     {
@@ -186,8 +186,8 @@
       "category": "Performance & Systems",
       "tier": "flagship",
       "summary": "Exponential Backoff + Jitter spreads out retry attempts after transient 429 or 5xx failures by doubling the wait window each attempt and adding randomness, preventing synchronized client waves from hammering a recovering server (the thundering herd problem).",
-      "how_it_works_md": "When an upstream LLM API or database blips for 2 seconds, 500 clients fail simultaneously.\n\n1. Fixed retry trap: if every client retries after exactly 1.0s, all 500 hit the recovering server in lockstep again and knock it right back down.\n2. Exponential backoff without jitter: waiting `1s, 2s, 4s` still keeps all 500 clients synchronized on the exact same timestamps (`t=1s`, `t=3s`, `t=7s`).\n3. Full Jitter (AWS standard): pick a random delay uniformly between `0` and `min(cap, base * 2 ** attempt)`. That smears the 500 retries smoothly across the entire window so server load stays flat while recovery succeeds quickly.\n\nAlways cap maximum retry count (e.g., 3 to 5), cap single delay (e.g., 16s or 30s), respect server `Retry-After` headers first, and NEVER blindly retry non-idempotent POST writes or 4xx client bugs (`400`, `401`, `403`, `404`).",
-      "worked_example_md": "Suppose `base = 0.5s`, `cap = 16.0s`, `max_attempts = 4`:\n- Attempt 0 fails (HTTP `429`): window = `0.5 * 2^0 = 0.5s` -> sleep `random.uniform(0, 0.5)` (say `0.31s`).\n- Attempt 1 fails (HTTP `503`): window = `0.5 * 2^1 = 1.0s` -> sleep `random.uniform(0, 1.0)` (say `0.74s`).\n- Attempt 2 fails: window = `2.0s` -> sleep `random.uniform(0, 2.0)`.\n\n```python\nimport random, time\n\ndef retry_delay(attempt: int, base: float = 0.5, cap: float = 16.0, retry_after: float | None = None) -> float:\n    if retry_after is not None and retry_after > 0:\n        return min(cap, retry_after + random.uniform(0.0, 0.5))\n    ceiling = min(cap, base * (2 ** attempt))\n    return random.uniform(0.0, ceiling)  # Full Jitter\n```",
+      "how_it_works_md": "When an upstream LLM API or database blips for 2 seconds, 500 clients fail simultaneously.\n\n1. Fixed retry trap: if every client retries after exactly 1.0s, all 500 hit the recovering server in lockstep again and knock it right back down.\n2. Exponential backoff without jitter: waiting `1s, 2s, 4s` still keeps all 500 clients synchronized on the exact same timestamps (`t=1s`, `t=3s`, `t=7s`).\n3. Full Jitter (the variant AWS recommends): pick a random delay uniformly between `0` and `min(cap, base * 2 ** attempt)`. That smears the 500 retries smoothly across the entire window so the server sees a thin spread of retries instead of a spike.\n\nAlways cap maximum retry count (e.g., 3 to 5), cap single delay (e.g., 16s or 30s), respect server `Retry-After` headers first, and NEVER blindly retry non-idempotent POST writes or 4xx client bugs (`400`, `401`, `403`, `404`).",
+      "worked_example_md": "Suppose `base = 0.5s`, `cap = 16.0s`, `max_attempts = 4`:\n- Attempt 0 fails (HTTP `429`): window = `0.5 * 2^0 = 0.5s` -> sleep `random.uniform(0, 0.5)` (say `0.31s`).\n- Attempt 1 fails (HTTP `503`): window = `0.5 * 2^1 = 1.0s` -> sleep `random.uniform(0, 1.0)` (say `0.74s`).\n- Attempt 2 fails: window = `2.0s` -> sleep `random.uniform(0, 2.0)`.\n\n```python\nimport random, time\n\ndef retry_delay(attempt: int, base: float = 0.5, cap: float = 16.0, retry_after: float | None = None) -> float:\n    if retry_after is not None and retry_after > 0:\n        return retry_after + random.uniform(0.0, 0.5)  # never earlier than the server asked\n    ceiling = min(cap, base * (2 ** attempt))\n    return random.uniform(0.0, ceiling)  # Full Jitter\n```",
       "on_the_job": [
         "Only retry transient status codes (`408`, `429`, `500`, `502`, `503`, `504`) and network timeouts; retrying `400 Bad Request` or `401` just burns latency and quota.",
         "Always enforce a total end-to-end deadline (`timeout_budget`) across all retries so a caller never hangs for 90 seconds behind stacked retries.",
@@ -201,13 +201,13 @@
           "trap": "Thinking doubling the delay alone eliminates the thundering herd."
         },
         {
-          "question": "What happens when every microservice in a 4-hop call chain retries 3 times?",
+          "question": "What happens when every microservice in a 4-hop call chain makes up to 3 attempts?",
           "strong_answer": "Retries multiply exponentially down the stack: `3 x 3 x 3 x 3 = 81` downstream requests for 1 original user click (retry amplification storm). Retry only at one clear boundary (usually the edge caller or queue consumer) within a shared request deadline.",
-          "trap": "Enabling 3 retries at every internal hop without retry budgets."
+          "trap": "Enabling 3 attempts at every internal hop without retry budgets."
         }
       ],
       "related_terms": ["Token Bucket", "Circuit Breaker", "Idempotency", "Cache Stampede"],
-      "visual_key": "exponential_backoff_jitter",
+      "sim": "exponential_backoff_jitter",
       "chapter_slug": "ch20_fde_live_debugging"
     },
     {
@@ -216,8 +216,8 @@
       "category": "Performance & Systems",
       "tier": "flagship",
       "summary": "A B-Tree Index (specifically a B+Tree in PostgreSQL) is a self-balancing sorted search tree stored in 8 KB disk pages that narrows millions of rows down to exact matches or sorted ranges in 3 to 4 page hops, while adding write and storage overhead on every `INSERT`, `UPDATE`, and `DELETE`.",
-      "how_it_works_md": "Finding a term in an unsorted 500-page textbook means scanning page by page (`O(N)` sequential scan). A sorted index at the back points you from range dividers straight to the exact page in `O(log N)`.\n\n1. Tree anatomy: internal branch nodes hold sorted separator keys and child page pointers; leaf nodes hold `(indexed_key, heap_ctid)` pairs plus doubly-linked sibling pointers so range scans (`BETWEEN`, `>`, `ORDER BY`) walk leaves sequentially without re-descending the tree.\n2. Leftmost prefix rule: a composite index on `(tenant_id, created_at)` speeds up `WHERE tenant_id = ?` and `WHERE tenant_id = ? AND created_at > ?`, AND eliminates sort steps for `ORDER BY created_at`. It CANNOT efficiently serve `WHERE created_at > ?` alone because entries are sorted by `tenant_id` first.\n3. Write amplification trade-off: every `INSERT` or indexed-column `UPDATE` must locate and update EVERY matching B-Tree index on that table, split full 8 KB pages, and generate extra Write-Ahead Log (WAL) bytes.",
-      "worked_example_md": "A `transactions` table has 10,000,000 rows (`~1.4 GB` heap).\n- Sequential Scan (`WHERE tenant_id = 42 AND status = 'failed' ORDER BY created_at DESC LIMIT 20`): reads ~180,000 pages -> `640 ms`.\n- Partial Composite B-Tree Index:\n```sql\nCREATE INDEX CONCURRENTLY idx_tx_tenant_failed_created\nON transactions (tenant_id, created_at DESC)\nWHERE status = 'failed';\n```\nBecause `status = 'failed'` is only 2 percent of rows, this partial index is tiny (~25 MB instead of 400 MB), stays pinned in RAM (`shared_buffers`), and walks 3 tree levels + 20 leaf entries -> `0.4 ms` (`1,600x` faster), while skipping index writes entirely for successful rows.",
+      "how_it_works_md": "Finding a term in an unsorted 500-page textbook means scanning page by page (`O(N)` sequential scan). A sorted index at the back points you from range dividers straight to the exact page in `O(log N)`.\n\n1. Tree anatomy: internal branch nodes hold sorted separator keys and child page pointers; leaf nodes hold `(indexed_key, heap_ctid)` pairs plus doubly-linked sibling pointers so range scans (`BETWEEN`, `>`, `ORDER BY`) walk leaves sequentially without re-descending the tree.\n2. Leftmost prefix rule: a composite index on `(tenant_id, created_at)` speeds up `WHERE tenant_id = ?` and `WHERE tenant_id = ? AND created_at > ?`, AND eliminates the sort for `WHERE tenant_id = ? ORDER BY created_at`. It cannot efficiently serve `WHERE created_at > ?` alone because entries are sorted by `tenant_id` first (PostgreSQL 18 can skip-scan, which only pays off when there are few distinct `tenant_id` values).\n3. Write amplification trade-off: every `INSERT` or indexed-column `UPDATE` must locate and update EVERY matching B-Tree index on that table, split full 8 KB pages, and generate extra Write-Ahead Log (WAL) bytes.",
+      "worked_example_md": "A `transactions` table has 10,000,000 rows (`~1.4 GB` heap).\n- Sequential Scan (`WHERE tenant_id = 42 AND status = 'failed' ORDER BY created_at DESC LIMIT 20`): reads ~180,000 pages -> `640 ms`.\n- Partial Composite B-Tree Index:\n```sql\nCREATE INDEX CONCURRENTLY idx_tx_tenant_failed_created\nON transactions (tenant_id, created_at DESC)\nWHERE status = 'failed';\n```\nBecause `status = 'failed'` is only 2 percent of rows, this partial index is tiny (~6 MB instead of ~300 MB), stays pinned in RAM (`shared_buffers`), and walks 3 tree levels + 20 leaf entries -> `0.4 ms` (`1,600x` faster), while skipping index writes entirely for successful rows.",
       "on_the_job": [
         "Run `EXPLAIN (ANALYZE, BUFFERS)` before and after adding any index; verify `Index Scan` or `Index Only Scan` and check `shared hit` vs `read` buffer counts.",
         "Always use `CREATE INDEX CONCURRENTLY` in production Postgres so you do not acquire a `SHARE` lock that blocks all table writes while building.",
@@ -237,7 +237,7 @@
         }
       ],
       "related_terms": ["Cursor Pagination", "MVCC", "ACID Transaction", "Connection Pooling"],
-      "visual_key": "b_tree_index",
+      "sim": "b_tree_index",
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -267,7 +267,7 @@
         }
       ],
       "related_terms": ["MVCC", "Optimistic Locking", "Connection Pooling", "Idempotency", "B-Tree Index"],
-      "visual_key": "acid_transaction",
+      "sim": "acid_transaction",
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -296,7 +296,7 @@
         }
       ],
       "related_terms": ["TTFT", "Decode Phase", "Quantization", "KV Cache", "SSE"],
-      "visual_key": null,
+      "sim": "ttft",
       "chapter_slug": "ch15_latency_streaming"
     },
     {
@@ -308,7 +308,7 @@
       "how_it_works_md": "While \"Prompt Caching\" is the API product feature billed by providers, Prefix Caching is the exact GPU allocator algorithm under the hood.\n\n1. Fixed block hashing: tokens are grouped into blocks (e.g., 16 tokens per block). Block `i` is hashed using `(hash(block_{i-1}), tokens_in_block_i)` so matching block 3 guarantees blocks 0, 1, and 2 matched identically too.\n2. Radix tree / page table: SGLang organizes prefixes in a radix tree while vLLM maps block hashes to physical PagedAttention KV pages with reference counts.\n3. Multi-turn & few-shot sharing: in a 10-turn agent loop, turn 10 shares 90 percent of its prefix with turn 9, and two users asking about the same 20-page manual share the manual's KV blocks in VRAM with zero duplicate compute.",
       "worked_example_md": "Suppose vLLM uses 16-token KV blocks on a 4,096-token shared system prompt (256 blocks):\n- User A sends `[system_256_blocks] + [user_A_query]` -> computes 256 shared blocks once, marks their hashes in the block table.\n- User B sends `[system_256_blocks] + [user_B_query]` 500 ms later -> hits all 256 prefix blocks in VRAM, computes only User B's 20-token query.\n\nRule of thumb for prompt layout:\n```text\n[1. Immutable System Instructions]   <- shared across ALL users\n[2. Sorted Tool JSON Schemas]         <- shared across ALL users\n[3. Shared Org Policy / Few-Shots]    <- shared per org\n[4. Prior Conversation Turns]         <- shared across turns of 1 session\n[5. Dynamic Date / Request ID / Query]<- ALWAYS last!\n```",
       "on_the_job": [
-        "When hosting self-managed vLLM, pass `--enable-prefix-caching` and verify hit rate metrics (`gpu_prefix_cache_hit_rate`).",
+        "When hosting self-managed vLLM, confirm prefix caching is on (`--enable-prefix-caching`, the default in current releases) and verify the hit rate (`vllm:prefix_cache_hits` divided by `vllm:prefix_cache_queries`).",
         "Keep RAG document chunks in a stable canonical order if the same FAQ bundle repeats across users; shuffling chunk order destroys prefix hits.",
         "Ensure dynamic metadata (`current_time`, `trace_id`, random UUIDs) never lands before shared sections."
       ],
@@ -325,7 +325,7 @@
         }
       ],
       "related_terms": ["Prompt Caching", "PagedAttention", "KV Cache", "Prefill Phase"],
-      "visual_key": null,
+      "sim": "prompt_caching",
       "chapter_slug": "ch16_caching_routing_cost"
     },
     {
@@ -334,7 +334,7 @@
       "category": "Performance & Systems",
       "tier": "structured",
       "summary": "Semantic Cache embeds incoming user queries and returns a previously stored full LLM response when cosine similarity exceeds a high threshold (such as 0.95), bypassing LLM generation entirely at the risk of returning wrong answers on negation or subtle entity swaps.",
-      "how_it_works_md": "Instead of hashing exact strings (exact-match cache), a Semantic Cache turns the query into a dense vector `v`, queries a fast vector index (like Redis VSS or Qdrant), and checks whether a cached entry `v_old` sits within a tight similarity radius.\n\n1. Cache lookup (`~10-25 ms`): embed `query`, search top-1 match filtered strictly by `tenant_id`, `role_scope`, `model_version`, and `prompt_version`.\n2. Safety threshold: only accept a hit if `cosine_similarity >= 0.95` (or higher, calibrated on your golden set) AND the query passes deterministic intent/entity guards.\n3. The negation hazard: embeddings encode topical neighborhood, NOT logical polarity. Phrases like \"enable two-factor auth\" vs \"disable two-factor auth\" or \"refund order #104\" vs \"refund order #105\" often score >0.96 cosine similarity!",
+      "how_it_works_md": "Instead of hashing exact strings (exact-match cache), a Semantic Cache turns the query into a dense vector `v`, queries a fast vector index (like Redis VSS or Qdrant), and checks whether a cached entry `v_old` sits within a tight similarity radius.\n\n1. Cache lookup (`~10-25 ms`): embed `query`, search top-1 match filtered strictly by `tenant_id`, `role_scope`, `model_version`, and `prompt_version`.\n2. Safety threshold: only accept a hit if `cosine_similarity >= 0.95` (or higher, calibrated on your golden set) AND the query passes deterministic intent/entity guards.\n3. The negation hazard: embeddings encode topical neighborhood, NOT logical polarity. Phrases like \"enable two-factor auth\" vs \"disable two-factor auth\" or \"refund order #104\" vs \"refund order #105\" can score above 0.95 cosine similarity with common embedding models!",
       "worked_example_md": "Safe vs unsafe semantic cache design in Python:\n```python\n# UNSAFE: global cache key ignores tenant, entities, and negation\n# hit = redis_vec.search(embed(query), threshold=0.90)\n\n# SAFE: only cache stateless public FAQs, partition key, and verify entities\nNON_CACHEABLE_MARKERS = (\"my \", \"order \", \"invoice\", \"cancel\", \"delete\", \"not \", \"disable\")\n\ndef cache_lookup(query: str, tenant_id: str, prompt_ver: str):\n    q_low = query.lower()\n    if any(m in q_low for m in NON_CACHEABLE_MARKERS):\n        return None  # bypass semantic cache for stateful/negated queries\n    return vector_cache.find(\n        embedding=embed(query),\n        filter={\"tenant_id\": tenant_id, \"prompt_ver\": prompt_ver},\n        min_cosine=0.96,\n    )\n```",
       "on_the_job": [
         "Never turn on Semantic Caching on authenticated account, billing, or transactional workflows; limit it to static public FAQ or documentation chat.",
@@ -344,7 +344,7 @@
       "followups": [
         {
           "question": "Give a concrete query pair that defeats a 0.95 cosine-similarity Semantic Cache.",
-          "strong_answer": "\"Cancel my subscription\" vs \"Do not cancel my subscription\" (or \"Plan A refund policy\" vs \"Plan B refund policy\"). Dense bi-encoder embeddings collapse them very close together in vector space despite opposite actions.",
+          "strong_answer": "\"Cancel my subscription\" vs \"Do not cancel my subscription\" (or \"Plan A refund policy\" vs \"Plan B refund policy\"). Dense bi-encoder embeddings often place them very close together in vector space despite opposite actions.",
           "trap": "Claiming raising the cosine threshold to 0.95 makes semantic caching 100 percent safe."
         },
         {
@@ -354,7 +354,7 @@
         }
       ],
       "related_terms": ["Prompt Caching", "Cosine Similarity", "Embedding", "Pre-Filtering"],
-      "visual_key": null,
+      "sim": "cost_router",
       "chapter_slug": "ch16_caching_routing_cost"
     },
     {
@@ -383,7 +383,7 @@
         }
       ],
       "related_terms": ["Prompt Caching", "Semantic Cache", "Golden Dataset", "Logprobs", "TTFT"],
-      "visual_key": null,
+      "sim": "cost_router",
       "chapter_slug": "ch16_caching_routing_cost"
     },
     {
@@ -393,16 +393,16 @@
       "tier": "structured",
       "summary": "Backpressure is the flow-control mechanism where a slower consumer (database, LLM provider, or slow browser socket) signals or forces a faster producer to pause or shed load instead of buffering unbounded items in RAM until the server crashes with OOMKilled.",
       "how_it_works_md": "Every production system is a pipeline of producers and consumers running at different speeds. Without a bounded queue between them, an upstream burst fills memory until the OS kills the process.\n\n1. Bounded queues (`asyncio.Queue(maxsize=N)` or Node stream `highWaterMark`): once `N` items sit in flight, `await queue.put(item)` suspends the producer (or `stream.write()` returns `false` until `'drain'` fires).\n2. Concurrency semaphores: `asyncio.Semaphore(20)` caps active downstream tasks so you never open 5,000 sockets into Postgres or OpenAI at once.\n3. Edge load shedding: when the bounded queue reaches capacity, reject new incoming requests immediately at the API edge with HTTP `429 Too Many Requests` or `503 Service Unavailable` + `Retry-After` instead of letting latency climb to 60 seconds for everybody.",
-      "worked_example_md": "Imagine an ingestion worker reading 1,000 chunks/sec from S3 while the embedding API accepts only 50 chunks/sec:\n- Unbounded `asyncio.create_task()` loop: queues 50,000 tasks in RAM in 50 seconds -> pod hits 4 GB limit -> `OOMKilled`.\n- Bounded pipeline in Python:\n```python\nq: asyncio.Queue[str] = asyncio.Queue(maxsize=100)\n\nasync def producer(chunks):\n    for ch in chunks:\n        await q.put(ch)  # pauses automatically once 100 chunks are waiting\n\nasync def consumer(sem: asyncio.Semaphore):\n    while True:\n        ch = await q.get()\n        try:\n            async with sem:\n                await embed_with_retry(ch)\n        finally:\n            q.task_done()\n```",
+      "worked_example_md": "Imagine an ingestion worker reading 1,000 chunks/sec from S3 while the embedding API accepts only 50 chunks/sec:\n- Unbounded `asyncio.create_task()` loop: builds a backlog of 47,500 tasks in RAM in 50 seconds (1,000 in, 50 out per second) -> memory use depends on the retained bytes per task and can trigger an out-of-memory kill.\n- Bounded pipeline in Python:\n```python\nq: asyncio.Queue[str] = asyncio.Queue(maxsize=100)\n\nasync def producer(chunks):\n    for ch in chunks:\n        await q.put(ch)  # pauses automatically once 100 chunks are waiting\n\nasync def consumer(sem: asyncio.Semaphore):\n    while True:\n        ch = await q.get()\n        try:\n            async with sem:\n                await embed_with_retry(ch)\n        finally:\n            q.task_done()\n```",
       "on_the_job": [
-        "Never pass an unbounded list directly into `asyncio.gather(*[call(x) for x in 10000_items])`; wrap calls with `asyncio.Semaphore` or a bounded worker pool.",
+        "Never pass an unbounded list directly into `asyncio.gather(*[call(x) for x in ten_thousand_items])`; wrap calls with `asyncio.Semaphore` or a bounded worker pool.",
         "In Node.js SSE or file streams, respect `const ok = res.write(chunk)` and wait for `once(res, 'drain')` when `ok` is `false`, especially for slow mobile clients.",
         "Fail fast with `429`/`503` when queue wait exceeds your SLA (`queue_wait > 2s`), because serving timed-out answers wastes downstream LLM spend."
       ],
       "followups": [
         {
           "question": "Why is dropping excess requests with HTTP 503 at the edge better than letting an unbounded queue grow during a 5x traffic spike?",
-          "strong_answer": "An unbounded queue drives latency past client timeouts for 100 percent of requests and risks OOMKilling the pod, dropping all in-flight work. Bounded queues + 503 shed the excess 20 percent so the remaining 80 percent finish fast and cleanly.",
+          "strong_answer": "An unbounded queue drives latency past client timeouts for 100 percent of requests and risks OOMKilling the pod, dropping all in-flight work. Bounded queues + 503 shed only the excess, so every request you do accept finishes fast and cleanly.",
           "trap": "Thinking bigger queues always increase reliability."
         },
         {
@@ -412,7 +412,7 @@
         }
       ],
       "related_terms": ["Token Bucket", "Event Loop", "SSE", "OOMKilled", "Connection Pooling"],
-      "visual_key": null,
+      "sim": "token_bucket",
       "chapter_slug": "ch17_asyncio_token_bucket"
     },
     {
@@ -431,7 +431,7 @@
       "followups": [
         {
           "question": "How do you modify standard Kahn's algorithm to run an agent workflow as fast as possible?",
-          "strong_answer": "Process the queue in level-order waves (or launch each node immediately via `asyncio` as soon as its `in_degree` hits 0) rather than waiting for unrelated tasks. Wave-level scheduling cuts total latency to the critical path length.",
+          "strong_answer": "Launch each node via `asyncio` as soon as its `in_degree` hits 0, which cuts total latency to the critical path length. Level-order waves are simpler and nearly as good, but each wave waits for its slowest task.",
           "trap": "Running the resulting topological list one item at a time sequentially."
         },
         {
@@ -441,7 +441,7 @@
         }
       ],
       "related_terms": ["DAG Workflow", "Decomposition", "Event Loop"],
-      "visual_key": null,
+      "sim": "dag_scheduler",
       "chapter_slug": "ch18_dag_toposort_hand"
     },
     {
@@ -449,13 +449,13 @@
       "term": "HMAC Webhook Verification",
       "category": "Performance & Systems",
       "tier": "structured",
-      "summary": "HMAC Webhook Verification authenticates incoming webhook POSTs (Stripe, GitHub, Slack, Twilio) by recomputing an HMAC-SHA256 digest over the exact raw request bytes plus timestamp and comparing it against the signature header using a constant-time comparison.",
-      "how_it_works_md": "Public webhook URLs are exposed on the internet, so anyone can curl them with fake `payment_succeeded` payloads unless you verify cryptographic signatures.\n\n1. Exact raw bytes matter: the sender signed `f\"{timestamp}.{raw_body_bytes}\"` (Stripe/Slack style). If your Express or FastAPI JSON parser parses and re-serializes `req.body`, whitespace or key order changes and verification breaks!\n2. Replay window check: reject requests whose header timestamp is older than ~5 minutes (`abs(now - ts) > 300`) so a captured legitimate request cannot be replayed hours later.\n3. Constant-time comparison: compare hex digests using `hmac.compare_digest` (Python) or `crypto.timingSafeEqual` (Node), NEVER `==`, to block timing side-channel leaks.",
-      "worked_example_md": "Working FastAPI webhook verifier (reading raw bytes before JSON parsing):\n```python\nimport hashlib, hmac, time\nfrom fastapi import Request, HTTPException\n\nasync def verify_webhook(request: Request, secret: bytes) -> bytes:\n    sig_hdr = request.headers.get(\"X-Signature\", \"\")\n    ts_str = request.headers.get(\"X-Timestamp\", \"0\")\n    if abs(time.time() - int(ts_str)) > 300:\n        raise HTTPException(status_code=401, detail=\"Stale webhook timestamp\")\n\n    raw_body = await request.body()  # exact bytes, NOT json.dumps(await request.json())\n    signed_payload = f\"{ts_str}.\".encode(\"utf-8\") + raw_body\n    expected = hmac.new(secret, signed_payload, hashlib.sha256).hexdigest()\n    if not hmac.compare_digest(expected, sig_hdr):\n        raise HTTPException(status_code=401, detail=\"Invalid webhook signature\")\n    return raw_body\n```",
+      "summary": "HMAC Webhook Verification authenticates incoming webhook POSTs (Stripe, GitHub, Slack) by recomputing an HMAC-SHA256 digest over the exact raw request bytes (plus a timestamp at Stripe and Slack) and comparing it against the signature header using a constant-time comparison.",
+      "how_it_works_md": "Public webhook URLs are exposed on the internet, so anyone can curl them with fake `payment_succeeded` payloads unless you verify cryptographic signatures.\n\n1. Exact raw bytes matter: the sender signed the timestamp plus the raw body (`{timestamp}.{body}` at Stripe, `v0:{timestamp}:{body}` at Slack, body only at GitHub). If your Express or FastAPI JSON parser parses and re-serializes `req.body`, whitespace or key order changes and verification breaks!\n2. Replay window check: reject requests whose header timestamp is older than ~5 minutes (`abs(now - ts) > 300`) so a captured legitimate request cannot be replayed hours later.\n3. Constant-time comparison: compare hex digests using `hmac.compare_digest` (Python) or `crypto.timingSafeEqual` (Node), NEVER `==`, to block timing side-channel leaks.",
+      "worked_example_md": "Working FastAPI webhook verifier (reading raw bytes before JSON parsing):\n```python\nimport hashlib, hmac, time\nfrom fastapi import Request, HTTPException\n\nasync def verify_webhook(request: Request, secret: bytes) -> bytes:\n    sig_hdr = request.headers.get(\"X-Signature\", \"\")\n    ts_str = request.headers.get(\"X-Timestamp\", \"0\")\n    if not ts_str.isdecimal() or abs(time.time() - int(ts_str)) > 300:\n        raise HTTPException(status_code=401, detail=\"Stale webhook timestamp\")\n\n    raw_body = await request.body()  # exact bytes, NOT json.dumps(await request.json())\n    signed_payload = f\"{ts_str}.\".encode(\"utf-8\") + raw_body\n    expected = hmac.new(secret, signed_payload, hashlib.sha256).hexdigest()\n    if not hmac.compare_digest(expected, sig_hdr):\n        raise HTTPException(status_code=401, detail=\"Invalid webhook signature\")\n    return raw_body\n```",
       "on_the_job": [
         "In Express, mount `express.raw({ type: 'application/json' })` specifically on the webhook route BEFORE global `express.json()`, otherwise `req.body` is already parsed and raw bytes are gone.",
         "Return `200 OK` fast after signature verification + enqueueing to a durable queue; slow webhook handlers cause provider timeouts and repeated retries.",
-        "Combine HMAC verification with idempotent `event_id` deduplication because providers guarantee at-least-once delivery."
+        "Combine HMAC verification with idempotent `event_id` deduplication because most providers deliver at least once."
       ],
       "followups": [
         {
@@ -470,7 +470,7 @@
         }
       ],
       "related_terms": ["Idempotency", "Exponential Backoff + Jitter", "Least Privilege"],
-      "visual_key": null,
+      "sim": "webhook_race",
       "chapter_slug": "ch20_fde_live_debugging"
     },
     {
@@ -479,7 +479,7 @@
       "category": "Performance & Systems",
       "tier": "structured",
       "summary": "Python's Cyclic Garbage Collector (`gc` module) complements reference counting by periodically scanning container objects across three generations (0, 1, 2) to find and free reference cycles like `a.ref = b; b.ref = a` that reference counting alone can never reclaim.",
-      "how_it_works_md": "CPython frees 95 percent of objects instantaneously the moment `ob_refcnt` hits 0.\n\n1. The reference-cycle blind spot: if node `a` points to `b` and `b` points back to `a`, dropping both local variables leaves `a.refcnt == 1` and `b.refcnt == 1` forever. Reference counting never collects them.\n2. Generational tri-color scan: `gc` tracks mutable containers (`list`, `dict`, `class` instances, closures) in Generation 0, 1, and 2. Surviving objects promote upward; Gen 0 runs often while Gen 2 scans the whole heap less frequently.\n3. Trial subtraction: the cyclic GC subtracts internal container-to-container references inside a generation; any isolated group whose external remaining count drops to 0 is unreachable garbage and gets finalized/freed.",
+      "how_it_works_md": "CPython frees most objects the moment `ob_refcnt` hits 0.\n\n1. The reference-cycle blind spot: if node `a` points to `b` and `b` points back to `a`, dropping both local variables leaves `a.refcnt == 1` and `b.refcnt == 1` forever. Reference counting never collects them.\n2. Generational scan: `gc` tracks mutable containers (`list`, `dict`, `class` instances, closures) in Generation 0, 1, and 2. Surviving objects promote upward; Gen 0 runs often while Gen 2 scans the whole heap less frequently.\n3. Trial subtraction: the cyclic GC subtracts internal container-to-container references inside a generation; any isolated group whose external remaining count drops to 0 is unreachable garbage and gets finalized/freed.",
       "worked_example_md": "Classic cycle leak in Python (for example, parent/child AST nodes or cached closures):\n```python\nimport gc, weakref\n\nclass Node:\n    def __init__(self) -> None:\n        self.partner: Node | None = None\n\na, b = Node(), Node()\na.partner = b\nb.partner = a  # reference cycle!\ndel a, b       # refcounts stay 1 -> NOT freed yet until gc.collect()\n\n# Fix when back-pointers are optional: use weakref so refcnt drops to 0 immediately\n# self.parent = weakref.ref(parent_node)\n```\nLong-lived ML/FastAPI workers holding millions of cached dicts in Gen 2 can experience 100 to 400 ms GC pauses when Gen 2 threshold triggers. `gc.freeze()` after loading startup models moves static objects out of future Gen 2 scans.",
       "on_the_job": [
         "If an endpoint shows unexplained periodic p99 latency spikes every few minutes, log `gc.get_stats()` or hook `gc.callbacks` to check whether Gen 2 collections are pausing the event loop.",
@@ -499,7 +499,6 @@
         }
       ],
       "related_terms": ["GIL", "OOMKilled", "Event Loop", "Backpressure"],
-      "visual_key": null,
       "chapter_slug": "ch22_python_internals"
     },
     {
@@ -528,7 +527,6 @@
         }
       ],
       "related_terms": ["GIL", "Decomposition", "JSON Schema", "Tool Calling"],
-      "visual_key": null,
       "chapter_slug": "ch22_python_internals"
     },
     {
@@ -536,7 +534,7 @@
       "term": "Cursor Pagination",
       "category": "Performance & Systems",
       "tier": "structured",
-      "summary": "Cursor Pagination (keyset pagination) fetches pages using an opaque pointer to the last seen row's unique sort key (`WHERE (created_at, id) < ($1, $2) LIMIT 20`), keeping query speed constant `O(1)` at page 50,000 and eliminating duplicate or skipped items when new rows arrive.",
+      "summary": "Cursor Pagination (keyset pagination) fetches pages using an opaque pointer to the last seen row's unique sort key (`WHERE (created_at, id) < ($1, $2) LIMIT 20`), keeping page 50,000 about as fast as page 1 (one `O(log N)` index seek) and eliminating duplicate or skipped items when new rows arrive.",
       "how_it_works_md": "Classic `OFFSET 100000 LIMIT 20` forces Postgres to walk, sort, and throw away 100,000 rows before returning 20, making deep pages linearly slower (`O(OFFSET)`).\n\n1. Drift bug in OFFSET: if a user reads page 1 (rows 1..20) and 2 new notifications arrive at the top, page 2 (`OFFSET 20`) shifts everything down by 2, returning duplicates of rows 19 and 20.\n2. Composite tie-breaker key: timestamps alone are NOT unique (`created_at` collisions happen at the same millisecond). Always include a unique `id` tie-breaker: `(created_at, id) < (cursor_ts, cursor_id)` supported by an index on `(created_at DESC, id DESC)`.\n3. `LIMIT + 1` check: fetch `page_size + 1` rows; if row `page_size + 1` exists, `has_more = true`, drop the extra row, and base64-encode `(last.created_at, last.id)` as `next_cursor`.",
       "worked_example_md": "Row-value comparison query in PostgreSQL:\n```sql\n-- Index required for fast keyset seek:\nCREATE INDEX CONCURRENTLY idx_events_feed\nON events (tenant_id, created_at DESC, id DESC);\n\n-- Fetch next 20 items after decoded cursor ('2026-12-24T10:00:00Z', 98412):\nSELECT id, event_type, created_at\nFROM events\nWHERE tenant_id = $1\n  AND (created_at, id) < ($2::timestamptz, $3::bigint)\nORDER BY created_at DESC, id DESC\nLIMIT 21;\n```\nRow 21 tells the API `has_more = true` without running an expensive `SELECT COUNT(*)`. Deep page 10,000 runs in ~0.5 ms instead of ~900 ms.",
       "on_the_job": [
@@ -557,7 +555,7 @@
         }
       ],
       "related_terms": ["B-Tree Index", "MVCC", "Idempotency"],
-      "visual_key": null,
+      "sim": "pagination",
       "chapter_slug": "ch24_rest_http_auth"
     },
     {
@@ -566,7 +564,7 @@
       "category": "Performance & Systems",
       "tier": "structured",
       "summary": "Multi-Version Concurrency Control (MVCC) lets PostgreSQL readers and writers work concurrently without blocking each other by keeping old row versions (`xmin`/`xmax` transaction IDs) in the table heap so every transaction sees a consistent snapshot.",
-      "how_it_works_md": "In old lock-based databases, a long reporting query blocked every writer, and writers blocked readers. Postgres solves this with row versioning:\n\n1. Non-blocking reads and writes: an `UPDATE` does NOT overwrite bytes in place; it marks the old tuple's `xmax = current_xid` and writes a brand-new tuple with `xmin = current_xid`. Active `SELECT` snapshots created earlier still read the old tuple cleanly without locks.\n2. Dead tuples & table bloat: once no active transaction needs the old tuple version, it becomes dead space. Without `autovacuum`, dead tuples accumulate, bloating tables and slowing sequential and index scans.\n3. Transaction ID wraparound & long txns: a single forgotten idle-in-transaction session from hours ago pins the visibility horizon, blocking `autovacuum` from reclaiming dead tuples across the whole table.",
+      "how_it_works_md": "In old lock-based databases, a long reporting query blocked every writer, and writers blocked readers. Postgres solves this with row versioning:\n\n1. Non-blocking reads and writes: an `UPDATE` does NOT overwrite bytes in place; it marks the old tuple's `xmax = current_xid` and writes a brand-new tuple with `xmin = current_xid`. Active `SELECT` snapshots created earlier still read the old tuple cleanly without locks.\n2. Dead tuples & table bloat: once no active transaction needs the old tuple version, it becomes dead space. Without `autovacuum`, dead tuples accumulate, bloating tables and slowing sequential and index scans.\n3. Transaction ID wraparound & long txns: a single forgotten idle-in-transaction session from hours ago pins the visibility horizon, blocking `autovacuum` from reclaiming newer dead tuples in every table of the database.",
       "worked_example_md": "Inspecting row versions (`xmin`, `xmax`, `ctid`) and dead tuples in Postgres:\n```sql\n-- See physical tuple location and transaction birth/death IDs\nSELECT ctid, xmin, xmax, balance FROM wallets WHERE user_id = 101;\n\n-- Check tables with dangerous dead-tuple bloat\nSELECT relname, n_live_tup, n_dead_tup, last_autovacuum\nFROM pg_stat_user_tables\nORDER BY n_dead_tup DESC\nLIMIT 10;\n```\nIf `n_dead_tup` climbs into millions on a high-churn queue table, tune `autovacuum_vacuum_scale_factor` down (for example `0.02` instead of default `0.2`) and kill stale `idle in transaction` sessions.",
       "on_the_job": [
         "Set `idle_in_transaction_session_timeout = '30s'` in Postgres so crashed client scripts never hold snapshots open for hours and starve `autovacuum`.",
@@ -586,7 +584,7 @@
         }
       ],
       "related_terms": ["ACID Transaction", "B-Tree Index", "Optimistic Locking", "Cursor Pagination"],
-      "visual_key": null,
+      "sim": "acid_transaction",
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -615,7 +613,7 @@
         }
       ],
       "related_terms": ["ACID Transaction", "MVCC", "Idempotency", "B-Tree Index"],
-      "visual_key": null,
+      "sim": "acid_transaction",
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -625,7 +623,7 @@
       "tier": "structured",
       "summary": "A Cache Stampede (thundering herd on cache expiry) happens when a hot cached key expires or is evicted and hundreds of concurrent requests simultaneously miss Redis and slam the underlying database or LLM endpoint to recompute the exact same value.",
       "how_it_works_md": "Imagine a homepage leaderboard or RAG policy summary cached in Redis with `TTL = 300s` serving 400 req/sec.\n\n1. At `300.00s`, Redis deletes the key. In the next 500 ms while the DB query takes to rebuild it, 200 requests see `GET -> nil` and ALL 200 run the heavy DB query simultaneously, spiking DB CPU to 100 percent and cascading into timeouts.\n2. Fix 1 (Singleflight / Mutex lock): only ONE request per key acquires a short distributed lease (`SET lock:key 1 NX PX 3000`) or in-process `singleflight` future to recompute, while peers briefly wait or serve stale data.\n3. Fix 2 (Stale-While-Revalidate + Probabilistic Early Refresh): serve slightly stale cached JSON while one background task refreshes it before hard TTL expiry, and add random jitter to TTLs (`300 + random(-30, +30)`) so batch-warmed keys do not all expire at once.",
-      "worked_example_md": "In-process singleflight + Redis stale-while-revalidate pattern in Python:\n```python\n_inflight: dict[str, asyncio.Future] = {}\n\nasync def get_hot_summary(key: str) -> str:\n    val = await redis.get(key)\n    if val is not None:\n        return val\n    if key in _inflight:\n        return await asyncio.shield(_inflight[key])  # coalesce concurrent misses!\n    fut = asyncio.get_running_loop().create_future()\n    _inflight[key] = fut\n    try:\n        fresh = await compute_expensive_summary(key)\n        await redis.set(key, fresh, ex=300 + random.randint(0, 45))\n        fut.set_result(fresh)\n        return fresh\n    except Exception as exc:\n        fut.set_exception(exc)\n        raise\n    finally:\n        _inflight.pop(key, None)\n```",
+      "worked_example_md": "In-process singleflight with a jittered Redis TTL in Python:\n```python\n_inflight: dict[str, asyncio.Task] = {}\n\nasync def rebuild(key: str) -> str:\n    fresh = await compute_expensive_summary(key)\n    await redis.set(key, fresh, ex=300 + random.randint(0, 45))\n    return fresh\n\nasync def get_hot_summary(key: str) -> str:\n    val = await redis.get(key)\n    if val is not None:\n        return val\n    task = _inflight.get(key)\n    if task is None:\n        task = asyncio.create_task(rebuild(key))\n        _inflight[key] = task\n        task.add_done_callback(lambda _: _inflight.pop(key, None))\n    return await asyncio.shield(task)  # coalesce misses; one disconnect cannot cancel the rebuild\n```",
       "on_the_job": [
         "Always add random jitter to cache TTLs whenever seeding many keys together (for example during a nightly warm-up job).",
         "Cache negative results briefly (`TTL 15-30s`) for missing IDs so repeated invalid lookups do not bypass Redis and hammer Postgres (cache penetration).",
@@ -639,12 +637,12 @@
         },
         {
           "question": "What happens in Python if a coalesced coroutine waiting on `await _inflight[key]` gets cancelled by a client disconnect without `asyncio.shield`?",
-          "strong_answer": "If the leader task itself is cancelled when one waiter disconnects, all other waiters fail too. Keep the rebuild task independent or wrap shared awaits carefully and always clean `_inflight` in `finally`.",
+          "strong_answer": "Cancelling a coroutine also cancels the future or task it is awaiting, so one disconnect kills the shared rebuild and every other waiter gets `CancelledError`. Run the rebuild as its own task, wrap each wait in `asyncio.shield`, and always remove the finished entry from `_inflight`.",
           "trap": "Leaving a failed future stuck inside `_inflight` and breaking every subsequent request."
         }
       ],
       "related_terms": ["Exponential Backoff + Jitter", "Connection Pooling", "Semantic Cache", "Token Bucket"],
-      "visual_key": null,
+      "sim": "cache_stampede",
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -653,8 +651,8 @@
       "category": "Performance & Systems",
       "tier": "structured",
       "summary": "Connection Pooling maintains a small, pre-authenticated set of reusable TCP/TLS sockets to Postgres or HTTP upstreams so requests borrow an open connection in microseconds instead of paying 30 to 100 ms TCP + TLS + auth handshakes and exhausting Postgres `max_connections`.",
-      "how_it_works_md": "Every PostgreSQL backend connection spawns an OS process (`~5-10 MB` RAM) on the DB server. A default Postgres instance allows around 100 to 200 `max_connections`.\n\n1. Without pooling: 20 autoscaling app pods each opening 15 connections = 300 connections -> Postgres crashes new logins with `FATAL: sorry, too many clients already`, or thrashing context switches tank throughput.\n2. Pool sizing math: keep per-worker pool size small (`max_size = 5 to 15`), and in serverless/high-pod clusters place **PgBouncer** (`transaction` pooling mode) in front of Postgres so 1,000 app sockets multiplex cleanly onto 30 actual DB server connections.\n3. Leak prevention: always borrow connections inside `async with pool.acquire() as conn:` so exceptions never leak sockets out of the pool.",
-      "worked_example_md": "Sizing Postgres pools safely across Kubernetes pods:\n- DB `max_connections = 100` (reserve 10 for admin/migrations -> 90 app budget).\n- If you run `10` API pods x `2` Uvicorn workers = `20` Python processes: set `asyncpg.create_pool(..., min_size=2, max_size=4)` (`20 x 4 = 80 <= 90`).\n\n```python\npool = await asyncpg.create_pool(\n    dsn=DB_URL,\n    min_size=2,\n    max_size=4,\n    max_inactive_connection_lifetime=300.0,\n    timeout=5.0,  # fail fast instead of hanging indefinitely on pool exhaustion\n)\n```",
+      "how_it_works_md": "Every PostgreSQL backend connection spawns an OS process (`~5-10 MB` RAM) on the DB server. A default Postgres instance allows 100 `max_connections`.\n\n1. Without pooling: 20 autoscaling app pods each opening 15 connections = 300 connections -> Postgres rejects new logins with `FATAL: sorry, too many clients already`, or thrashing context switches tank throughput.\n2. Pool sizing math: keep per-worker pool size small (`max_size = 5 to 15`), and in serverless/high-pod clusters place **PgBouncer** (`transaction` pooling mode) in front of Postgres so 1,000 app sockets multiplex cleanly onto 30 actual DB server connections.\n3. Leak prevention: always borrow connections inside `async with pool.acquire() as conn:` so exceptions never leak sockets out of the pool.",
+      "worked_example_md": "Sizing Postgres pools safely across Kubernetes pods:\n- DB `max_connections = 100` (reserve 10 for admin/migrations -> 90 app budget).\n- If you run `10` API pods x `2` Uvicorn workers = `20` Python processes: set `asyncpg.create_pool(..., min_size=2, max_size=4)` (`20 x 4 = 80 <= 90`).\n\n```python\npool = await asyncpg.create_pool(\n    dsn=DB_URL,\n    min_size=2,\n    max_size=4,\n    max_inactive_connection_lifetime=300.0,\n    timeout=5.0,  # limit for opening a new connection\n)\n\n# Fail fast on pool exhaustion instead of hanging indefinitely\nasync with pool.acquire(timeout=5.0) as conn:\n    row = await conn.fetchrow(\"SELECT 1\")\n```",
       "on_the_job": [
         "Set explicit `acquire` timeouts (`timeout=5.0`) so pool starvation surfaces immediately in metrics instead of stalling requests forever.",
         "If using PgBouncer in `transaction` pooling mode, disable client prepared-statement caching (`statement_cache_size=0` in `asyncpg`) unless PgBouncer >= 1.21 protocol support is configured, or queries fail with `prepared statement does not exist`.",
@@ -663,17 +661,16 @@
       "followups": [
         {
           "question": "Why does raising DB pool size from 10 to 200 per pod often make Postgres SLOWER under load?",
-          "strong_answer": "Postgres spawns one OS process per connection. Letting 200 active queries contend on an 8-core DB causes massive CPU context-switching, lock contention, and memory exhaustion. A small active pool (often `2 * cores + disk_spindles`, around 20-40 behind PgBouncer) gives far higher throughput.",
+          "strong_answer": "Postgres spawns one OS process per connection. Letting 200 active queries contend on an 8-core DB causes massive CPU context-switching, lock contention, and memory exhaustion. A small active pool (a common starting point is `2 * cores + disk_spindles`, so about 17 on that box, behind PgBouncer) gives far higher throughput.",
           "trap": "Assuming more DB connections always equals higher throughput."
         },
         {
           "question": "What breaks when you use session-level Postgres features (like `SET search_path` or prepared statements) behind PgBouncer transaction pooling?",
-          "strong_answer": "In transaction pooling, the next transaction from your app may land on a completely different backend Postgres connection, so session-level variables or unnamed server prepared statements disappear or leak across tenants.",
+          "strong_answer": "In transaction pooling, the next transaction from your app may land on a completely different backend Postgres connection, so session-level variables or server-side prepared statements disappear or leak across tenants.",
           "trap": "Enabling PgBouncer transaction pooling without checking `SET LOCAL`, `statement_cache_size=0`, and `LISTEN/NOTIFY` usage."
         }
       ],
       "related_terms": ["ACID Transaction", "MVCC", "Backpressure", "GIL"],
-      "visual_key": null,
       "chapter_slug": "ch25_postgres_mongo_redis"
     },
     {
@@ -691,7 +688,7 @@
       ],
       "followups": [
         {
-          "question": "If Postgres restarts for 15 seconds and `/readyz` checks `SELECT 1` while `/healthz` is also wired to `SELECT 1`, what happens to your API fleet?",
+          "question": "If Postgres is down for 60 seconds and `/readyz` checks `SELECT 1` while `/healthz` is also wired to `SELECT 1`, what happens to your API fleet?",
           "strong_answer": "Readiness removes every pod from the Service (503s), AND liveness kills and restarts every API pod simultaneously. When Postgres comes back, 50 cold pods slam Postgres with migrations and pool reconnects all at once. Keep liveness strictly process-local.",
           "trap": "Pointing both readiness and liveness at external DB checks."
         },
@@ -702,7 +699,7 @@
         }
       ],
       "related_terms": ["Liveness Probe", "OOMKilled", "Connection Pooling", "Event Loop"],
-      "visual_key": null,
+      "sim": "k8s_probes",
       "chapter_slug": "ch27_docker_k8s_cloud"
     },
     {
@@ -731,7 +728,7 @@
         }
       ],
       "related_terms": ["Readiness Probe", "OOMKilled", "Event Loop", "Backpressure"],
-      "visual_key": null,
+      "sim": "k8s_probes",
       "chapter_slug": "ch27_docker_k8s_cloud"
     },
     {
@@ -739,9 +736,9 @@
       "term": "OOMKilled",
       "category": "Performance & Systems",
       "tier": "structured",
-      "summary": "`OOMKilled` (exit code `137` = `128 + 9 SIGKILL`) occurs when a container exceeds its Linux cgroup `memory.limit` and the kernel OOM killer terminates the heaviest process immediately without running graceful shutdown hooks.",
-      "how_it_works_md": "In Docker and Kubernetes, every pod has a hard memory limit enforced by Linux cgroups (`resources.limits.memory`).\n\n1. Instant kernel kill: unlike CPU throttling (which merely slows a container down), crossing the memory limit triggers `SIGKILL` (`137`). Python/Node `finally` blocks, `SIGTERM` handlers, and flush logs do NOT run.\n2. Common AI/backend culprits: loading an embedding/reranker model inside EVERY Gunicorn/Uvicorn worker process (`4 workers x 900 MB = 3.6 GB` on a `2 GB` pod), buffering huge uploaded PDFs/videos fully in memory, or unbounded `asyncio` task queues with zero backpressure.\n3. Node.js trap: V8's default heap limit might exceed or ignore container cgroup memory on older configs, or native C++ Buffers (like Sharp/PDF libs) allocate off-heap memory outside `--max-old-space-size`.",
-      "worked_example_md": "Diagnosing and fixing an `OOMKilled` Uvicorn deployment:\n```bash\n# Confirm exact exit reason (State.Terminated.Reason: OOMKilled, ExitCode: 137)\nkubectl describe pod api-7f9b8c-x2k9p\n```\nSuppose pod limit is `2Gi`, and `Dockerfile` runs `uvicorn app:app --workers 4` where each worker loads a 450 MB local SentenceTransformer (`4 x 450 MB = 1.8 GB` + `350 MB` request buffers = `2.15 GB` -> `OOMKilled`!).\n\nFix options:\n1. Offload the embedding model to a dedicated inference service or run `--workers 1 --preload` (copy-on-write shared weights where supported) with async I/O.\n2. Set `requests.memory == limits.memory` (`Guaranteed` QoS) so node-level pressure does not evict pods unexpectedly.\n3. Stream large files (`UploadFile` chunked reads) instead of `await file.read()`.",
+      "summary": "`OOMKilled` (exit code `137` = `128 + 9 SIGKILL`) occurs when a container exceeds its Linux cgroup `memory.limit` and the kernel OOM killer kills it immediately with `SIGKILL`, without running graceful shutdown hooks.",
+      "how_it_works_md": "In Docker and Kubernetes, a container with a memory limit (`resources.limits.memory`) has it enforced as a hard cap by Linux cgroups.\n\n1. Instant kernel kill: unlike CPU throttling (which merely slows a container down), crossing the memory limit triggers `SIGKILL` (`137`). Python/Node `finally` blocks, `SIGTERM` handlers, and flush logs do NOT run.\n2. Common AI/backend culprits: loading an embedding/reranker model inside EVERY Gunicorn/Uvicorn worker process (`4 workers x 900 MB = 3.6 GB` on a `2 GB` pod), buffering huge uploaded PDFs/videos fully in memory, or unbounded `asyncio` task queues with zero backpressure.\n3. Node.js trap: V8's default heap limit might exceed or ignore container cgroup memory on older configs, or native C++ Buffers (like Sharp/PDF libs) allocate off-heap memory outside `--max-old-space-size`.",
+      "worked_example_md": "Diagnosing and fixing an `OOMKilled` Uvicorn deployment:\n```bash\n# Confirm exact exit reason (State.Terminated.Reason: OOMKilled, ExitCode: 137)\nkubectl describe pod api-7f9b8c-x2k9p\n```\nSuppose the container limit is `2Gi`, and `Dockerfile` runs `uvicorn app:app --workers 4` where each worker loads a 450 MB local SentenceTransformer (`4 x 450 MB = 1.8 GB` + `350 MB` request buffers = `2.15 GB`, about 2.52 MB above 2 GiB if all allocations are distinct and resident. Verify actual cgroup usage and the termination reason.).\n\nFix options:\n1. Offload the embedding model to a dedicated inference service or run one worker with async I/O (Gunicorn's `--preload` can also share weights copy-on-write between forked workers).\n2. For Guaranteed QoS, set matching nonzero CPU and memory requests and limits for every container. This does not eliminate eviction or out-of-memory risk.\n3. Stream large files (`UploadFile` chunked reads) instead of `await file.read()`.",
       "on_the_job": [
         "Remember exit code `137` can mean EITHER `OOMKilled` OR `SIGKILL` after `terminationGracePeriodSeconds` expired; always verify `Reason: OOMKilled` in `kubectl describe pod` or `dmesg`.",
         "Graph container working-set memory (`container_memory_working_set_bytes`) rather than just Python `gc` heap, because C extensions, PyTorch tensors, and file page cache count toward cgroup limits.",
@@ -760,7 +757,7 @@
         }
       ],
       "related_terms": ["GIL", "Backpressure", "Readiness Probe", "Liveness Probe"],
-      "visual_key": null,
+      "sim": "k8s_probes",
       "chapter_slug": "ch27_docker_k8s_cloud"
     }
   ]

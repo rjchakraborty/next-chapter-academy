@@ -72,9 +72,23 @@ void test_anti_windup_prevents_runaway_under_saturation() {
     /* Dropping setpoint below current measurement should quickly drive output negative. */
     const double recovery_out = pid.update(-2.0, 0.0, 0.01);
 
+    /* Same protection when saturated low. */
+    PidController low(cfg);
+    for (int i = 0; i < 500; ++i) {
+        (void)low.update(-50.0, 0.0, 0.01);
+    }
+    const bool low_ok = near(low.last_output(), -10.0) && (low.integral() >= -0.1);
+
+    /* Unsaturated output: the integral still stops at i_max. */
+    PidController limited(PidConfig{0.0, 1.0, 0.0, -100.0, 100.0, -0.5, 0.5});
+    for (int i = 0; i < 100; ++i) {
+        (void)limited.update(1.0, 0.0, 0.1);
+    }
+
     const bool ok = near(sat_out, 10.0) &&
                     (sat_integral <= 0.1) &&
-                    (recovery_out < 0.0);
+                    (recovery_out < 0.0) &&
+                    low_ok && near(limited.integral(), 0.5);
     report("anti_windup_prevents_runaway_under_saturation", ok);
 }
 

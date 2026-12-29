@@ -29,6 +29,8 @@ def test_route_query_tier():
     assert mod.route_query_tier("Tag this ticket", requires_tools=True) == "frontier"
     assert mod.route_query_tier("Tag this ticket", confidence=0.5) == "frontier"
     assert mod.route_query_tier("Please architect a multi-step RAG pipeline") == "frontier"
+    assert mod.route_query_tier("word " * 40) == "small"
+    assert mod.route_query_tier("word " * 41) == "frontier"
 
 
 def test_estimate_monthly_savings():

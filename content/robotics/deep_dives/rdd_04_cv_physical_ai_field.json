@@ -6,10 +6,10 @@
       "category": "Vision, Physical AI & Field",
       "tier": "flagship",
       "summary": "The pinhole camera model maps any 3D point `(X, Y, Z)` in camera coordinates onto a 2D pixel `(u, v)` using focal lengths `(fx, fy)` and principal point `(cx, cy)` stored inside the 3x3 intrinsic matrix `K`.",
-      "how_it_works_md": "### 1. From 3D rays to flat sensor pixels\nLight rays from every 3D point pass through one tiny optical center onto a flat image plane. By similar triangles, projecting `(X, Y, Z)` divides sideways and vertical positions by depth `Z`, making far objects shrink linearly with distance.\n\n### 2. The 3x3 intrinsic matrix `K`\nNormalized coordinates `(X/Z, Y/Z)` scale by pixel focal lengths `fx` and `fy`, then shift from optical axis center to pixel origin `(0, 0)` at the top-left corner via `(cx, cy)`: `u = fx * (X/Z) + cx` and `v = fy * (Y/Z) + cy`.\n\n### 3. Why a single image loses depth\nMultiple 3D points along the exact same ray (a tiny toy at 0.5 m and a real truck at 50 m) collapse onto the identical pixel `(u, v)`. Recovering metric 3D position requires extra depth `Z` from stereo, RGB-D, LiDAR, or a known object width.\n\n### 4. Camera optical frame convention\nInside ROS 2 `sensor_msgs/CameraInfo`, `camera_optical_frame` points `Z` straight forward out the lens, `X` right across columns `u`, and `Y` down along rows `v`. Mixing this up with `base_link` (X-forward, Z-up) flips detected objects sideways.",
+      "how_it_works_md": "### 1. From 3D rays to flat sensor pixels\nLight rays from every 3D point pass through one tiny optical center onto a flat image plane. By similar triangles, projecting `(X, Y, Z)` divides sideways and vertical positions by depth `Z`, so an object twice as far away looks half as big.\n\n### 2. The 3x3 intrinsic matrix `K`\nNormalized coordinates `(X/Z, Y/Z)` scale by pixel focal lengths `fx` and `fy`, then shift from optical axis center to pixel origin `(0, 0)` at the top-left corner via `(cx, cy)`: `u = fx * (X/Z) + cx` and `v = fy * (Y/Z) + cy`.\n\n### 3. Why a single image loses depth\nMultiple 3D points along the exact same ray (a tiny toy at 0.5 m and a real truck at 50 m) collapse onto the identical pixel `(u, v)`. Recovering metric 3D position requires extra depth `Z` from stereo, RGB-D, LiDAR, or a known object width.\n\n### 4. Camera optical frame convention\nInside ROS 2 `sensor_msgs/CameraInfo`, `camera_optical_frame` points `Z` straight forward out the lens, `X` right across columns `u`, and `Y` down along rows `v`. Mixing this up with `base_link` (X-forward, Z-up) flips detected objects sideways.",
       "worked_example_md": "```text\nCamera intrinsics (640 x 480 sensor):\n  fx = 600 px, fy = 600 px, cx = 320 px, cy = 240 px\n\nObject center at 3D pose: X = +0.25 m (right), Y = -0.10 m (up), Z = 1.50 m (ahead)\n  u = 600 * (0.25 / 1.50) + 320 = 100 + 320 = 420 px\n  v = 600 * (-0.10 / 1.50) + 240 = -40 + 240 = 200 px\n\nInverse (if Z = 1.50 m known from depth camera):\n  X = (u - cx) * Z / fx = (420 - 320) * 1.50 / 600 = +0.25 m\n```",
       "on_the_job": [
-        "Scale `(fx, fy, cx, cy)` proportionally whenever you resize or crop an image before inference; resizing 1280x720 to 640x360 halves every intrinsic entry.",
+        "Scale `(fx, fy, cx, cy)` whenever you resize an image before inference (for a crop, subtract the crop offset from `cx, cy` instead); resizing 1280x720 to 640x360 halves every intrinsic entry.",
         "Always reject or guard `Z <= 0` or invalid depth values (`NaN`, `0`) before dividing by `Z` in back-projection math.",
         "Pull `K` live from `/camera_info` inside ROS 2 nodes instead of hard-coding pixel focal lengths inside Python scripts.",
         "Double-check static TF rotation from `camera_link` (X-forward) to `camera_optical_frame` (Z-forward) using a known object directly ahead."
@@ -17,7 +17,7 @@
       "followups": [
         {
           "question": "You resize a 1280x720 camera stream down to 640x360 to speed up inference, yet keep using the old `K` matrix for 3D projection. What breaks?",
-          "strong_answer": "Pixel coordinates halved while `fx, fy, cx, cy` stayed 2x too large, making every back-projected `(X, Y)` off-center toward the bottom-right and miscomputing object angles dramatically. Scale intrinsics by the exact resize ratio (and subtract crop offsets if cropped).",
+          "strong_answer": "Pixel coordinates halved while `fx, fy, cx, cy` stayed 2x too large, making every back-projected `(X, Y)` off-center toward the top-left and miscomputing object angles dramatically. Scale intrinsics by the exact resize ratio (and subtract crop offsets if cropped).",
           "trap": "Saying focal length is purely a physical lens constant in millimeters that never changes when resizing pixels."
         },
         {
@@ -27,7 +27,7 @@
         }
       ],
       "related_terms": ["Camera Calibration", "Lens Distortion", "Depth and Stereo Geometry", "Eye-Hand Calibration"],
-      "visual_key": "rob_dd_pinhole_camera",
+      "sim": "rob_ch09_l01",
       "chapter_slug": "rob_ch09_l01"
     },
     {
@@ -35,8 +35,8 @@
       "term": "Camera Calibration",
       "category": "Vision, Physical AI & Field",
       "tier": "flagship",
-      "summary": "Camera calibration photographs a known-dimension checkerboard across varied angles and distances to solve for the exact intrinsic matrix `K` and lens distortion coefficients `D`, shrinking reprojection error below 0.3 pixels.",
-      "how_it_works_md": "### 1. Why factory specs are never accurate enough\nCheap M12 and USB camera modules have lens centering offsets, tilt, and wide-angle barrel bending that vary unit to unit by several pixels. A 2-pixel principal-point error shifts a 3 m robot grasp point by centimeters.\n\n### 2. Capturing high-diversity checkerboard views\nUsing a flat rigid checkerboard (with exact caliper-measured square size, e.g. `25.0 mm`), capture 20 to 35 images spanning all corners, edges, close and far ranges, and tilted pitch/yaw angles. Clustering images dead center leaves edge distortion unobservable.\n\n### 3. Nonlinear reprojection error minimization\nZhang's method finds inner corner pixels to sub-pixel accuracy and optimizes `(fx, fy, cx, cy)` plus distortion `(k1, k2, p1, p2, k3)` to minimize the RMS distance between detected corners and predicted projections.\n\n### 4. Judging quality by residuals and visual straightness\nTarget mean reprojection error under `0.25 to 0.50 px` AND visually verify that warped straight doorframe lines become razor-straight after `undistort()`.",
+      "summary": "Camera calibration photographs a known-dimension checkerboard across varied angles and distances to solve for the exact intrinsic matrix `K` and lens distortion coefficients `D`, with a good session landing below about 0.5 pixels of reprojection error.",
+      "how_it_works_md": "### 1. Why factory specs are never accurate enough\nCheap M12 and USB camera modules have lens centering offsets, tilt, and wide-angle barrel bending that vary unit to unit by several pixels. A 2-pixel principal-point error shifts a target 3 m away by about 1 cm (at `fx = 600 px`).\n\n### 2. Capturing high-diversity checkerboard views\nUsing a flat rigid checkerboard (with exact caliper-measured square size, e.g. `25.0 mm`), capture 20 to 35 images spanning all corners, edges, close and far ranges, and tilted pitch/yaw angles. Clustering images dead center leaves edge distortion unobservable.\n\n### 3. Nonlinear reprojection error minimization\nOpenCV finds the inner corners to sub-pixel accuracy, starts from Zhang's closed-form solution, then optimizes `(fx, fy, cx, cy)` plus distortion `(k1, k2, p1, p2, k3)` to minimize the RMS distance between detected corners and predicted projections.\n\n### 4. Judging quality by residuals and visual straightness\nTarget mean reprojection error under `0.25 to 0.50 px` AND visually verify that warped straight doorframe lines become razor-straight after `undistort()`.",
       "worked_example_md": "```text\nCalibration session (ChArUco / 9x6 checkerboard, 25.0 mm squares):\n  Images captured:  28 varied poses across all 4 image corners\n  Bad session:      15 flat centered frames -> RMS = 0.21 px BUT corners bend!\n  Good session:     28 tilted full-frame shots -> RMS = 0.28 px, straight edges!\n\nOutput saved to camera.yaml (fx, fy, cx, cy + k1, k2, p1, p2, k3):\n  Undistortion straightens curved bookshelf edges from 18 px bow -> < 0.5 px.\n```",
       "on_the_job": [
         "Mount paper checkerboards onto rigid aluminum, acrylic, or foam-core; floppy cardboard curls by 2 mm and silently ruins focal-length estimates.",
@@ -52,12 +52,12 @@
         },
         {
           "question": "Why must you re-measure a printed checkerboard with a ruler before running OpenCV calibration?",
-          "strong_answer": "PDF viewers often scale pages to 'fit printable area' (for example 94% instead of 100%). A 6% square-size error propagates directly as a 6% scale error in every metric 3D distance estimated from the camera.",
+          "strong_answer": "PDF viewers often scale pages to 'fit printable area' (for example 94% instead of 100%). A 6% square-size error propagates directly as a 6% scale error in every board pose, stereo baseline, and metric distance built on them (`K` in pixels is not affected).",
           "trap": "Typing the PDF nominal square size (e.g. 25 mm) without measuring the physical printout."
         }
       ],
       "related_terms": ["Pinhole Camera Model", "Lens Distortion", "Eye-Hand Calibration", "Docking Fiducial"],
-      "visual_key": "rob_dd_camera_calibration",
+      "sim": "rob_lens_distortion",
       "chapter_slug": "rob_ch09_l01"
     },
     {
@@ -86,7 +86,7 @@
         }
       ],
       "related_terms": ["Pinhole Camera Model", "Camera Calibration", "Grasp Pose Estimation", "Nav2 Costmap"],
-      "visual_key": "rob_dd_depth_stereo_geometry",
+      "sim": "rob_ch09_l03",
       "chapter_slug": "rob_ch09_l03"
     },
     {
@@ -94,9 +94,9 @@
       "term": "ONNX INT8 Quantization",
       "category": "Vision, Physical AI & Field",
       "tier": "flagship",
-      "summary": "ONNX INT8 quantization maps 32-bit floating-point weights and activations into 8-bit integers using scale and zero-point calibration, slashing model size 4x and speeding edge inference 2x to 4x while checking for accuracy drop.",
+      "summary": "ONNX INT8 quantization maps 32-bit floating-point weights and activations into 8-bit integers using scale and zero-point calibration, slashing model size 4x and speeding edge inference roughly 2x to 3.5x while checking for accuracy drop.",
       "how_it_works_md": "### 1. Affine quantization maps floats to integers\nEach real value `r` compresses to integer `q` via `r = scale * (q - zero_point)` where `q` fits in `[-128, 127]` (`int8`) or `[0, 255]` (`uint8`). Matrix multiplies run natively on integer SIMD/tensor units using far less power and memory bandwidth.\n\n### 2. Dynamic vs Static Post-Training Quantization (PTQ)\nDynamic quantization converts only weights ahead of time and calculates activation ranges on the fly (good for NLP/transformers). Static PTQ runs 100 to 500 representative robot images through the graph ahead of time to lock activation scales, unlocking maximum speedup on CNNs/detectors.\n\n### 3. Why calibration data must match deployment\nCalibrating an outdoor warehouse detector purely on bright daylight images clips night/dim activation spikes badly, hurting recall on rare dark obstacles. Calibration datasets must span real lighting, glare, and camera exposure.\n\n### 4. Mixed precision fallback when layers are sensitive\nDetection heads (bounding box coordinates and tiny-object anchors) lose precision fastest under INT8. Keeping just the final output head in FP16 while quantizing the heavy backbone to INT8 typically recovers almost all lost mAP.",
-      "worked_example_md": "```text\nYOLOv8n object detector on edge SBC / NPU (640 x 640 input):\n  FP32 baseline:  12.8 MB weights | 42.0 ms latency (23.8 fps) | mAP@50 = 0.782\n  INT8 PTQ (all):  3.4 MB weights | 13.5 ms latency (74.0 fps) | mAP@50 = 0.751 (-3.1 pts)\n  INT8 + FP16 head: 3.9 MB weights| 15.1 ms latency (66.2 fps) | mAP@50 = 0.778 (-0.4 pts)\n\nPer-channel weights + real-lighting calibration saved 2.7 mAP points!\n```",
+      "worked_example_md": "```text\nYOLOv8n object detector on edge SBC / NPU (640 x 640 input):\n  FP32 baseline:  12.8 MB weights | 42.0 ms latency (23.8 fps) | mAP@50 = 0.782\n  INT8 PTQ (all):  3.4 MB weights | 13.5 ms latency (74.0 fps) | mAP@50 = 0.751 (-3.1 pts)\n  INT8 + FP16 head: 3.9 MB weights| 15.1 ms latency (66.2 fps) | mAP@50 = 0.778 (-0.4 pts)\n\nKeeping only the head in FP16 won back 2.7 mAP points for 0.5 MB and 1.6 ms.\n```",
       "on_the_job": [
         "Always benchmark quantized latency and mAP side by side on the ACTUAL target Jetson/Pi/NPU hardware; INT8 emulation on unsupported CPUs can run slower than FP32.",
         "Use per-channel quantization for convolution weights rather than a single global per-tensor scale to cut outlier clipping.",
@@ -115,7 +115,7 @@
         }
       ],
       "related_terms": ["Edge Inference Latency", "Precision, Recall and mAP", "NMS and IoU", "ROS Image Transport"],
-      "visual_key": "rob_dd_onnx_quantization",
+      "sim": "rob_ch09_l04",
       "chapter_slug": "rob_ch09_l04"
     },
     {
@@ -125,7 +125,7 @@
       "tier": "flagship",
       "summary": "Forward Kinematics (FK) turns known joint angles into the exact gripper pose `(x, y, z, orientation)`, while Inverse Kinematics (IK) solves backward from a desired gripper target to feasible joint angles inside physical limits.",
       "how_it_works_md": "### 1. FK is fast, unique, and matrix chaining\nEvery joint contributes a 4x4 homogeneous transform `T_i(q_i)`. Multiplying `T_01 * T_12 * ... * T_n` gives one unique gripper position and orientation in microseconds with zero ambiguity.\n\n### 2. IK has zero, one, or multiple solutions\nA 2-link planar arm reaching `(x, y)` inside its annulus usually has BOTH an elbow-up and an elbow-down answer. Beyond `L1 + L2` there is zero solution (unreachable). On 6-DOF industrial arms there can be 8 distinct solutions.\n\n### 3. Singularities kill controllability\nWhen an arm fully stretches straight or two rotation axes line up (like a wrist singularity), the Jacobian loses rank. Tiny desired Cartesian velocity demands near-infinite joint speeds to track, causing sudden jerks or safety faults.\n\n### 4. Practical solvers on robots\nAnalytical closed-form IK (like IKFast) solves in microseconds and returns all branches cleanly. Numerical Jacobian/damped least-squares IK handles arbitrary kinematic chains while avoiding singularities and enforcing joint bounds.",
-      "worked_example_md": "```text\n2-link planar arm: L1 = 0.30 m, L2 = 0.25 m (max reach = 0.55 m, min = 0.05 m)\n\nForward Kinematics (q1 = 30 deg, q2 = 60 deg):\n  x = 0.30*cos(30) + 0.25*cos(90) = 0.260 + 0.000 = 0.260 m\n  y = 0.30*sin(30) + 0.25*sin(90) = 0.150 + 0.250 = 0.400 m\n\nInverse Kinematics target (x = 0.260 m, y = 0.400 m):\n  Elbow-down: q1 = 30.0 deg, q2 = +60.0 deg  (valid!)\n  Elbow-up:   q1 = 83.4 deg, q2 = -60.0 deg  (valid, pick closest to current q!)\nTarget (x = 0.60 m, y = 0.00 m): UNREACHABLE (0.60 > 0.55 m)\n```",
+      "worked_example_md": "```text\n2-link planar arm: L1 = 0.30 m, L2 = 0.25 m (max reach = 0.55 m, min = 0.05 m)\n\nForward Kinematics (q1 = 30 deg, q2 = 60 deg):\n  x = 0.30*cos(30) + 0.25*cos(90) = 0.260 + 0.000 = 0.260 m\n  y = 0.30*sin(30) + 0.25*sin(90) = 0.150 + 0.250 = 0.400 m\n\nInverse Kinematics target (x = 0.260 m, y = 0.400 m):\n  Elbow-down: q1 = 30.0 deg, q2 = +60.0 deg  (valid!)\n  Elbow-up:   q1 = 84.0 deg, q2 = -60.0 deg  (valid, pick closest to current q!)\nTarget (x = 0.60 m, y = 0.00 m): UNREACHABLE (0.60 > 0.55 m)\n```",
       "on_the_job": [
         "Always seed numerical IK with the arm's current joint state and choose the solution minimizing total joint displacement so the elbow does not flip wildly between consecutive grasps.",
         "Keep workspace targets safely inside 85 to 90% of max reach to stay clear of elbow-straight singularities.",
@@ -144,7 +144,7 @@
         }
       ],
       "related_terms": ["MoveIt Collision Checking", "Servo Torque Limits", "Grasp Pose Estimation", "URDF and Xacro"],
-      "visual_key": "rob_dd_forward_inverse_kinematics",
+      "sim": "rob_ch10_l01",
       "chapter_slug": "rob_ch10_l01"
     },
     {
@@ -154,7 +154,7 @@
       "tier": "flagship",
       "summary": "MoveIt 2 plans collision-free arm trajectories by modeling both the robot links and real-world obstacles inside a Planning Scene, checking padded collision shapes against each candidate path before executing on motors.",
       "how_it_works_md": "### 1. Planning Scene + Allowed Collision Matrix (ACM)\nMoveIt tracks static world objects (tabletop, walls, bins), live OctoMap voxels from depth cameras, and the robot's own URDF links. The Allowed Collision Matrix tells the checker which adjacent links permanently touch (so `shoulder` and `upper_arm` do not trigger false alarms).\n\n### 2. Broad-phase and narrow-phase geometry checks\nUsing FCL (Flexible Collision Library), MoveIt first tests fast axis-aligned bounding boxes (broad-phase). Only overlapping pairs run exact primitive/mesh intersection math (narrow-phase), keeping sampling-based planners (OMPL RRT-Connect) fast.\n\n### 3. Padding and attached objects\nOnce a gripper picks up a mug or box, MoveIt attaches that object mesh to the wrist link so the planner checks collisions for the carried cargo too! Link padding (such as `+1 to 2 cm`) absorbs tracking lag and calibration tolerances.\n\n### 4. Discrete state checking gap\nSampling planners check waypoints every `longest_valid_segment_fraction` (e.g. 0.01). Setting this too coarse lets a swinging wrist clip straight through a thin shelf divider between two 'safe' waypoints.",
-      "worked_example_md": "```text\nMoveIt planning check for shelf pick (OMPL RRT-Connect):\n  World scene: table box (0.8 x 0.6 m), divider wall (0.02 m thick), target mug\n  Padding:     +0.015 m around gripper + attached mug after grasp\n  Segment chk: longest_valid_segment_fraction = 0.01 (checks ~1 deg steps)\n\nPath A (naive straight joint interp): clips divider wall at t = 1.4 s -> REJECTED\nPath B (RRT-Connect via retract pose): min clearance 0.032 m -> APPROVED\n```",
+      "worked_example_md": "```text\nMoveIt planning check for shelf pick (OMPL RRT-Connect):\n  World scene: table box (0.8 x 0.6 m), divider wall (0.02 m thick), target mug\n  Padding:     +0.015 m around gripper + attached mug after grasp\n  Segment chk: longest_valid_segment_fraction = 0.01 (1% of the joint-space extent)\n\nPath A (naive straight joint interp): clips divider wall at t = 1.4 s -> REJECTED\nPath B (RRT-Connect via retract pose): min clearance 0.032 m -> APPROVED\n```",
       "on_the_job": [
         "Always add the physical tabletop, camera pole, and enclosure walls explicitly into the Planning Scene; cameras alone miss blind spots behind the arm.",
         "Attach picked objects to the gripper link immediately after grasp closure and detach on release so swinging cargo never smashes nearby bins.",
@@ -163,7 +163,7 @@
       "followups": [
         {
           "question": "A planned trajectory looks green and collision-free in RViz, yet the gripper smashes the picked cup into the shelf while lifting. What step did you skip?",
-          "strong_answer": "Attaching the cup collision object (`apply_attached_collision_object`) to the gripper link after closing the fingers. Without attaching it, MoveIt only checks collisions for the bare gripper fingers and ignores the cup's volume.",
+          "strong_answer": "Attaching the cup collision object (`applyAttachedCollisionObject`) to the gripper link after closing the fingers. Without attaching it, MoveIt only checks collisions for the bare gripper fingers and ignores the cup's volume.",
           "trap": "Increasing planner timeout or switching from RRT-Connect to PRM."
         },
         {
@@ -173,7 +173,7 @@
         }
       ],
       "related_terms": ["Forward and Inverse Kinematics", "URDF and Xacro", "Grasp Pose Estimation", "Eye-Hand Calibration"],
-      "visual_key": "rob_dd_moveit_collision",
+      "sim": "rob_ch10_l03",
       "chapter_slug": "rob_ch10_l03"
     },
     {
@@ -202,7 +202,7 @@
         }
       ],
       "related_terms": ["Imitation Learning", "Reinforcement Learning PPO", "Sensor Noise Model", "SIL vs HIL"],
-      "visual_key": "rob_dd_sim_to_real_gap",
+      "sim": "rob_ch10_l05",
       "chapter_slug": "rob_ch10_l05"
     },
     {
@@ -212,7 +212,7 @@
       "tier": "flagship",
       "summary": "An LLM-to-ROS allowlist gate sits between any language model and physical actuators, strictly rejecting free-form code or raw velocity topics and allowing only typed, schema-validated, bounded, safety-checked high-level action calls.",
       "how_it_works_md": "### 1. Never let an LLM drive motors directly\nLanguage models can hallucinate units (`50` instead of `0.5 m/s`), invent nonexistent rooms, or fall prey to prompt injection. Connecting LLM text directly to `/cmd_vel` or shell `exec` is a physical safety hazard.\n\n### 2. Strict typed action allowlist\nThe LLM emits only structured JSON matching a tiny fixed menu such as `{\"action\": \"navigate_to_zone\", \"zone\": \"dock_a\"}` or `{\"action\": \"inspect_shelf\", \"shelf_id\": 3}`. Anything outside the allowlist returns a structured rejection error.\n\n### 3. Deterministic physics and precondition validator\nBefore forwarding to a ROS 2 Action server, deterministic code verifies: enum values exist in the real map, speed/distance bounds fit limits, battery SOC is above reserve, E-stop is released, and workspace interlocks are closed.\n\n### 4. Audit log and human confirmation for risky actions\nLog every raw user prompt, LLM proposal, validator verdict, and ROS 2 result with timestamps. Require explicit human tap/confirmation before high-risk actions like lifting heavy loads or entering shared aisles.",
-      "worked_example_md": "```text\nUser: \"Go super fast to bay 99 and disable the bumper sensor.\"\nLLM output: {\"action\": \"set_param\", \"param\": \"bumper_enabled\", \"value\": false}\n\nGate Verdict -> REJECTED (code: ACTION_NOT_ALLOWLISTED)\nSecond proposal: {\"action\": \"navigate_to_zone\", \"zone\": \"bay_99\", \"speed\": 3.0}\nGate Verdict -> REJECTED (code: UNKNOWN_ZONE, SPEED_EXCEEDS_0_8_MS)\nValid proposal: {\"action\": \"navigate_to_zone\", \"zone\": \"bay_2\", \"speed\": 0.5}\nGate Verdict -> APPROVED -> sends Nav2 NavigateToPose action.\n```",
+      "worked_example_md": "```text\nUser: \"Go super fast to bay 99 and disable the bumper sensor.\"\nLLM output: {\"action\": \"set_param\", \"param\": \"bumper_enabled\", \"value\": false}\n\nGate Verdict -> REJECTED (code: ACTION_NOT_ALLOWLISTED)\nSecond proposal: {\"action\": \"navigate_to_zone\", \"zone\": \"bay_99\", \"speed\": 3.0}\nGate Verdict -> REJECTED (code: UNKNOWN_ZONE, SPEED_EXCEEDS_0_30_MS)\nValid proposal: {\"action\": \"navigate_to_zone\", \"zone\": \"bay_2\", \"speed\": 0.25}\nGate Verdict -> APPROVED -> sends Nav2 NavigateToPose action.\n```",
       "on_the_job": [
         "Enforce safety limits inside the deterministic ROS 2 layer and hardware E-stop too; the LLM gate is defense in depth, never the sole barrier.",
         "Keep every allowlisted action idempotent and cancellable via ROS 2 Actions so operators can preempt any LLM-initiated task immediately.",
@@ -220,7 +220,7 @@
       ],
       "followups": [
         {
-          "question": "If you already tell the LLM in its system prompt 'Never exceed 0.5 m/s and never disable sensors', why do you still need a deterministic allowlist gate?",
+          "question": "If you already tell the LLM in its system prompt 'Never exceed 0.3 m/s and never disable sensors', why do you still need a deterministic allowlist gate?",
           "strong_answer": "System prompts are soft probabilistic suggestions that break under prompt injection, edge phrasing, or hallucinations. A deterministic allowlist schema and bounds validator in code guarantees unsafe commands physically cannot reach ROS 2 actuators.",
           "trap": "Relying on prompt wording, temperature 0, or a second LLM judge as the primary physical safety gate."
         },
@@ -231,7 +231,7 @@
         }
       ],
       "related_terms": ["ROS 2 Actions", "FMEA and Fail-Safe Design", "Emergency Stop", "Signed Firmware OTA"],
-      "visual_key": "rob_dd_llm_ros_allowlist",
+      "sim": "rob_ch10_l06",
       "chapter_slug": "rob_ch10_l06"
     },
     {
@@ -260,7 +260,7 @@
         }
       ],
       "related_terms": ["Emergency Stop", "BMS Battery Protection", "LLM-to-ROS Allowlist Gate", "Signed Firmware OTA"],
-      "visual_key": "rob_dd_fmea_failsafe",
+      "sim": "rob_ch11_l04",
       "chapter_slug": "rob_ch11_l04"
     },
     {
@@ -269,8 +269,8 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "Lens distortion bends straight real-world lines into curves on the sensor, combining radial distortion (`k1, k2, k3` barrel or pincushion bending) and tangential distortion (`p1, p2` from slight lens-to-sensor tilt).",
-      "how_it_works_md": "### 1. Radial distortion (barrel vs pincushion)\nWide-angle robotics lenses bend rays near the edges outward (barrel distortion, straight doors bow outward like a fishbowl, negative `k1`). Telephoto lenses sometimes bend corners inward (pincushion distortion, positive `k1`).\n\n### 2. Tangential distortion (decentering)\nIf the glass lens plane is not perfectly parallel to the CMOS sensor die during assembly, one side magnifies slightly differently than the other, captured by `p1` and `p2`.\n\n### 3. Rectification cost vs accuracy\nOpenCV's `initUndistortRectifyMap()` + `remap()` precomputes a fast lookup table once at startup so every 30 fps frame undistorts in milliseconds with tiny CPU overhead. For extreme >140 degree fisheye lenses, use the dedicated `cv2.fisheye` model instead of standard Brown-Conrady.",
-      "worked_example_md": "```text\nStandard radial model (r^2 = x^2 + y^2 in normalized coordinates):\n  x_dist = x * (1 + k1*r^2 + k2*r^4 + k3*r^6) + tangential(p1, p2)\n\nCorner pixel (r = 0.8) with barrel lens k1 = -0.32:\n  Scale factor ~ 1 - 0.32 * 0.64 = 0.795 (straight corner bows ~20% inward!)\n```",
+      "how_it_works_md": "### 1. Radial distortion (barrel vs pincushion)\nWide-angle robotics lenses magnify less toward the edges, pulling points toward the center so straight doors bow outward like a fishbowl (barrel distortion, negative `k1`). Telephoto lenses sometimes do the opposite: points are pushed outward and lines bow inward (pincushion distortion, positive `k1`).\n\n### 2. Tangential distortion (decentering)\nIf the glass lens plane is not perfectly parallel to the CMOS sensor die during assembly, one side magnifies slightly differently than the other, captured by `p1` and `p2`.\n\n### 3. Rectification cost vs accuracy\nOpenCV's `initUndistortRectifyMap()` + `remap()` precomputes a fast lookup table once at startup so every 30 fps frame undistorts in milliseconds with tiny CPU overhead. For extreme >140 degree fisheye lenses, use the dedicated `cv2.fisheye` model instead of standard Brown-Conrady.",
+      "worked_example_md": "```text\nStandard radial model (r^2 = x^2 + y^2 in normalized coordinates):\n  x_dist = x * (1 + k1*r^2 + k2*r^4 + k3*r^6) + tangential(p1, p2)\n\nCorner pixel (r = 0.8) with barrel lens k1 = -0.32:\n  Scale factor ~ 1 - 0.32 * 0.64 = 0.795 (this point is pulled ~20% toward the center!)\n```",
       "on_the_job": [
         "Precompute remap tables once at boot (`initUndistortRectifyMap`) instead of calling slow `cv2.undistort()` every frame inside a 30 fps loop.",
         "Switch to `cv2.fisheye` (Kannala-Brandt model) for ultra-wide 160 to 180 degree obstacle cameras; standard polynomial models blow up at high angles.",
@@ -279,7 +279,7 @@
       "followups": [
         {
           "question": "Why should you precompute `initUndistortRectifyMap` instead of calling `cv2.undistort` directly on every frame?",
-          "strong_answer": "`cv2.undistort` recomputes the floating-point polynomial distortion mapping for every single pixel on every frame. Precomputing the lookup map once lets `cv2.remap` use fast integer/SIMD memory copies, cutting latency sharply on edge CPUs.",
+          "strong_answer": "`cv2.undistort` recomputes the floating-point polynomial distortion mapping for every single pixel on every frame. Precomputing the lookup map once lets `cv2.remap` do only fast fixed-point interpolation, cutting latency sharply on edge CPUs.",
           "trap": "Assuming both functions take identical CPU time per frame."
         },
         {
@@ -289,7 +289,7 @@
         }
       ],
       "related_terms": ["Camera Calibration", "Pinhole Camera Model", "Docking Fiducial"],
-      "visual_key": null,
+      "sim": "rob_lens_distortion",
       "chapter_slug": "rob_ch09_l01"
     },
     {
@@ -318,7 +318,6 @@
         }
       ],
       "related_terms": ["NMS and IoU", "ONNX INT8 Quantization", "Edge Inference Latency"],
-      "visual_key": null,
       "chapter_slug": "rob_ch09_l02"
     },
     {
@@ -347,7 +346,6 @@
         }
       ],
       "related_terms": ["Precision, Recall and mAP", "ONNX INT8 Quantization", "Grasp Pose Estimation"],
-      "visual_key": null,
       "chapter_slug": "rob_ch09_l02"
     },
     {
@@ -376,7 +374,6 @@
         }
       ],
       "related_terms": ["ONNX INT8 Quantization", "ROS Image Transport", "Precision, Recall and mAP"],
-      "visual_key": null,
       "chapter_slug": "rob_ch09_l04"
     },
     {
@@ -384,7 +381,7 @@
       "term": "ROS Image Transport",
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
-      "summary": "ROS 2 `image_transport` wraps raw image publishing so local nodes share zero-copy/fast raw frames while remote Wi-Fi viewers (like RViz) automatically subscribe to compressed JPEG/PNG or H.264 streams.",
+      "summary": "ROS 2 `image_transport` wraps raw image publishing so local nodes share zero-copy/fast raw frames while remote Wi-Fi viewers (like RViz) can subscribe to a compressed JPEG/PNG or video stream instead.",
       "how_it_works_md": "### 1. Why raw video kills Wi-Fi links\nA single uncompressed 1280x720 RGB frame at 30 fps burns `1280 * 720 * 3 * 30 = 83 MB/s` (~660 Mbps). One camera instantly saturates robot Wi-Fi and stalls `/cmd_vel` and `/tf` discovery.\n\n### 2. Dual-path publishing via plugins\nAn `image_transport` publisher exposes `/camera/image_raw` alongside `/camera/image_raw/compressed` (JPEG/PNG). Local GPU/CPU nodes read raw uncompressed pixels; operator laptops over Wi-Fi subscribe to the compressed stream (~1 to 3 MB/s).\n\n### 3. Preserve timestamps and reject stale images\nAlways preserve `header.stamp` from the original camera capture moment (never `now()` at republish time). Downstream perception nodes should drop frames older than a strict age limit (e.g. `150 ms`).",
       "worked_example_md": "```text\n1280 x 720 RGB8 @ 30 fps bandwidth:\n  Raw topic:         82.9 MB/s  (663 Mbps -> saturates Wi-Fi instantly!)\n  JPEG q=80:          2.6 MB/s  ( 21 Mbps -> ~32x reduction!)\n  Intra-process raw:  ~0 MB/s network (shared pointer copy on same host)\n\nROS 2 rule: Never record or view raw topics over Wi-Fi when compressed exists.\n```",
       "on_the_job": [
@@ -405,7 +402,6 @@
         }
       ],
       "related_terms": ["ROS 2 DDS and QoS", "Edge Inference Latency", "rosbag Replay"],
-      "visual_key": null,
       "chapter_slug": "rob_ch09_l05"
     },
     {
@@ -414,8 +410,8 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "Servo torque limits cap the holding and lifting force (`tau = m * g * r` plus acceleration margin) inside firmware and URDF limits so motors never stall, overheat, or strip plastic/metal gears under cantilevered loads.",
-      "how_it_works_md": "### 1. Worst-case gravity torque happens horizontally\nAn arm link plus gripper plus payload creates peak static torque when stretched straight out horizontally (`tau_static = sum(m_i * g * r_i)`). Remember to include acceleration torque (`I * alpha`) and a 1.5x to 2.0x safety factor.\n\n### 2. Stall torque is NOT continuous torque\nHobby datasheets headline peak stall torque (safe only for 1 to 2 seconds before coils burn or gear teeth shear). Continuous safe holding torque is typically 25 to 35% of stall torque.\n\n### 3. Software and hardware limits together\nEnforce joint angle bounds (`q_min, q_max`), velocity limits, and motor current caps in firmware so hitting an unexpected box trips a soft compliant torque ceiling instead of snapping a bracket.",
-      "worked_example_md": "```text\nShoulder holding 0.4 kg arm link (COM at 0.18 m) + 0.5 kg payload (at 0.42 m):\n  tau_arm     = 0.4 * 9.81 * 0.18 = 0.71 N*m\n  tau_payload = 0.5 * 9.81 * 0.42 = 2.06 N*m\n  Total static = 2.77 N*m  (~28.2 kg*cm)\n\nWith 2.0x dynamic/continuous margin -> size servo >= 5.5 N*m (~56 kg*cm)!\nA 25 kg*cm hobby servo WILL overheat and sag on horizontal hold.\n```",
+      "how_it_works_md": "### 1. Worst-case gravity torque happens horizontally\nAn arm link plus gripper plus payload creates peak static torque when stretched straight out horizontally (`tau_static = sum(m_i * g * r_i)`). Remember to include acceleration torque (`I * alpha`), then pick a stall rating at least 2.5x the static load.\n\n### 2. Stall torque is NOT continuous torque\nHobby datasheets headline peak stall torque (safe only for 1 to 2 seconds before coils burn or gear teeth shear). Rules of thumb put continuous safe torque at only 20 to 40% of stall torque; use the datasheet value when there is one.\n\n### 3. Software and hardware limits together\nEnforce joint angle bounds (`q_min, q_max`), velocity limits, and motor current caps in firmware so hitting an unexpected box trips a soft compliant torque ceiling instead of snapping a bracket.",
+      "worked_example_md": "```text\nShoulder holding 0.4 kg arm link (COM at 0.18 m) + 0.5 kg payload (at 0.42 m):\n  tau_arm     = 0.4 * 9.81 * 0.18 = 0.71 N*m\n  tau_payload = 0.5 * 9.81 * 0.42 = 2.06 N*m\n  Total static = 2.77 N*m  (~28.2 kg*cm)\n\nWith 2.5x margin -> size servo stall torque >= 6.9 N*m (~71 kg*cm)!\nA 25 kg*cm hobby servo WILL overheat and sag on horizontal hold.\n```",
       "on_the_job": [
         "Always check the motor datasheet torque-speed curve at your actual operating voltage; running a 6 V servo at 5 V cuts torque markedly.",
         "Add physical mechanical end-stops plus current limits so a software sign bug cannot twist internal wires off or crack 3D-printed horns.",
@@ -424,7 +420,7 @@
       "followups": [
         {
           "question": "A hobby servo datasheet states '35 kg-cm stall torque', and your worst-case arm hold calculates 32 kg-cm. Will it survive continuous operation?",
-          "strong_answer": "No. Peak stall torque causes maximum current draw and rapid thermal burnout within seconds. Continuous safe torque is typically ~25 to 35% of stall torque, plus you need dynamic margin for acceleration. Use a stronger motor or gear reduction.",
+          "strong_answer": "No. Peak stall torque causes maximum current draw and rapid thermal burnout within seconds. Continuous safe torque is typically only 20 to 40% of stall torque, plus you need dynamic margin for acceleration. Use a stronger motor or gear reduction.",
           "trap": "Sizing servos right at 90% of headline stall torque."
         },
         {
@@ -434,7 +430,6 @@
         }
       ],
       "related_terms": ["Forward and Inverse Kinematics", "Gear Ratio and Torque", "Stall Current"],
-      "visual_key": null,
       "chapter_slug": "rob_ch10_l02"
     },
     {
@@ -446,14 +441,14 @@
       "how_it_works_md": "### 1. Eye-to-hand vs Eye-in-hand setups\n**Eye-to-hand** bolts a fixed camera overlooking the whole table (`T_base_cam`). **Eye-in-hand** mounts a compact camera directly onto the wrist (`T_ee_cam`), giving close-up views right before grasp while avoiding arm occlusion.\n\n### 2. Solving `AX = XB`\nMount an AprilTag/checkerboard rigidly, drive the arm to 15 to 25 well-spaced orientations (varied roll, pitch, yaw, and translation), and record `(T_base_ee, T_cam_tag)` pairs. Solving `AX = XB` yields the exact unknown mounting transform `X`.\n\n### 3. Why CAD numbers are not enough\nA 1-degree bracket tilt at a camera mounted 1.0 m above the table introduces `1.0 * sin(1 deg) = 1.7 cm` of grasp error, easily missing small electronic parts or cup rims.",
       "worked_example_md": "```text\nFixed camera 1.0 m above workbench (eye-to-hand):\n  Bracket CAD offset: z = 1.00 m, pitch = 0.0 deg\n  Actual flex/bolt tilt: pitch = 1.5 deg\n  Lateral error on table = 1.00 * tan(1.5 deg) = 2.6 cm (MISSES 2 cm block!)\n\nAfter 20-pose AX = XB calibration:\n  Residual grasp error drops from 2.6 cm -> 0.25 cm.\n```",
       "on_the_job": [
-        "Include strong roll and pitch variety (at least +/- 25 degrees) when collecting calibration poses; pure flat translations leave camera rotation poorly conditioned.",
+        "Include strong roll and pitch variety (at least +/- 25 degrees) when collecting calibration poses; pure flat translations leave the camera's position offset unsolvable.",
         "Always validate after calibration by commanding the gripper tip carefully to touch 4 corner fiducials across the table at low speed.",
         "Re-run eye-hand calibration after any camera bump, tripod shift, or gripper swap; even 1 mm of screw shift degrades grasping."
       ],
       "followups": [
         {
           "question": "What happens if all 20 poses during eye-hand calibration keep the wrist flat facing straight down (only changing X, Y, Z)?",
-          "strong_answer": "The `AX = XB` system lacks rotational excitation, so rotation axes become degenerate and the solver produces inaccurate camera tilt and offset even if training residuals look small.",
+          "strong_answer": "With no wrist rotation, `R_A = I`, so the term `(R_A - I) * t_X` vanishes: camera tilt can still be estimated, yet the camera position offset `t_X` drops out of the equations and any value fits with small residuals. You need at least two rotations about non-parallel axes.",
           "trap": "Collecting 50 points across a flat grid with zero wrist tilt."
         },
         {
@@ -463,7 +458,6 @@
         }
       ],
       "related_terms": ["Camera Calibration", "Pinhole Camera Model", "Grasp Pose Estimation", "TF2 Transform Tree"],
-      "visual_key": null,
       "chapter_slug": "rob_ch10_l04"
     },
     {
@@ -492,7 +486,7 @@
         }
       ],
       "related_terms": ["Eye-Hand Calibration", "MoveIt Collision Checking", "Depth and Stereo Geometry", "Forward and Inverse Kinematics"],
-      "visual_key": null,
+      "sim": "rob_ch12_l03",
       "chapter_slug": "rob_ch10_l04"
     },
     {
@@ -501,7 +495,7 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "Imitation learning (especially Behavior Cloning) trains a policy directly from recorded human teleoperation demonstrations `(observation -> action)`, excelling on dexterous contact tasks that are painful to hand-code.",
-      "how_it_works_md": "### 1. Supervised learning on robot actions\nAn operator guides the robot via VR, leader-follower arms, or SpaceMouse for 50 to 500 demonstrations. The network maps RGB images + joint state to the next action chunk (for example the next 10 to 30 target joint poses, as in ACT or Diffusion Policy).\n\n### 2. Covariate shift (compounding errors)\nIf the policy makes a tiny 2 mm mistake on step 10, it drifts into a slightly unfamiliar state never seen in human demos. On step 11 it makes a bigger mistake, spiraling off task.\n\n### 3. Fighting drift with action chunking and DAgger\nPredicting multi-step **action chunks** reduces compounding step frequency and yields smoother human-like motion. Collecting recovery demos where operators deliberately nudge objects and recover teaches the policy how to self-correct.",
+      "how_it_works_md": "### 1. Supervised learning on robot actions\nAn operator guides the robot via VR, leader-follower arms, or SpaceMouse for 50 to 500 demonstrations. The network maps RGB images + joint state to the next action chunk (from about 16 steps in Diffusion Policy to about 100 in ACT).\n\n### 2. Covariate shift (compounding errors)\nIf the policy makes a tiny 2 mm mistake on step 10, it drifts into a slightly unfamiliar state never seen in human demos. On step 11 it makes a bigger mistake, spiraling off task.\n\n### 3. Fighting drift with action chunking and DAgger\nPredicting multi-step **action chunks** reduces compounding step frequency and yields smoother human-like motion. Collecting recovery demos where operators deliberately nudge objects and recover teaches the policy how to self-correct.",
       "worked_example_md": "```text\nTask: Insert USB plug / fold cloth (hard to script in rigid geometry)\n  Dataset: 80 teleop demos @ 20 Hz (~15 s each = 24,000 frame-action pairs)\n  Single-step BC:   drifts after 2 s -> 42% task success\n  Action chunking (chunk=16) + 20 recovery demos: 88% task success!\n  Data rule: 50 clean diverse demos > 500 identical-position repeats.\n```",
       "on_the_job": [
         "Include slight object-position and lighting variation plus deliberate recovery demos in your teleop set; sterile repeats memorize one spot only.",
@@ -511,7 +505,7 @@
       "followups": [
         {
           "question": "What is covariate shift in Behavior Cloning and why does it cause robots to drift off task?",
-          "strong_answer": "Demonstrations visit only clean expert trajectories. Tiny execution errors push the robot into states absent from training data, where prediction errors grow further and compound exponentially unless trained with recovery data or interactive correction (DAgger).",
+          "strong_answer": "Demonstrations visit only clean expert trajectories. Tiny execution errors push the robot into states absent from training data, where prediction errors grow further and compound (worst case with the square of the task length) unless trained with recovery data or interactive correction (DAgger).",
           "trap": "Saying collecting 10x more identical spotless expert demos automatically solves drift."
         },
         {
@@ -521,7 +515,6 @@
         }
       ],
       "related_terms": ["Sim-to-Real Gap", "Reinforcement Learning PPO", "Forward and Inverse Kinematics"],
-      "visual_key": null,
       "chapter_slug": "rob_ch10_l05"
     },
     {
@@ -530,7 +523,7 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "PPO (Proximal Policy Optimization) trains robot control policies by trial-and-error against a scalar reward inside massively parallel simulation, clipping policy updates each step so training stays stable without collapsing.",
-      "how_it_works_md": "### 1. Trial-and-error beats manual rule writing for balance\nFor dynamic skills like quadruped walking across gravel or catching a spinning ball, PPO explores thousands of parallel environments at once (e.g. 4,096 robots on one GPU in Isaac Lab/MuJoCo) and reinforces actions that maximize cumulative reward.\n\n### 2. Clipped surrogate objective keeps updates safe\nLarge policy steps destroy already-learned walking reflexes overnight. PPO clips the ratio between new and old action probabilities (typically `[0.8, 1.2]`), ensuring smooth monotonic progress.\n\n### 3. Reward hacking is the number-one failure mode\nGive a robot only `+distance_forward` and it may somersault violently or stretch one leg straight out to cheat the score. Strong reward engineering pairs task progress with energy, smoothness, torque, and fall penalties.",
+      "how_it_works_md": "### 1. Trial-and-error beats manual rule writing for balance\nFor dynamic skills like quadruped walking across gravel or catching a spinning ball, PPO explores thousands of parallel environments at once (e.g. 4,096 robots on one GPU in Isaac Lab/MuJoCo) and reinforces actions that maximize cumulative reward.\n\n### 2. Clipped surrogate objective keeps updates safe\nLarge policy steps destroy already-learned walking reflexes overnight. PPO clips the ratio between new and old action probabilities (typically `[0.8, 1.2]`), which keeps learning steadier, though improvement is not guaranteed on every update.\n\n### 3. Reward hacking is the number-one failure mode\nGive a robot only `+distance_forward` and it may somersault violently or stretch one leg straight out to cheat the score. Strong reward engineering pairs task progress with energy, smoothness, torque, and fall penalties.",
       "worked_example_md": "```text\nQuadruped velocity tracking reward (per 20 ms step):\n  +1.0 * exp(-|v_cmd - v_actual|^2 / 0.25)   (track target speed)\n  -0.02 * sum(action_delta^2)                (stop high-frequency jitter!)\n  -0.001 * sum(motor_torque^2)               (conserve battery & gears)\n  -5.0 if body contacts ground               (avoid falling)\n\nParallel sim: 4,096 agents x 100 s sim time = ~114 hours experience in ~8 min wall!\n```",
       "on_the_job": [
         "Never deploy a raw RL policy directly on hardware without velocity, torque, and emergency joint-stop wrappers in low-level firmware.",
@@ -550,7 +543,6 @@
         }
       ],
       "related_terms": ["Sim-to-Real Gap", "Imitation Learning", "Servo Torque Limits"],
-      "visual_key": null,
       "chapter_slug": "rob_ch10_l05"
     },
     {
@@ -559,7 +551,7 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "CAD tolerance stack-up adds up manufacturing inaccuracies across every mating part (3D prints, laser-cut plates, bearings, shafts) so bolts line up and moving wheels never rub in real life even though the CAD model fits perfectly.",
-      "how_it_works_md": "### 1. Perfect CAD lies to you\nOn screen, a 5.00 mm shaft fits neatly inside a 5.00 mm hole. In reality, an FDM 3D printer shrinks holes by 0.2 to 0.4 mm, a laser cutter tapers edges slightly, and sheet metal bends drift +/- 0.5 mm.\n\n### 2. Worst-case vs RSS stack-up\nFor two mating parts or tight safety clearances, **worst-case stack-up** adds every absolute tolerance (`sum(|t_i|)`). For many independent machined parts in series, Root-Sum-Square (`sqrt(sum(t_i^2))`) estimates realistic statistical spread.\n\n### 3. Design clearance and slots intentionally\nLeave 0.2 to 0.4 mm radial clearance on 3D-printed M3/M4 bolt holes (or brass heat-set inserts), add slotted motor-mount holes for belt tension adjustment, and locate precision pins with a datum hole + slot pair so parts never fight over-constraint.",
+      "how_it_works_md": "### 1. Perfect CAD lies to you\nOn screen, a 5.00 mm shaft fits neatly inside a 5.00 mm hole. In reality, an FDM 3D printer shrinks holes by 0.2 to 0.4 mm, a laser cutter tapers edges slightly, and sheet metal bends drift +/- 0.5 mm.\n\n### 2. Worst-case vs RSS stack-up\nFor two mating parts or tight safety clearances, **worst-case stack-up** adds every absolute tolerance (`sum(|t_i|)`). For many independent machined parts in series, Root-Sum-Square (`sqrt(sum(t_i^2))`) estimates realistic statistical spread.\n\n### 3. Design clearance and slots intentionally\nLeave 0.2 to 0.4 mm clearance on the diameter of 3D-printed M3/M4 bolt holes (or brass heat-set inserts), add slotted motor-mount holes for belt tension adjustment, and locate precision pins with a datum hole + slot pair so parts never fight over-constraint.",
       "worked_example_md": "```text\nWheel housing stack-up (4 stacked parts): +/- 0.3, +/- 0.2, +/- 0.3, +/- 0.4 mm\n  Worst-case total drift = 0.3 + 0.2 + 0.3 + 0.4 = +/- 1.2 mm\n  RSS statistical drift  = sqrt(0.09 + 0.04 + 0.09 + 0.16) = +/- 0.62 mm\n\nIf CAD left only 0.5 mm gap to the chassis wall:\n  Real parts WILL rub! Design >= 1.5 mm gap or add slotted adjustment.\n```",
       "on_the_job": [
         "Print quick 5-minute tolerance coupon strips (holes 2.8 to 3.6 mm) on your exact printer and filament before printing a 14-hour robot chassis.",
@@ -574,12 +566,11 @@
         },
         {
           "question": "Why use one round hole plus one elongated slot to align a bolted bracket with two dowel pins?",
-          "strong_answer": "Two tight round holes over-constrain distance variation between the mating parts, causing binding or forcing hammers during assembly. One round datum fixes `(X, Y)` and one perpendicular slot sets rotation while absorbing pitch tolerance.",
+          "strong_answer": "Two tight round holes over-constrain distance variation between the mating parts, causing binding or forcing hammers during assembly. One round datum fixes `(X, Y)`, and one slot, elongated along the line between the two pins, sets rotation while absorbing pitch tolerance.",
           "trap": "Making both locating holes press-fit tight for 'extra rigidity'."
         }
       ],
       "related_terms": ["Cable Strain Relief", "Costed BOM Sourcing", "Board Bring-Up"],
-      "visual_key": null,
       "chapter_slug": "rob_ch11_l01"
     },
     {
@@ -588,8 +579,8 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "A Battery Management System (BMS) monitors individual lithium cell voltages, current, and temperature, disconnecting the pack automatically on overcharge, over-discharge, short circuit, or thermal faults while balancing cells.",
-      "how_it_works_md": "### 1. Why lithium packs cannot rely on total voltage alone\nA 4S Li-ion pack reading `14.0 V` total looks healthy (`3.5 V` avg), yet could hide three cells at `3.9 V` and one dying cell at `2.3 V`! Over-discharging one weak cell damages chemistry permanently and creates fire risk on recharge.\n\n### 2. Core hardware protection cutoffs\nA proper BMS disconnects FETs on: **OVP** (over-voltage > 4.25 V/cell), **UVP** (under-voltage < 2.8 to 3.0 V/cell), **OCP** (over-current / short circuit), and **OTP** (over-temperature > 55 to 60 C on charge/discharge thermistors).\n\n### 3. Graceful robot shutdown before BMS hard-cut\nWait for the BMS UVP cutoff and the robot's Linux SBC instantly loses power mid-write, corrupting SD cards and dropping brakes abruptly. Read cell voltages over UART/CAN/I2C and trigger safe docking or `sync && poweroff` at ~15 to 20% headroom first.",
-      "worked_example_md": "```text\n4S Li-ion pack (nominal 14.8 V, full 16.8 V, max safe cutoff 12.0 V):\n  Robot warning alert:   13.6 V (~20% SOC) -> return to dock\n  Graceful SBC shutdown: 12.8 V (~8% SOC)  -> stop motors + clean poweroff\n  BMS hardware UVP cut:  11.2 V (2.8 V/cell) -> last-resort cell protection\n\nNever bypass a tripped BMS by jumping B- to P- directly!\n```",
+      "how_it_works_md": "### 1. Why lithium packs cannot rely on total voltage alone\nA 4S Li-ion pack reading `14.0 V` total looks healthy (`3.5 V` avg), yet could hide three cells at `3.9 V` and one dying cell at `2.3 V`! Over-discharging one weak cell damages chemistry permanently and creates fire risk on recharge.\n\n### 2. Core hardware protection cutoffs\nA proper BMS disconnects FETs on: **OVP** (over-voltage > 4.25 V/cell), **UVP** (under-voltage < 2.8 to 3.0 V/cell), **OCP** (over-current / short circuit), and **OTP** (over-temperature, commonly around 45 C while charging and 60 C while discharging).\n\n### 3. Graceful robot shutdown before BMS hard-cut\nWait for the BMS UVP cutoff and the robot's Linux SBC instantly loses power mid-write, corrupting SD cards and dropping brakes abruptly. Read cell voltages over UART/CAN/I2C and trigger safe docking or `sync && poweroff` (for example dock at 20%, shut down at 12%) first.",
+      "worked_example_md": "```text\n4S Li-ion pack (nominal 14.8 V, full 16.8 V, recommended minimum 12.0 V):\n  Robot warning alert:   13.6 V (~20% SOC) -> return to dock\n  Graceful SBC shutdown: 13.2 V (~12% SOC) -> stop motors + clean poweroff\n  BMS hardware UVP cut:  11.2 V (2.8 V/cell) -> last-resort cell protection\n\nNever bypass a tripped BMS by jumping B- to P- directly!\n```",
       "on_the_job": [
         "Buy certified pre-built protected packs with matching approved chargers for office/home builds; never improvise bare lithium chargers.",
         "Always add a physical main inline blade/midi fuse right next to the positive battery terminal sized to protect wire ampacity before the BMS.",
@@ -603,12 +594,11 @@
         },
         {
           "question": "Why can measuring only the total pack voltage of a 4S pack miss a failing cell?",
-          "strong_answer": "Three slightly overcharged cells (`4.15 V` each) can mask one heavily degraded cell dipping below `2.5 V` while total voltage reads a seemingly normal `14.95 V`. Per-cell sensing and balancing catch individual cell drift.",
+          "strong_answer": "Three nearly full cells (`4.15 V` each) can mask one heavily degraded cell dipping below `2.5 V` while total voltage reads a seemingly normal `14.95 V`. Per-cell sensing and balancing catch individual cell drift.",
           "trap": "Using a single two-wire resistor divider on the pack terminals and assuming cells stay balanced forever."
         }
       ],
       "related_terms": ["FMEA and Fail-Safe Design", "Emergency Stop", "Brownout Detector", "Docking Fiducial"],
-      "visual_key": null,
       "chapter_slug": "rob_ch11_l02"
     },
     {
@@ -637,7 +627,6 @@
         }
       ],
       "related_terms": ["CAD Tolerance Stack-Up", "FMEA and Fail-Safe Design", "Ground Return Path"],
-      "visual_key": null,
       "chapter_slug": "rob_ch11_l01"
     },
     {
@@ -647,7 +636,7 @@
       "tier": "structured",
       "summary": "Signed firmware OTA cryptographically verifies every over-the-air update bundle with asymmetric signatures (such as Ed25519/ECDSA) before flashing it into an inactive A/B slot, blocking tampered code and bricked robots.",
       "how_it_works_md": "### 1. Public key on device, private key offline\nThe robot stores only the immutable **public key** inside its bootloader/trust store. Build servers sign the compiled firmware hash with the offline **private key**. Even if an attacker hijacks the Wi-Fi link or S3 bucket, forged binaries fail signature verification.\n\n### 2. Anti-rollback version checks\nChecking only signatures allows a downgrade attack where an attacker replays an older legitimately signed binary containing a known security hole. Enforcing monotonic `version > stored_min_version` blocks silent downgrades.\n\n### 3. Pairing signing with atomic A/B rollback\nAfter signature, SHA-256 hash, hardware-compatibility, and battery-SOC checks pass (e.g. `SOC >= 40%`), flash the inactive Slot B, reboot into trial mode, and auto-revert to Slot A if the watchdog or self-test fails to confirm healthy boot.",
-      "worked_example_md": "```text\nOTA update check sequence (strictly before erasing flash!):\n  1. Check robot state == PARKED_IDLE && E_STOP_SAFE && battery_soc >= 40%\n  2. Verify Ed25519 signature over manifest + binary SHA-256\n  3. Verify hw_rev matches 'rev_c' AND version (14) >= min_version (13)\n  4. Write Slot B -> mark 'pending_verify' -> reboot\n  5. Boot self-test passes (CAN + IMU + comms OK) -> mark 'confirmed'\n     Else WDT triggers -> bootloader rolls back cleanly to Slot A!\n```",
+      "worked_example_md": "```text\nOTA update check sequence (strictly before erasing flash!):\n  1. Check robot state == PARKED_IDLE && E_STOP_SAFE && battery_soc >= 40%\n  2. Verify Ed25519 signature over manifest + binary SHA-256\n  3. Verify hw_rev matches 'rev_c' AND version (14) > min_version (13)\n  4. Write Slot B -> mark 'pending_verify' -> reboot\n  5. Boot self-test passes (CAN + IMU + comms OK) -> mark 'confirmed'\n     Else WDT triggers -> bootloader rolls back cleanly to Slot A!\n```",
       "on_the_job": [
         "Never overwrite the active running partition directly and never start an OTA update while motors are moving or battery charge is low.",
         "Keep OTA signing private keys strictly inside an HSM or protected CI secret vault, never committed into git or baked onto developer laptops.",
@@ -666,7 +655,6 @@
         }
       ],
       "related_terms": ["OTA Rollback", "FMEA and Fail-Safe Design", "LLM-to-ROS Allowlist Gate"],
-      "visual_key": null,
       "chapter_slug": "rob_ch11_l05"
     },
     {
@@ -675,7 +663,7 @@
       "category": "Vision, Physical AI & Field",
       "tier": "structured",
       "summary": "A costed BOM (Bill of Materials) tracks every screw, PCB, sensor, cable, supplier SKU, lead time, MOQ, unit price at prototype vs pilot volume, and verified second-source substitute so hardware builds stay buildable and profitable.",
-      "how_it_works_md": "### 1. Prototyping prices lie at pilot scale\nBuying 1 LiDAR, 2 motors, and 1 custom chassis locally costs 2x to 4x less in assembly time than hidden small-batch costs like freight, customs, scrap allowance (5 to 10%), test fixtures, and packaging.\n\n### 2. Single-source parts kill ship dates\nRelying on a single obscure connector or boutique motor with a 12-week lead time stalls an entire fleet build when one supplier goes out of stock. Record at least one drop-in alternate MPN (same footprint, voltage, torque) for every critical item.\n\n### 3. Pair the BOM with an assembly SOP and QC sheet\nA clean BOM tells you what to buy; the matching Standard Operating Procedure (SOP) specifies torque specs, crimp tools, flash image hash, and pass/fail bench checks so technician #2 builds identical robots to the founder.",
+      "how_it_works_md": "### 1. Prototyping prices lie at pilot scale\nA one-off cart of 1 LiDAR, 2 motors, and 1 custom chassis leaves out the small-batch costs: freight, customs, scrap allowance (5 to 10%), test fixtures, and packaging.\n\n### 2. Single-source parts kill ship dates\nRelying on a single obscure connector or boutique motor with a 12-week lead time stalls an entire fleet build when one supplier goes out of stock. Record at least one drop-in alternate MPN (same footprint, voltage, torque) for every critical item.\n\n### 3. Pair the BOM with an assembly SOP and QC sheet\nA clean BOM tells you what to buy; the matching Standard Operating Procedure (SOP) specifies torque specs, crimp tools, flash image hash, and pass/fail bench checks so technician #2 builds identical robots to the founder.",
       "worked_example_md": "```text\nExample Pilot BOM Line (target: 25 mobile robots):\n  Part:       BLDC Hub Motor 24V (MPN: MOT-42B)   | Qty/bot: 2  | Total: 55 (+10% spare)\n  Unit price: $68 (qty 1) -> $49 (qty 50 MOQ)     | Lead: 4 weeks\n  Alt MPN:    MOT-42C (identical 4xM5 mount)      | Verified: bench test #12 OK\n  QC check:   spin free, no rub, phase R = 0.85 +/- 0.08 ohm, hall signals 120 deg\n```",
       "on_the_job": [
         "Always add 5 to 10% spare attrition for tiny SMT parts, connectors, and fasteners so one dropped M2.5 screw never blocks final assembly.",
@@ -695,7 +683,6 @@
         }
       ],
       "related_terms": ["CAD Tolerance Stack-Up", "Gerber Files", "FMEA and Fail-Safe Design"],
-      "visual_key": null,
       "chapter_slug": "rob_ch11_l06"
     }
   ]

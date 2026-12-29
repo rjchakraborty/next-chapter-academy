@@ -60,6 +60,14 @@ def test_astar_finds_shortest_detour_around_wall():
         assert abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
 
 
+def test_astar_counts_cost_so_far_not_only_the_heuristic():
+    # Expanding by the heuristic alone returns a 10-cell path on this map.
+    blocked = [[False] * 6 for _ in range(4)]
+    blocked[2][0] = blocked[2][3] = blocked[2][4] = True
+    path = astar_path(blocked, (0, 0), (3, 4))
+    assert path is not None and len(path) == 8
+
+
 def test_astar_returns_none_when_blocked_or_sealed():
     sealed = [
         [False, True, False],

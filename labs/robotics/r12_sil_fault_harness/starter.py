@@ -48,8 +48,10 @@ def run_sil_closed_loop(
     - Otherwise measurement is delayed (which is None during initial fill).
     - If measurement is not None, update last_valid_meas = measurement.
     - If last_valid_meas is None, u = 0.0; else u = clamp(kp * (setpoint - last_valid_meas), -max_u, max_u).
-    - Track trajectory (list of pos values AFTER each step update), final_error,
-      max_error, max_overshoot (in direction of setpoint - initial_pos).
+    - Track trajectory (list of pos values AFTER each step update), final_error
+      = abs(setpoint - final_pos), max_error = largest abs(setpoint - pos) in trajectory,
+      max_overshoot = furthest travel past setpoint in the direction of
+      setpoint - initial_pos (0.0 if never passed).
 
     Raise ValueError if steps <= 0, dt_s <= 0, max_u < 0, delay_steps < 0.
     Return dict with keys:

@@ -22,7 +22,8 @@ def test_ekf_predict_moves_pose_and_grows_uncertainty():
     assert math.isclose(state[0], 0.5, rel_tol=1e-6)
     assert math.isclose(state[1], 0.0, abs_tol=1e-6)
     assert math.isclose(state[2], 0.0, abs_tol=1e-6)
-    assert sum(cov[i][i] for i in range(3)) > p0_trace
+    # Q adds 0.05; heading variance 0.1 leaks (v * dt)^2 * 0.1 = 0.025 into y.
+    assert math.isclose(sum(cov[i][i] for i in range(3)), p0_trace + 0.075, rel_tol=1e-6)
 
 
 def test_ekf_predict_jacobian_couples_heading_uncertainty_to_y():
@@ -31,6 +32,25 @@ def test_ekf_predict_jacobian_couples_heading_uncertainty_to_y():
     # F[1, 2] = v * cos(0) * dt = 1.0 -> P_yy = 0.2
     assert math.isclose(cov[1][1], 0.2, rel_tol=1e-6)
     assert math.isclose(cov[1][2], 0.2, rel_tol=1e-6)
+
+
+def test_ekf_predict_facing_plus_y_while_turning():
+    ekf = PoseEKF2D(state=[1.0, 2.0, math.pi / 2.0], cov=[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.2]])
+    state, cov = ekf.predict(v=2.0, omega=0.4, dt=0.5, q_x=0.0, q_y=0.0, q_theta=0.0)
+    assert math.isclose(state[0], 1.0, abs_tol=1e-6)
+    assert math.isclose(state[1], 3.0, rel_tol=1e-6)
+    assert math.isclose(state[2], math.pi / 2.0 + 0.2, rel_tol=1e-6)
+    # F[0, 2] = -v * sin(pi/2) * dt = -1.0
+    assert math.isclose(cov[0][2], -0.2, rel_tol=1e-6)
+
+
+def test_ekf_updates_move_correlated_states():
+    cov = [[0.2, 0.0, 0.1], [0.0, 0.2, 0.0], [0.1, 0.0, 0.2]]
+    yaw = PoseEKF2D(state=[0.0, 0.0, 0.0], cov=cov).update_imu_yaw(0.4, r_yaw=0.2)
+    assert math.isclose(yaw["state"][0], 0.1, rel_tol=1e-6)
+    assert math.isclose(yaw["state"][2], 0.2, rel_tol=1e-6)
+    xy = PoseEKF2D(state=[0.0, 0.0, 0.0], cov=cov).update_odom_xy(1.0, 0.0, r_x=0.2, r_y=0.2)
+    assert math.isclose(xy["state"][2], 0.25, rel_tol=1e-6)
 
 
 def test_ekf_imu_update_wraps_innovation_and_shrinks_yaw_cov():

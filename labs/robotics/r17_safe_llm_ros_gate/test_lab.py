@@ -46,6 +46,20 @@ def test_rejects_velocity_and_workspace_bounds_violations():
     assert oob["accepted"] is False
     assert oob["reason"] == "BOUNDS_LIMIT"
 
+    for action, params, reason in [
+        ("move_velocity", {"linear_x": -1.2, "angular_z": 0.0}, "VELOCITY_LIMIT"),
+        ("move_velocity", {"linear_x": 0.0, "angular_z": 1.5}, "VELOCITY_LIMIT"),
+        ("move_velocity", {"linear_x": 0.0, "angular_z": -1.5}, "VELOCITY_LIMIT"),
+        ("goto_pose", {"x": 0.0, "y": -9.0, "yaw": 0.0}, "BOUNDS_LIMIT"),
+        ("set_gripper", {"open_pct": 101.0}, "BOUNDS_LIMIT"),
+        ("set_gripper", {"open_pct": -1.0}, "BOUNDS_LIMIT"),
+    ]:
+        assert validate_llm_ros_action({"action": action, "params": params})["reason"] == reason
+
+    # Editing a returned stop must not change the shared constant.
+    fast["executed_action"]["params"]["linear_x"] = 9.0
+    assert SAFE_STOP_ACTION == {"action": "stop", "params": {}}
+
 
 def test_rejects_ambiguous_and_low_confidence_commands():
     assert detect_ambiguous_text("Move over there quickly") is True
@@ -57,6 +71,9 @@ def test_rejects_ambiguous_and_low_confidence_commands():
     )
     assert amb["accepted"] is False
     assert amb["reason"] == "AMBIGUOUS_COMMAND"
+
+    flagged = validate_llm_ros_action({"action": "goto_pose", "params": {"x": 1.0, "y": 1.0, "yaw": 0.0}, "ambiguous": True})
+    assert flagged["reason"] == "AMBIGUOUS_COMMAND"
 
     low = validate_llm_ros_action(
         {"action": "move_velocity", "params": {"linear_x": 0.2, "angular_z": 0.0}, "confidence": 0.4}

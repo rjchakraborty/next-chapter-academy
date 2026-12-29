@@ -17,7 +17,7 @@
       "difficulty": 2,
       "analogy_title": "A Cardboard Pinhole Box Camera With a Bent Glass Marble",
       "analogy_body": "Picture a shoebox with a tiny pinhole punched on the front and tracing paper taped at the back. Light from the top of a standing person passes straight through the pinhole and lands upside-down on the paper. A real webcam replaces that pinhole with a curved glass lens to pull in more light, but cheap wide-angle glass bends straight wall edges into bulging barrel curves. Calibration holds up a known black-and-white checkerboard so OpenCV can measure both the box geometry and the marble bend.",
-      "body_markdown": "Every robotics camera behaves like the pinhole model described by a 3 by 3 intrinsic matrix called `K`. It holds four core numbers: focal lengths `fx` and `fy` measured in pixels, and the optical center `(cx, cy)` where the straight lens axis hits the sensor. On a `640x480` webcam with a 60-degree horizontal field of view, `fx` is roughly `554 px`, `cx` sits near `320 px`, and `cy` sits near `240 px`.\n\nReal lenses never match an ideal pinhole. Wide-angle robotics lenses introduce radial distortion (`k1`, `k2`, `k3`) that makes straight tile lines bow outward like a barrel near the image corners. Mounting skew adds tangential distortion (`p1`, `p2`). If you measure a box width near the image edge without undistorting first, a 200 mm crate can easily read as 175 mm or 225 mm.\n\nBefore touching deep learning, master classical image processing because it runs in under 2 ms on CPU and debugs lighting failures instantly. Convert BGR frames to grayscale for edge detection (`Canny`), or to HSV when separating colored markers under uneven tube lights. Use Gaussian blur (`5x5`) to knock down sensor grain before Otsu or adaptive thresholding.\n\nTo calibrate with OpenCV, print a flat rigid checkerboard with known square size, for example `25.0 mm` per square and `9x6` inner corners. Capture 20 to 30 frames covering the center, all four corners, and tilted angles up to 45 degrees. Pass those pixel corners to `cv2.calibrateCamera` and inspect the RMS reprojection error. Good calibration lands below `0.5 px`; anything above `1.0 px` usually means the paper warped, autofocus hunted, or motion blur smeared the corners.\n\nLock camera exposure, white balance, and focus off (`auto_exposure=1`, `focus_auto=0`) before calibrating. If the lens refocuses mid-mission, `fx` shifts silently and every distance calculation downstream drifts out of spec.",
+      "body_markdown": "Many robotics cameras can be approximated by the pinhole model described by a 3 by 3 intrinsic matrix called `K`. It holds four core numbers: focal lengths `fx` and `fy` measured in pixels, and the optical center `(cx, cy)` where the straight lens axis hits the sensor. On a `640x480` webcam with a 60-degree horizontal field of view, `fx` is roughly `554 px`, `cx` sits near `320 px`, and `cy` sits near `240 px`.\n\nReal lenses never match an ideal pinhole. Wide-angle robotics lenses introduce radial distortion (`k1`, `k2`, `k3`) that makes straight tile lines bow outward like a barrel near the image corners. A lens sitting slightly tilted or off-centre over the sensor adds tangential distortion (`p1`, `p2`). If you measure a box width near the image edge without undistorting first, a 200 mm crate can easily read as 175 mm or 225 mm.\n\nBefore touching deep learning, master classical image processing because it runs in under 2 ms on CPU and debugs lighting failures instantly. Convert BGR frames to grayscale for edge detection (`Canny`), or to HSV when separating colored markers under uneven tube lights. Use Gaussian blur (`5x5`) to knock down sensor grain before Otsu or adaptive thresholding.\n\nTo calibrate with OpenCV, print a flat rigid checkerboard with known square size, for example `25.0 mm` per square and `9x6` inner corners. Capture 20 to 30 frames covering the center, all four corners, and tilted angles up to 45 degrees. Pass those pixel corners to `cv2.calibrateCamera` and inspect the RMS reprojection error. Good calibration lands below `0.5 px`; anything above `1.0 px` usually means the paper warped, autofocus hunted, or motion blur smeared the corners.\n\nTurn off auto exposure, auto white balance, and autofocus before calibrating (in V4L2, `auto_exposure=1` means manual, plus `white_balance_automatic=0` and `focus_automatic_continuous=0`; older kernels call that last one `focus_auto`). If the lens refocuses mid-mission, `fx` shifts silently and every distance calculation downstream drifts out of spec.",
       "production_failure": "A warehouse robot team calibrated a USB camera once using a sagging A4 printout taped to cardboard with autofocus left on. RMS error looked borderline at `1.1 px`, and near the top corners the distorted barcode reader misjudged pallet slot positions by 42 mm, causing repeated aborted approaches.",
       "worked_example": "A `1280x720` camera calibrated on 24 sharp checkerboard images (`25.0 mm` squares) returns `fx = 924.3 px`, `fy = 925.1 px`, `cx = 638.4 px`, `cy = 361.2 px`, `k1 = -0.28`, and RMS error `0.34 px`. A corner point originally displaced by `18 px` from barrel distortion snaps back within `0.4 px` of the true straight wall line after `cv2.undistort`.",
       "interview_angles": [
@@ -25,8 +25,6 @@
         "State why you must disable autofocus and capture tilted corners across the entire frame to avoid degenerate calibration solutions.",
         "Describe what reprojection error in pixels actually measures and what threshold (typically under `0.5 px`) you treat as trustworthy."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Pinhole Model",
@@ -53,14 +51,18 @@
       "tool_links": [
         {
           "label": "OpenCV Camera Calibration Guide",
-          "url": "https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html"
+          "url": "https://github.com/opencv/opencv/blob/4.x/doc/py_tutorials/py_calib3d/py_calibration/py_calibration.markdown"
         },
         {
           "label": "OpenCV Image Processing Tutorials",
-          "url": "https://docs.opencv.org/4.x/d2/d96/tutorial_py_table_of_contents_imgproc.html"
+          "url": "https://github.com/opencv/opencv/tree/4.x/doc/py_tutorials/py_imgproc"
         }
       ],
-      "tradeoffs_note": "Standard Brown-Conrady 5-parameter radial/tangential distortion handles normal lenses up to about 100 degrees FOV well. Ultra-wide 160-degree fisheye lenses need OpenCV's dedicated `cv2.fisheye` model instead, and running full `cv2.undistort` per frame wastes CPU compared to precomputing `initUndistortRectifyMap` plus `remap` once at startup."
+      "tradeoffs_note": "Compare the five-parameter radial and tangential model with `cv2.fisheye` for wide-angle lenses using held-out reprojection errors across the image. Running full `cv2.undistort` per frame wastes CPU compared to precomputing `initUndistortRectifyMap` plus `remap` once at startup.",
+      "sims": [
+        "rob_ch09_l01",
+        "rob_lens_distortion"
+      ]
     },
     {
       "chapter_slug": "rob_ch09_l02",
@@ -85,8 +87,6 @@
         "Walk through the concrete precision-versus-recall trade-off for a mobile obstacle detector versus a robotic reject sorter.",
         "Differentiate `mAP@50` from `mAP@50-95` and explain why tight box alignment matters more for grasping than for presence counting."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Intersection over Union",
@@ -112,15 +112,18 @@
       ],
       "tool_links": [
         {
-          "label": "OpenCV DNN Module Docs",
-          "url": "https://docs.opencv.org/4.x/d2/d58/tutorial_table_of_content_dnn.html"
+          "label": "OpenCV DNN API reference and declarations",
+          "url": "https://github.com/opencv/opencv/blob/4.x/modules/dnn/include/opencv2/dnn/dnn.hpp"
         },
         {
-          "label": "ONNX Runtime Model Evaluation Guide",
+          "label": "ONNX Runtime Docs (running an exported detector)",
           "url": "https://onnxruntime.ai/docs/"
         }
       ],
-      "tradeoffs_note": "Heavy detectors boost `mAP@50-95` by a few points on cluttered scenes but can drop frame rate from 30 fps to 4 fps on edge CPUs, making moving targets jump far between detections. Often a lighter model trained on sharper, domain-matched images beats a giant pretrained backbone fed noisy labels."
+      "tradeoffs_note": "Heavy detectors boost `mAP@50-95` by a few points on cluttered scenes but can drop frame rate from 30 fps to 4 fps on edge CPUs, making moving targets jump far between detections. Often a lighter model trained on sharper, domain-matched images beats a giant pretrained backbone fed noisy labels.",
+      "sims": [
+        "rob_ch09_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch09_l03",
@@ -145,8 +148,6 @@
         "Explain why stereo depth error grows quadratically with distance `Z^2` and how increasing baseline `B` helps.",
         "Describe how you handle `Z = 0`, `NaN`, and background bleed when estimating object depth from a 2D bounding box."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r15_camera_pinhole_depth",
       "jargon_terms": [
         "Back-Projection",
@@ -173,14 +174,17 @@
       "tool_links": [
         {
           "label": "OpenCV Camera Calibration & 3D Reconstruction",
-          "url": "https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html"
+          "url": "https://github.com/opencv/opencv/blob/4.x/modules/calib3d/include/opencv2/calib3d.hpp"
         },
         {
           "label": "ROS 2 REP-103 Optical Frame Conventions",
-          "url": "https://docs.ros.org/en/jazzy/index.html"
+          "url": "https://www.ros.org/reps/rep-0103.html"
         }
       ],
-      "tradeoffs_note": "Active IR RGB-D sensors work in flat textureless walls where passive stereo struggles, but wash out badly in bright outdoor sunlight. Stereo works outdoors in full sun and improves at long range with wider baselines, at the cost of extra calibration sensitivity and zero depth on blank white surfaces."
+      "tradeoffs_note": "Active IR RGB-D sensors work in flat textureless walls where passive stereo struggles, but wash out badly in bright outdoor sunlight. Stereo works outdoors in full sun and improves at long range with wider baselines, at the cost of extra calibration sensitivity and zero depth on blank white surfaces.",
+      "sims": [
+        "rob_ch09_l03"
+      ]
     },
     {
       "chapter_slug": "rob_ch09_l04",
@@ -196,7 +200,7 @@
       "estimated_min": 30,
       "difficulty": 3,
       "analogy_title": "Packing a Weekend Suitcase Instead of Shipping Four Steel Trunks",
-      "analogy_body": "Full FP32 weights store every single number to 7 decimal places, like wrapping each pair of socks inside a heavy padded steel trunk. Most vision networks do not need that precision to spot a box or a person. INT8 quantization folds the clothes neatly into compact integer pouches (`-128` to `+127`), cutting suitcase weight to one quarter so the edge processor carries four times more frames per second without overheating.",
+      "analogy_body": "Full FP32 weights store every single number to about 7 significant digits, like wrapping each pair of socks inside a heavy padded steel trunk. Most vision networks do not need that precision to spot a box or a person. INT8 quantization folds the clothes neatly into compact integer pouches (`-128` to `+127`), cutting suitcase weight to one quarter so the edge processor moves each frame faster and runs cooler.",
       "body_markdown": "Training usually happens in PyTorch with FP32 weights on a desktop GPU. A field robot rarely has that power budget. Exporting to ONNX decouples the trained model graph from PyTorch so ONNX Runtime can fuse operators (`Conv + BatchNorm + ReLU`), eliminate dead nodes, and target CPU, GPU, or NPU execution providers cleanly.\n\nDynamic range matters when shrinking weights from 32-bit floats (`4 bytes`) to 8-bit integers (`1 byte`). Memory footprint drops roughly 4x, e.g. a `44 MB` detector shrinks to `11.5 MB`, and cache misses plummet on ARM CPUs. Latency typically speeds up `2.0x` to `3.5x` on CPUs with vector integer instructions (AVX-512, NEON, or VNNI).\n\nStatic INT8 quantization needs a calibration dataset of 100 to 500 representative images from the actual robot camera (never random noise!). That calibration pass records minimum and maximum activation ranges so each float tensor maps cleanly via `q = round(x / scale) + zero_point`. If you calibrate only on bright noon images and run inside a dark corridor, activations clip heavily and accuracy drops sharply.\n\nAlways measure both speed and accuracy side by side before shipping an INT8 build. Track p50 and p95 inference latency (not just average!), peak RAM usage, CPU temperature over 10 minutes (thermal throttling!), and held-out `mAP@50-95`. If a tiny detection head loses more than `2.0` mAP points under INT8, keep the final regression box head in FP16 or FP32 (mixed precision) while keeping the heavy backbone in INT8.",
       "production_failure": "An edge drone team quantized their entire detector to INT8 using 50 stock internet photos instead of overhead field frames. Model size dropped nicely from `28 MB` to `7.4 MB`, latency fell from `82 ms` to `29 ms`, yet small pylon recall collapsed by `19%` due to activation clipping on dark asphalt shadows.",
       "worked_example": "A `640x640` detector benchmarked on a 4-core ARM CPU (100 warmup + 200 timed frames) gives FP32: `44.2 MB`, `p50 = 148 ms`, `p95 = 162 ms`, `mAP@50 = 0.842`. After ONNX graph optimization + static INT8 calibration on 250 field images: `11.6 MB` (`3.8x` smaller), `p50 = 46 ms` (`3.2x` faster, ~21.7 fps), `p95 = 53 ms`, `mAP@50 = 0.831` (`-0.011` drop, acceptable for the real-time deadline).",
@@ -205,8 +209,6 @@
         "Explain why robotics benchmarks must report p95 latency and thermal steady-state speed rather than a single cold-run average.",
         "Describe how mixed precision (INT8 backbone, FP16/FP32 output head) recovers accuracy when full INT8 degrades small-box regression."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "ONNX Runtime",
@@ -240,7 +242,10 @@
           "url": "https://onnxruntime.ai/docs/performance/tune-performance/index.html"
         }
       ],
-      "tradeoffs_note": "INT8 is fast and compact on x86/ARM CPUs with integer SIMD or edge NPUs, yet some older GPUs run FP16 faster than INT8 with zero calibration effort. Keep the pipeline reproducible so you can switch precision cleanly per target board."
+      "tradeoffs_note": "INT8 is fast and compact on x86/ARM CPUs with integer SIMD or edge NPUs, yet some older GPUs run FP16 faster than INT8 with zero calibration effort. Keep the pipeline reproducible so you can switch precision cleanly per target board.",
+      "sims": [
+        "rob_ch09_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch09_l05",
@@ -258,15 +263,13 @@
       "analogy_title": "A Courier Delivering a Cold Samosa From Three Hours Ago",
       "analogy_body": "Imagine ordering snacks and reading a note stamped 'hot right now' without checking when it was written. If the rider sat in traffic for 3 hours, the note is useless even if the restaurant cooked it perfectly. A perception message behaves the exact same way: always stamp the moment the camera shutter clicked, carry that exact timestamp through inference, and drop any detection older than your freshness budget.",
       "body_markdown": "In ROS 2, every `sensor_msgs/Image` and `vision_msgs/Detection2DArray` carries a `Header` with `stamp` (capture time) and `frame_id` (optical frame name). The single most common integration bug is overwriting `header.stamp` with `now()` right after neural inference finishes. Doing that erases `120 ms` of inference delay and tricks TF2 into transforming an old photo using the robot's new pose.\n\nCompute how far a robot travels during perception lag. At `1.0 m/s` forward speed and `1.5 rad/s` turn rate, a `250 ms` stale detection places a wall `25 cm` behind its true position and rotated by `21.5 degrees`. Combine that with a `depth` frame lagging behind `rgb` by `60 ms` and your projected 3D box splits cleanly off the real object.\n\nUse three disciplined ROS 2 patterns. First, choose `BEST_EFFORT` QoS with `KEEP_LAST` depth `1` on live camera image subscribers so slow inference drops old frames instead of stacking a 5-second backlog queue. Second, pair RGB and depth using `message_filters.ApproximateTimeSynchronizer` with a tight slop window (typically `30 ms` to `50 ms`). Third, validate age inside every downstream consumer: if `now - msg.header.stamp > max_age_ms` (e.g. `200 ms`), reject the message, increment a stale-drop counter, and emit a diagnostic warning.\n\nExpose per-stage timing metrics on `/diagnostics`: capture-to-callback queue lag, inference duration, sync drop count, and stale rejection count. When a robot slows down unexpectedly, those four numbers pinpoint the bottleneck in 10 seconds.",
-      "production_failure": "An indoor delivery robot used `RELIABLE` QoS with `depth=30` on its camera topic. Whenever Wi-Fi logging spiked CPU for 1.5 seconds, 30 frames queued up and the detector calmly published 'path clear' from `2.4 seconds` earlier, causing the robot to nudge a rolling cart that had already stopped in front of it.",
-      "worked_example": "A robot moving at `0.8 m/s` runs a `65 ms` detector on a `15 fps` stream (`66.7 ms` period). Setting subscriber QoS to `BEST_EFFORT`, `depth=1`, sync slop `0.04 s`, and `max_age_ms = 200` keeps end-to-end age around `95 ms` (`7.6 cm` travel). When a background job stalls CPU for `450 ms`, the consumer cleanly drops 6 stale messages, holds velocity at `0.0 m/s`, and resumes smoothly once fresh `90 ms` detections return.",
+      "production_failure": "An indoor delivery robot used `RELIABLE` QoS with `depth=30` on its camera topic. Whenever Wi-Fi logging hogged the CPU for 2 to 3 seconds, the 30-frame queue on its `12.5 fps` stream filled up and the detector calmly published 'path clear' from `2.4 seconds` earlier, causing the robot to nudge a rolling cart that had already stopped in front of it.",
+      "worked_example": "A robot moving at `0.8 m/s` runs a `65 ms` detector on a `15 fps` stream (`66.7 ms` period). Setting subscriber QoS to `BEST_EFFORT`, `depth=1`, sync slop `0.04 s`, and `max_age_ms = 200` keeps end-to-end age around `95 ms` (`7.6 cm` travel). When a background job stalls CPU for `450 ms`, about 6 frames are overwritten in the depth-1 queue or rejected by the age gate, and the robot holds velocity at `0.0 m/s`, and resumes smoothly once fresh `90 ms` detections return.",
       "interview_angles": [
         "Explain why stamping detections with `now()` after inference corrupts TF2 transforms on a moving robot.",
         "Justify `BEST_EFFORT` and `KEEP_LAST depth=1` over `RELIABLE depth=30` for real-time camera perception streams.",
         "Describe how you handle mismatched RGB and depth capture rates using `ApproximateTimeSynchronizer` and a downstream freshness gate."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Header Timestamp",
@@ -296,11 +299,14 @@
           "url": "https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html"
         },
         {
-          "label": "ROS 2 TF2 Time Travel Concepts",
+          "label": "ROS 2 TF2 and Time (looking up a transform at the image stamp)",
           "url": "https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Learning-About-Tf2-And-Time-Cpp.html"
         }
       ],
-      "tradeoffs_note": "A tight `max_age_ms` gate (`150 ms`) guarantees fresh reactions but causes frequent pauses on jittery CPUs or Wi-Fi cameras. Moving cameras onto direct USB3/CSI buses and pinning inference threads buys real stability without relaxing safety limits."
+      "tradeoffs_note": "A tight `max_age_ms` gate (`150 ms`) guarantees fresh reactions but causes frequent pauses on jittery CPUs or Wi-Fi cameras. Moving cameras onto direct USB3/CSI buses and pinning inference threads buys real stability without relaxing safety limits.",
+      "sims": [
+        "rob_ch09_l05"
+      ]
     },
     {
       "chapter_slug": "rob_ch09_l06",
@@ -325,8 +331,6 @@
         "Walk through how spatial deduplication in the `map` frame prevents duplicate defect spam across consecutive waypoints or re-visits.",
         "Describe what fields belong in an auditable inspection mission report when a waypoint is blocked or a camera disconnects mid-run."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Majority Voting",
@@ -360,7 +364,10 @@
           "url": "https://docs.ros.org/en/jazzy/index.html"
         }
       ],
-      "tradeoffs_note": "Stopping at every waypoint takes 10 to 20 percent longer than drive-by capture, yet sharply cuts motion blur and duplicate alerts. Start with stop-and-snap until your shutter speed, illumination, and 3D multi-object tracker prove solid enough for continuous patrolling."
+      "tradeoffs_note": "Stopping at every waypoint takes 10 to 20 percent longer than drive-by capture, yet sharply cuts motion blur and duplicate alerts. Start with stop-and-snap until your shutter speed, illumination, and 3D multi-object tracker prove solid enough for continuous patrolling.",
+      "sims": [
+        "rob_ch09_l06"
+      ]
     }
   ],
   "quizzes": [
@@ -598,7 +605,7 @@
       ],
       "correct_index": 0,
       "explanation": "Distance = speed times delay = `1.0 m/s * 0.25 s = 0.25 m = 25 cm`.",
-      "reteach_analogy": "Blinking while jogging means every step you take while your eyes are shut shifts the world closer by a full foot.",
+      "reteach_analogy": "Blinking while jogging means every step you take while your eyes are shut shifts the world closer by most of a foot.",
       "trap_note": "Angular rotation lag compounds linear lag even further on wide-FOV cameras.",
       "difficulty": 1
     },

@@ -27,6 +27,14 @@ def test_static_bundles_and_counts():
     labs = json.loads((DATA / "labs.json").read_text(encoding="utf-8"))
 
     assert len(ai["chapters"]) == 28
+    assert sum(len(c["inline_quizzes"]) for c in ai["chapters"]) == 84
+    for course, expected in [(ai, 48), (rob, 70)]:
+        keys = [key for chapter in course["chapters"] for key in chapter["sims"]]
+        assert len(keys) == len(set(keys)) == expected
+        chapters = {c["chapter_slug"]: c for c in course["chapters"]}
+        for dive in course["deep_dives"]:
+            chapter = chapters[dive["chapter_slug"]]
+            assert (dive.get("sim") or chapter["sims"][0]) in keys
     assert len(ai["deep_dives"]) == 90
     assert len(ai["glossary"]) >= 88
     assert len(ai["questions"]) == 48
@@ -40,17 +48,19 @@ def test_static_bundles_and_counts():
     assert len(rob["role_gates"]) == 6
     assert len(rob["safety_rules"]) >= 7
 
-    for ch_slug, rv in ai["rich_visuals"].items():
-        asset = PUBLIC / rv["url"].lstrip("/")
-        assert asset.is_file(), f"Missing rich visual for {ch_slug}: {asset}"
+    for q in (q for c in ai["chapters"] + rob["chapters"] for q in c.get("inline_quizzes") or []):
+        assert q["question"] and q["explanation"]
+        assert len(set(q["options"])) == len(q["options"])
+        assert 0 <= q["correct_index"] < len(q["options"])
 
-    for slug in ("04_token_bucket_streaming",):
-        lab = labs["ai-engineer"][slug]
-        assert (PUBLIC / lab["visual_url"].lstrip("/")).is_file()
+
+def test_every_simulator_is_live_and_winnable():
+    r = subprocess.run(["node", str(ROOT / "scripts" / "check_sims.mjs")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_public_files_and_seo():
-    for rel in ("index.html", "robots.txt", "sitemap.xml", "manifest.webmanifest", "og-card.svg", "og-card.png", "assets/static_runtime.js", "assets/visual_packs/robotics_sim_engine.js"):
+    for rel in ("index.html", "robots.txt", "sitemap.xml", "manifest.webmanifest", "og-card.svg", "og-card.png", "assets/static_runtime.js", "assets/sims/engine.js"):
         assert (PUBLIC / rel).is_file(), f"Missing {rel}"
     html = (PUBLIC / "index.html").read_text(encoding="utf-8")
     assert 'rel="canonical"' in html

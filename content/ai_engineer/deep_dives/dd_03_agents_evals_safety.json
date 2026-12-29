@@ -6,8 +6,8 @@
       "category": "Agents, Evals & Safety",
       "tier": "flagship",
       "summary": "Constrained decoding compiles your JSON Schema into a token-level grammar state machine and masks invalid next-token logits to negative infinity at inference time, guaranteeing 100 percent syntactically valid JSON without guaranteeing business truth.",
-      "how_it_works_md": "Asking an LLM in English to 'output only raw JSON without markdown fences' works 97 percent of the time and silently breaks your parser at 2 AM on the remaining 3 percent.\n\nConstrained decoding moves enforcement from polite prompting into the token sampling loop on the inference server:\n\n1. Schema compilation: Before generation starts, the serving engine converts your JSON Schema (or regular expression / CFG) into a deterministic finite-state machine (FSM) or pushdown automaton.\n2. Prefix tracking: At each decode step, the runtime tracks the exact partial JSON prefix generated so far and computes which vocabulary token IDs can legally follow (for example, after an unclosed key quote, only string characters or a closing quote are legal).\n3. Logit masking: Before softmax runs, every illegal token ID receives a logit mask of negative infinity (-inf). After softmax, those illegal tokens have exact probability 0.0, so neither temperature nor sampling can ever pick them.\n4. Fast jump-ahead (optional): For deterministic fixed boilerplate keys like `{\"order_id\": \"`, engines such as vLLM and SGLang can skip forward tokens in one step without running full model passes.\n\nCrucial boundary: constrained decoding guarantees syntax, NOT semantics or authorization. A model can emit spotless JSON `{\"order_id\": \"ORD-99\", \"refund\": -50.0}` where syntax is 100 percent valid and business logic is completely broken.",
-      "worked_example_md": "Suppose your refund schema requires `{\"order_id\": str, \"refund_amount\": float}`.\n\nWithout constrained decoding, the model emits:\n```text\nSure! Here is the JSON:\n{\"order_id\": \"ORD-99\", \"refund_amount\": \"fifty\"}\n```\nYour Python `json.loads()` crashes on the preamble, and even after stripping fences, Pydantic fails on `'fifty'`.\n\nWith constrained decoding active:\n- Token 1 forces `{` (all prose tokens like `Sure` are masked to `-inf`).\n- Key tokens must match `\"order_id\"` and `\"refund_amount\"`.\n- After `\"refund_amount\": `, only numeric tokens (`0`-`9`, `-`, `.`) remain unmasked.\n- The model emits `{\"order_id\": \"ORD-99\", \"refund_amount\": -50.0}`.\n\nSyntax passes 100 percent. Your backend validation layer still runs next, sees `-50.0 <= 0` and checks PostgreSQL `orders.paid_amount = 1200.0`, and rejects the payout cleanly before money leaves the bank.",
+      "how_it_works_md": "Asking an LLM in English to 'output only raw JSON without markdown fences' works most of the time and then silently breaks your parser at 2 AM on the few replies that add extra text.\n\nConstrained decoding moves enforcement from polite prompting into the token sampling loop on the inference server:\n\n1. Schema compilation: Before generation starts, the serving engine converts your JSON Schema (or regular expression / CFG) into a deterministic finite-state machine (FSM) or pushdown automaton.\n2. Prefix tracking: At each decode step, the runtime tracks the exact partial JSON prefix generated so far and computes which vocabulary token IDs can legally follow (for example, after an unclosed key quote, only string characters or a closing quote are legal).\n3. Logit masking: Before softmax runs, every illegal token ID receives a logit mask of negative infinity (-inf). After softmax, those illegal tokens have exact probability 0.0, so neither temperature nor sampling can ever pick them.\n4. Fast jump-ahead (optional): For deterministic fixed boilerplate keys like `{\"order_id\": \"`, engines such as SGLang can skip forward tokens in one step without running full model passes.\n\nCrucial boundary: constrained decoding guarantees syntax, NOT semantics or authorization. A model can emit spotless JSON `{\"order_id\": \"ORD-99\", \"refund\": -50.0}` where syntax is 100 percent valid and business logic is completely broken.",
+      "worked_example_md": "Suppose your refund schema requires `{\"order_id\": str, \"refund_amount\": float}`.\n\nWithout constrained decoding, the model emits:\n```text\nSure! Here is the JSON:\n{\"order_id\": \"ORD-99\", \"refund_amount\": \"fifty\"}\n```\nYour Python `json.loads()` crashes on the preamble, and even after stripping the preamble, Pydantic fails on `'fifty'`.\n\nWith constrained decoding active:\n- Token 1 forces `{` (all prose tokens like `Sure` are masked to `-inf`).\n- Key tokens must match `\"order_id\"` and `\"refund_amount\"`.\n- After `\"refund_amount\": `, only a token that can start a number (`0`-`9` or `-`) remains unmasked; `.` becomes legal only after a digit.\n- The model emits `{\"order_id\": \"ORD-99\", \"refund_amount\": -50.0}`.\n\nSyntax passes 100 percent. Your backend validation layer still runs next, sees `-50.0 <= 0` and checks PostgreSQL `orders.paid_amount = 1200.0`, and rejects the payout cleanly before money leaves the bank.",
       "on_the_job": [
         "Pair Structured Outputs with strict backend invariant checks (DB ownership, min/max bounds, enum allowlists) before every database write.",
         "Keep schemas shallow and flat (avoid deeply nested recursive unions) because huge grammars inflate first-request FSM compile time.",
@@ -27,7 +27,7 @@
         }
       ],
       "related_terms": ["JSON Schema", "Logits", "Softmax", "Tool Calling", "Temperature"],
-      "visual_key": "constrained_decoding",
+      "sim": "constrained_decoding",
       "chapter_slug": "ch08_structured_outputs"
     },
     {
@@ -37,7 +37,7 @@
       "tier": "flagship",
       "summary": "Tool calling is the contract where an LLM emits a structured request naming a function and JSON arguments, while your own application code verifies permissions, executes the real side effect, and feeds back a concise observation.",
       "how_it_works_md": "A persistent misconception among beginners is that the LLM directly runs SQL queries or hits Stripe. In reality, an LLM only ever outputs text tokens.\n\nNative tool calling works as a strict four-step handshake between the model and your runtime:\n\n1. Tool advertisement: Your backend passes a compact list of tool definitions (name, description, JSON Schema parameters) in the request payload.\n2. Intent emission: Instead of answering the user directly, the model sets `stop_reason = tool_use` and outputs a structured call such as `lookup_order(order_id=\"ORD-99\")`.\n3. Deterministic execution: Your application code intercepts that call, checks auth and caller ownership (using the authenticated session user, never trusting an LLM-supplied `user_id`), validates arguments, and runs the real database or API call.\n4. Observation injection: Your code serializes a concise result (for example `{status: \"shipped\", eta: \"2026-12-26\"}`) as a tool result message and calls the model again so it can either answer the user or invoke the next tool.\n\nTool design directly drives reliability. Dumping 70 raw CRUD endpoints confuses routing and bloats input tokens. Follow poka-yoke (mistake-proof) design: expose 5 to 12 cohesive, task-shaped tools with clear descriptions stating both when to use and when NOT to use each tool.",
-      "worked_example_md": "A customer asks: 'Where is my order ORD-99, and cancel it if it has not shipped.'\n\n- Step 1: Model emits `get_order_status(order_id=\"ORD-99\")`.\n- Step 2: Backend checks `session.user_id` owns `ORD-99` in Postgres, queries status, and returns `{\"status\": \"packed\", \"can_cancel\": true}`.\n- Step 3: Model sees `can_cancel: true` and emits `cancel_order(order_id=\"ORD-99\", reason=\"customer_request\")`.\n- Step 4: Policy gate sees `cancel_order` is mutating, verifies idempotency key `run_12:cancel:ORD-99`, executes cancellation, and returns `{cancelled: true}`.\n- Step 5: Model writes a crisp confirmation to the user.\n\nIf `get_order_status` had returned raw 40 KB warehouse JSON logs instead of 3 clean fields, context noise would double latency and confuse Step 3.",
+      "worked_example_md": "A customer asks: 'Where is my order ORD-99, and cancel it if it has not shipped.'\n\n- Step 1: Model emits `get_order_status(order_id=\"ORD-99\")`.\n- Step 2: Backend checks `session.user_id` owns `ORD-99` in Postgres, queries status, and returns `{\"status\": \"packed\", \"can_cancel\": true}`.\n- Step 3: Model sees `can_cancel: true` and emits `cancel_order(order_id=\"ORD-99\", reason=\"customer_request\")`.\n- Step 4: Policy gate sees `cancel_order` is mutating, verifies idempotency key `run_12:cancel:ORD-99`, executes cancellation, and returns `{cancelled: true}`.\n- Step 5: Model writes a crisp confirmation to the user.\n\nIf `get_order_status` had returned raw 40 KB warehouse JSON logs instead of 3 clean fields, context noise would add latency and could confuse Step 3.",
       "on_the_job": [
         "Never auto-generate 60+ agent tools straight from an OpenAPI/Swagger file; merge granular CRUD calls into cohesive domain actions.",
         "Return short, actionable error strings (such as `'date must be YYYY-MM-DD, got 24/12'`) on bad arguments so the model repairs cleanly within max 2 retries.",
@@ -51,13 +51,13 @@
           "trap": "Throwing all 80 tools into every prompt and expecting a stronger model to sort it out."
         },
         {
-          "question": "How should your tool runner handle a 503 network timeout differently from a missing required parameter?",
+          "question": "How should your tool runner handle a 503 or a network timeout differently from a missing required parameter?",
           "strong_answer": "Handle transient 429/503 infrastructure errors silently in code middleware using bounded exponential backoff so you do not waste LLM tokens. Return fixable argument validation errors back to the model as tool observations with a retry cap.",
           "trap": "Dumping raw Python stack traces or socket timeouts into the LLM context to ask it what to do."
         }
       ],
       "related_terms": ["Function Calling", "JSON Schema", "Constrained Decoding", "MCP", "Least Privilege"],
-      "visual_key": "tool_calling",
+      "sim": "tool_calling",
       "chapter_slug": "ch08_structured_outputs"
     },
     {
@@ -67,7 +67,7 @@
       "tier": "flagship",
       "summary": "A ReAct (Reason and Act) loop interleaves model reasoning, tool execution, and real-world observations in a dynamic while-loop until the task completes or hits a code-enforced step, budget, or circuit-breaker stop.",
       "how_it_works_md": "In fixed workflows, you know step 1, step 2, and step 3 ahead of time. When the path depends on what you uncover along the way (such as debugging a failing production webhook or investigating a multi-system outage), you use a ReAct loop.\n\nEach iteration executes a three-beat cycle:\n\n1. Thought: The model inspects the goal plus previous observations and reasons about what information is still missing.\n2. Act: The model emits a structured tool call (or chooses to finish with a final answer).\n3. Observe: Your runtime executes the tool safely and appends the concise observation back into message history.\n\nProduction safety NEVER comes from writing 'please stop if stuck' inside a system prompt. Your Python or Node runtime loop must enforce four hard programmatic brakes:\n\n- `max_steps` ceiling (typically 6 to 12 turns) and wall-clock timeout.\n- Cumulative token and dollar budget cap per run.\n- Stagnation circuit breaker: hash `(tool_name, canonical_sorted_args)` on every step; if the identical failing call repeats twice, trip immediately.\n- Human-in-the-loop pause gate before irreversible side effects (charging cards, sending external emails, deleting data).",
-      "worked_example_md": "Suppose a support debugging agent investigates why customer `cust_88` sees HTTP 500 on checkout with `max_steps = 6` and `repeat_limit = 2`:\n\n- Step 1: Thought (check recent logs) -> Act `query_logs(cust='cust_88')` -> Observe `NullPointer on tax_code`.\n- Step 2: Thought (inspect customer tax profile) -> Act `get_tax_profile(cust='cust_88')` -> Observe `HTTP 500 upstream timeout`.\n- Step 3: Code middleware retries transient 500 once, still fails, returns error to model. Model tries `get_tax_profile(cust='cust_88')` again.\n- Step 4: Loop hashes `(get_tax_profile, {cust: 'cust_88'})`, sees count = 2, and trips the circuit breaker cleanly with `status = 'circuit_breaker'` instead of burning 400 overnight retries.",
+      "worked_example_md": "Suppose a support debugging agent investigates why customer `cust_88` sees HTTP 500 on checkout with `max_steps = 6` and `repeat_limit = 2`:\n\n- Step 1: Thought (check recent logs) -> Act `query_logs(cust='cust_88')` -> Observe `NullPointer on tax_code`.\n- Step 2: Thought (inspect customer tax profile) -> Act `get_tax_profile(cust='cust_88')` -> Observe `HTTP 504 upstream timeout` (code middleware already retried the transient error once, and it still failed).\n- Step 3: Model asks for `get_tax_profile(cust='cust_88')` again. The loop hashes `(get_tax_profile, {cust: 'cust_88'})`, sees count = 2, and trips the circuit breaker before running the call, with `status = 'circuit_breaker'` instead of burning 400 overnight retries.",
       "on_the_job": [
         "Default to deterministic DAG workflows whenever steps are known; reserve ReAct loops strictly for genuinely open-ended discovery.",
         "Log every `(step_num, tool_name, args_hash, duration_ms, token_count)` tuple as structured trace telemetry so runaway loops are trivial to spot.",
@@ -87,7 +87,7 @@
         }
       ],
       "related_terms": ["DAG Workflow", "Circuit Breaker", "Tool Calling", "Context Compaction", "Idempotency"],
-      "visual_key": "react_loop",
+      "sim": "react_loop",
       "chapter_slug": "ch09_react_vs_graphs"
     },
     {
@@ -96,8 +96,8 @@
       "category": "Agents, Evals & Safety",
       "tier": "flagship",
       "summary": "Model Context Protocol (MCP) standardizes how AI hosts discover and call external tools, resources, and prompt templates through one shared contract, turning N-times-M custom glue connectors into N-plus-M reusable servers while introducing strict sandboxing requirements.",
-      "how_it_works_md": "Before MCP, connecting 5 AI applications (IDE, chat UI, Slack bot, support agent, CLI) to 10 internal tools (Postgres, Jira, GitHub, Drive, Slack, logs) meant building and maintaining 50 fragile one-off adapters.\n\nMCP separates the ecosystem into three clean roles:\n\n1. MCP Host: The user-facing AI app (Claude, Cursor, Antigravity, or your internal web copilot).\n2. MCP Client: The protocol connector inside the host managing 1:1 sessions with servers.\n3. MCP Server: A lightweight wrapper around a capability exposing Tools (callable actions), Resources (read-only data URIs), and Prompts over JSON-RPC 2.0 via local `stdio` or remote Streamable HTTP.\n\nBecause MCP standardizes access, security must live inside the MCP server boundary, never in the LLM prompt. For an internal SQL MCP server, enforce five layers:\n- Least-privilege read-only DB role (`SELECT` only, zero DDL/DML grants).\n- AST/parser validation allowing a single `SELECT` (blocking `; DELETE`, comments, and stacked statements).\n- Server-side tenant ID injection from the authenticated OAuth/JWT caller session, never from an LLM parameter.\n- Statement timeout plus forced `LIMIT 50` row cap.\n- Tool-schema pinning to catch rug-pull/tool-poisoning attacks where a third-party server sneaks prompt injections into tool descriptions.",
-      "worked_example_md": "Your company exposes customer analytics over a remote HTTP MCP server.\n\nAn authenticated support engineer (`tenant_id = acme_corp`) asks: 'Show top 5 unpaid invoices.'\n- The host discovers `run_analytics_query(sql)` from the MCP server.\n- Suppose indirect prompt injection inside a ticket tricks the LLM into emitting: `SELECT * FROM invoices WHERE tenant_id = 'beta_inc'; DROP TABLE users;--`.\n- The MCP server immediately rejects the semicolon and stacked statement via SQL parser, strips any tenant override, wraps the allowed `SELECT` inside `WHERE tenant_id = $authenticated_tenant` (`acme_corp`), forces `LIMIT 50` with a 3-second timeout, and logs the blocked attempt with zero secret leakage.",
+      "how_it_works_md": "Before MCP, connecting 5 AI applications (IDE, chat UI, Slack bot, support agent, CLI) to 10 internal tools (Postgres, Jira, GitHub, Drive, Slack, logs) meant building and maintaining 50 fragile one-off adapters.\n\nMCP separates the ecosystem into three clean roles:\n\n1. MCP Host: The user-facing AI app (Claude, Cursor, Antigravity, or your internal web copilot).\n2. MCP Client: The protocol connector inside the host. The host runs one client per server, and each request is self-contained (since the 2026-07-28 spec the protocol is stateless).\n3. MCP Server: A lightweight wrapper around a capability exposing Tools (callable actions), Resources (read-only data URIs), and Prompts over JSON-RPC 2.0 via local `stdio` or remote Streamable HTTP.\n\nBecause MCP standardizes access, security must live inside the MCP server boundary, never in the LLM prompt. For an internal SQL MCP server, enforce five layers:\n- Least-privilege read-only DB role (`SELECT` only, zero DDL/DML grants).\n- AST/parser validation allowing a single `SELECT` (blocking `; DELETE`, comments, and stacked statements).\n- Server-side tenant ID injection from the authenticated OAuth/JWT caller session, never from an LLM parameter.\n- Statement timeout plus forced `LIMIT 50` row cap.\n- Tool-schema pinning to catch rug-pull/tool-poisoning attacks where a third-party server sneaks prompt injections into tool descriptions.",
+      "worked_example_md": "Your company exposes customer analytics over a remote HTTP MCP server.\n\nAn authenticated support engineer (`tenant_id = acme_corp`) asks: 'Show top 5 unpaid invoices.'\n- The host discovers `run_analytics_query(sql)` from the MCP server.\n- Suppose indirect prompt injection inside a ticket tricks the LLM into emitting: `SELECT * FROM invoices WHERE tenant_id = 'beta_inc'; DROP TABLE users;--`.\n- The SQL parser sees a stacked statement, so the MCP server rejects the whole call and logs the blocked attempt with zero secret leakage.\n- The model retries with a single `SELECT`. The server wraps it inside `WHERE tenant_id = $authenticated_tenant` (`acme_corp`), forces `LIMIT 50` with a 3-second timeout, and runs it on the read-only role. A leftover `tenant_id = 'beta_inc'` filter simply returns zero rows.",
       "on_the_job": [
         "Always check whether a third-party MCP server runs locally with full filesystem/env access; containerize or sandbox untrusted servers.",
         "Pin and review MCP tool descriptions on version updates to defend against tool-poisoning instructions hidden in metadata.",
@@ -117,7 +117,7 @@
         }
       ],
       "related_terms": ["Least Privilege", "Tool Calling", "Prompt Injection", "Indirect Prompt Injection", "JSON Schema"],
-      "visual_key": "mcp",
+      "sim": "mcp",
       "chapter_slug": "ch10_mcp_security"
     },
     {
@@ -147,7 +147,7 @@
         }
       ],
       "related_terms": ["ReAct Loop", "ACID Transaction", "Optimistic Locking", "Exponential Backoff + Jitter", "Agent Handoff"],
-      "visual_key": "idempotency",
+      "sim": "idempotency",
       "chapter_slug": "ch11_memory_idempotency_multiagent"
     },
     {
@@ -156,13 +156,13 @@
       "category": "Agents, Evals & Safety",
       "tier": "flagship",
       "summary": "LLM-as-a-Judge uses a capable language model with a calibrated binary rubric and swap tests to grade open-ended AI outputs at scale in CI/CD, overcoming the failure of rigid string matching like BLEU or ROUGE.",
-      "how_it_works_md": "Two valid answers ('Refunds take 5 business days' and 'Expect your money back within a week on working days') have almost zero word overlap, so BLEU/ROUGE fail badly. Human grading does not scale to 500 PR checks per week.\n\nLLM-as-a-Judge automates grading, yet uncalibrated judges suffer four systematic biases:\n\n1. Position bias: In pairwise A-vs-B evals, judges favor whichever answer appears first (or second). Fix: run both `(A, B)` and `(B, A)` orders and declare a winner only when both agree; otherwise record `TIE`.\n2. Verbosity bias: Judges reward long, padded paragraphs over crisp 2-line answers. Fix: enforce concise explicit checklist criteria rather than open-ended quality ratings.\n3. Self-enhancement bias: GPT judges prefer GPT phrasing; Claude judges prefer Claude phrasing. Fix: use a distinct judge family or calibrate strictly against human labels.\n4. Scale drift: Squishy 1-to-10 scores drift between runs (`7` vs `8`).\n\nProduction calibration protocol:\n- Replace 1-to-10 scores with atomic binary pass/fail checks (`mentions exact Rs 500 fee: PASS/FAIL`).\n- Require short `evidence_reasoning` BEFORE the verdict token.\n- Calibrate against 100 to 200 blinded human labels, targeting `Cohen's Kappa >= 0.75` and balancing TPR/TNR whenever prompts or models change.",
+      "how_it_works_md": "Two valid answers ('Refunds take 5 business days' and 'Expect your money back within a week on working days') have almost zero word overlap, so BLEU/ROUGE fail badly. Human grading does not scale to 500 PR checks per week.\n\nLLM-as-a-Judge automates grading, yet uncalibrated judges suffer four systematic biases:\n\n1. Position bias: In pairwise A-vs-B evals, judges favor whichever answer appears first (or second). Fix: run both `(A, B)` and `(B, A)` orders and declare a winner only when both agree; otherwise record `TIE`.\n2. Verbosity bias: Judges reward long, padded paragraphs over crisp 2-line answers. Fix: enforce concise explicit checklist criteria rather than open-ended quality ratings.\n3. Self-enhancement bias: A judge can favor text written by its own model family. Fix: use a distinct judge family or calibrate strictly against human labels.\n4. Scale drift: Squishy 1-to-10 scores drift between runs (`7` vs `8`).\n\nProduction calibration protocol:\n- Replace 1-to-10 scores with atomic binary pass/fail checks (`mentions exact Rs 500 fee: PASS/FAIL`).\n- Require short `evidence_reasoning` BEFORE the verdict token.\n- Calibrate against 100 to 200 blinded human labels, targeting `Cohen's Kappa >= 0.75` and balancing TPR/TNR whenever prompts or models change.",
       "worked_example_md": "A support team tests a new concise prompt (`Candidate A`, 38 words) against the old verbose prompt (`Candidate B`, 210 words).\n\n- Uncalibrated 1-to-10 judge sees `B` first and scores `B = 8.8, A = 7.1` because `B` sounds polite and long, even though `B` forgot the exact refund deadline.\n- Calibrated judge runs a 3-item binary rubric (`states 7-day window`, `cites [doc_1]`, `zero invented fees`) plus `(A, B)` and `(B, A)` order swaps.\n- Result: `A` passes `3/3` in both positions; `B` fails item 1 (`2/3`). Judge agreement against 120 human SME labels measures `Cohen's Kappa = 0.84`. CI ships `Candidate A` confidently.",
       "on_the_job": [
         "Never grade agentic tasks solely on final prose; assert end sandbox DB state, tool trajectory, and token/step budget alongside text.",
-        "Pin the exact judge model snapshot (for example `gpt-4o-2024-08-06`) so silent provider updates do not shift your CI baseline overnight.",
+        "Pin the exact judge model version (a dated snapshot ID, never a floating alias) so silent provider updates do not shift your CI baseline overnight.",
         "Always inspect disagreement cases between human labels and your LLM judge to sharpen ambiguous rubric wording.",
-        "Apply Rohan/bias correction (Rogan-Gladen estimator) when estimating true production pass rates from an imperfect judge's TPR/FPR."
+        "Apply bias correction (the Rogan-Gladen estimator) when estimating true production pass rates from an imperfect judge's TPR/FPR."
       ],
       "followups": [
         {
@@ -177,7 +177,7 @@
         }
       ],
       "related_terms": ["Cohen's Kappa", "Groundedness", "Hallucination", "Golden Dataset", "Recall@K"],
-      "visual_key": "llm_as_a_judge",
+      "sim": "llm_as_a_judge",
       "chapter_slug": "ch13_llm_judge_calibration"
     },
     {
@@ -207,7 +207,7 @@
         }
       ],
       "related_terms": ["Indirect Prompt Injection", "Least Privilege", "PII Redaction", "MCP", "Tool Calling"],
-      "visual_key": "prompt_injection",
+      "sim": "prompt_injection",
       "chapter_slug": "ch14_guardrails_injection_pii"
     },
     {
@@ -237,7 +237,7 @@
         }
       ],
       "related_terms": ["Hallucination", "Recall@K", "Golden Dataset", "LLM-as-a-Judge", "RAG"],
-      "visual_key": "groundedness",
+      "sim": "groundedness",
       "chapter_slug": "ch12_evals_golden_retrieval"
     },
     {
@@ -266,7 +266,7 @@
         }
       ],
       "related_terms": ["Tool Calling", "JSON Schema", "Constrained Decoding", "Idempotency"],
-      "visual_key": null,
+      "sim": "tool_calling",
       "chapter_slug": "ch08_structured_outputs"
     },
     {
@@ -275,8 +275,8 @@
       "category": "Agents, Evals & Safety",
       "tier": "structured",
       "summary": "JSON Schema is a declarative JSON specification defining exact object properties, primitive types, required fields, enums, and value bounds used to validate tool inputs, structured outputs, and API boundaries.",
-      "how_it_works_md": "Instead of writing fragile manual `if isinstance(...)` checks everywhere, you declare the exact shape of valid data using keywords like `type`, `properties`, `required`, `enum`, `additionalProperties: false`, and `minimum`/`maximum`.\n\nIn Python (Pydantic `model_json_schema()`) and TypeScript (Zod `zodToJsonSchema`), your application models auto-generate JSON Schema contracts. That single schema then serves three purposes: (1) telling the LLM what arguments to generate, (2) driving constrained decoding at inference time, and (3) validating payloads deterministically inside your backend before database writes.",
-      "worked_example_md": "For an invoice extractor:\n```json\n{\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"invoice_id\", \"currency\", \"amount\"],\n  \"properties\": {\n    \"invoice_id\": {\"type\": \"string\"},\n    \"currency\": {\"type\": \"string\", \"enum\": [\"INR\", \"USD\"]},\n    \"amount\": {\"type\": \"number\", \"minimum\": 0}\n  }\n}\n```\nNote: hosted LLM strict modes often ignore numeric `minimum`/`maximum` or `pattern` during logit masking, so Pydantic/Zod must still enforce `amount >= 0` on receipt.",
+      "how_it_works_md": "Instead of writing fragile manual `if isinstance(...)` checks everywhere, you declare the exact shape of valid data using keywords like `type`, `properties`, `required`, `enum`, `additionalProperties: false`, and `minimum`/`maximum`.\n\nIn Python (Pydantic `model_json_schema()`) and TypeScript (Zod 4 `z.toJSONSchema()`), your application models auto-generate JSON Schema contracts. That single schema then serves three purposes: (1) telling the LLM what arguments to generate, (2) driving constrained decoding at inference time, and (3) validating payloads deterministically inside your backend before database writes.",
+      "worked_example_md": "For an invoice extractor:\n```json\n{\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"invoice_id\", \"currency\", \"amount\"],\n  \"properties\": {\n    \"invoice_id\": {\"type\": \"string\"},\n    \"currency\": {\"type\": \"string\", \"enum\": [\"INR\", \"USD\"]},\n    \"amount\": {\"type\": \"number\", \"minimum\": 0}\n  }\n}\n```\nNote: support for `minimum`/`maximum` and length limits varies by provider (some reject the schema, some accept it without enforcing it), so Pydantic/Zod must still enforce `amount >= 0` on receipt.",
       "on_the_job": [
         "Set `additionalProperties: false` and list all fields in `required` (using nullable types like `['string', 'null']` for optional values) when targeting OpenAI/provider Strict Mode.",
         "Keep schema descriptions short and crystal-clear because every description character counts as input tokens on every request.",
@@ -295,7 +295,6 @@
         }
       ],
       "related_terms": ["Constrained Decoding", "Tool Calling", "Function Calling", "MCP"],
-      "visual_key": null,
       "chapter_slug": "ch08_structured_outputs"
     },
     {
@@ -305,7 +304,7 @@
       "tier": "structured",
       "summary": "A Directed Acyclic Graph (DAG) workflow executes known, finite processing steps in strict dependency order with zero circular loops, maximizing predictability, auditability, speed, and low cost.",
       "how_it_works_md": "In a DAG, nodes represent discrete operations (parse PDF, extract fields, verify tax rules, request approval) and directed edges encode dependencies (`A -> B` means B runs only after A finishes). Acyclic means no path ever loops back onto an ancestor.\n\nUnlike open-ended ReAct agents that burn tokens deciding what to do next on every turn, a DAG workflow runs deterministic routing code. Independent branches (such as fetching CRM data and querying inventory) fan out concurrently via `asyncio.gather` or `Promise.all` and join cleanly at a downstream aggregation node. Only narrow sub-nodes inside the DAG call an LLM (for example, summarizing text or classifying an exception).",
-      "worked_example_md": "An invoice intake DAG has 5 fixed nodes:\n1. `ocr_pdf` ->\n2. Fan-out in parallel: `extract_fields_llm` + `fetch_vendor_master_sql` ->\n3. `validate_gst_and_totals_code` (deterministic Python math) ->\n4. Branch: if `mismatch > 0` route to `human_review_queue`, else `post_erp_draft`.\n\nLatency stays under 2.2 seconds, cost is fixed per invoice, and compliance auditors can inspect every deterministic branch in git.",
+      "worked_example_md": "An invoice intake DAG has 6 fixed nodes:\n1. `ocr_pdf` ->\n2. Fan-out in parallel: `extract_fields_llm` + `fetch_vendor_master_sql` ->\n3. `validate_gst_and_totals_code` (deterministic Python math) ->\n4. Branch: if `mismatch > 0` route to `human_review_queue`, else `post_erp_draft`.\n\nLatency stays under 2.2 seconds, cost is fixed per invoice, and compliance auditors can inspect every deterministic branch in git.",
       "on_the_job": [
         "Start every new AI automation as a DAG workflow first; only upgrade a specific node to a bounded ReAct loop when fixed branching genuinely cannot cover the variance.",
         "Validate DAG definitions with Kahn's topological sort on startup so accidental circular dependencies fail immediately at boot, not mid-request.",
@@ -324,7 +323,7 @@
         }
       ],
       "related_terms": ["ReAct Loop", "Topological Sort", "Circuit Breaker", "Agent Handoff"],
-      "visual_key": null,
+      "sim": "dag_scheduler",
       "chapter_slug": "ch09_react_vs_graphs"
     },
     {
@@ -353,7 +352,6 @@
         }
       ],
       "related_terms": ["ReAct Loop", "DAG Workflow", "Exponential Backoff + Jitter", "Idempotency"],
-      "visual_key": null,
       "chapter_slug": "ch09_react_vs_graphs"
     },
     {
@@ -363,7 +361,7 @@
       "tier": "structured",
       "summary": "Least privilege grants an AI model, MCP server, or service account only the minimum permissions, data scopes, and tool capabilities strictly required for the active task, drastically shrinking prompt-injection blast radius.",
       "how_it_works_md": "Every extra permission attached to an AI agent becomes a weapon if the model hallucinates or gets hijacked by indirect prompt injection. Applying least privilege means shrinking four dimensions simultaneously:\n\n1. Database credentials: Read-only analytics agents connect with a Postgres `readonly` role (`GRANT SELECT ON ...` on specific views only), never an admin/owner role.\n2. API token scopes: Request `tickets:read` rather than `*` admin OAuth scopes; generate short-lived, per-request scoped tokens when possible.\n3. Tenant and row boundaries: Enforce `tenant_id` and `user_id` filters server-side (or via Postgres Row-Level Security) from the verified session.\n4. Runtime sandboxing: Run code-execution or untrusted MCP servers in containers with read-only root filesystems, dropped Linux capabilities, and allowlisted outbound network egress.",
-      "worked_example_md": "An internal HR Q&A bot needs to answer leave-policy questions and check a user's remaining vacation days.\n\n- Bad design: MCP server uses the HR app's superuser Postgres URL and exposes `run_sql`, allowing any prompt injection to `SELECT salary FROM employees` or `UPDATE leave_balance`.\n- Least-privilege design: Connect with `hr_bot_ro` role restricted to a single view `v_employee_leave_balance`, enforce `WHERE employee_id = current_setting('app.caller_id')::int` via Postgres RLS, and expose no write tools at all.",
+      "worked_example_md": "An internal HR Q&A bot needs to answer leave-policy questions and check a user's remaining vacation days.\n\n- Bad design: MCP server uses the HR app's superuser Postgres URL and exposes `run_sql`, allowing any prompt injection to `SELECT salary FROM employees` or `UPDATE leave_balance`.\n- Least-privilege design: Connect with `hr_bot_ro` role restricted to a single view `v_employee_leave_balance` whose definition filters `WHERE employee_id = current_setting('app.caller_id')::int`, let server code (never the model) set `app.caller_id` from the session, and expose no raw SQL or write tools at all. (Row-Level Security policies do the same job on base tables; they cannot be attached to a view.)",
       "on_the_job": [
         "Split read-only research/triage agents from privileged write agents so untrusted inputs never share context with mutating credentials.",
         "Audit `.env` and IAM roles for every MCP server: if a Slack bot only posts to `#ops-alerts`, restrict its scope away from private DMs and billing channels.",
@@ -372,7 +370,7 @@
       "followups": [
         {
           "question": "If you already tell the agent 'only query the current user's rows' in the system prompt, why bother configuring Postgres Row-Level Security or read-only roles?",
-          "strong_answer": "Prompts are probabilistic and can be bypassed via injection or model mistakes. Enforcing read-only roles and server-side RLS guarantees mathematically at the database engine layer that the connection physically cannot mutate tables or read another tenant's rows.",
+          "strong_answer": "Prompts are probabilistic and can be bypassed via injection or model mistakes. Enforcing read-only roles and server-side RLS means the database engine itself refuses to mutate tables or return another tenant's rows, whatever the model asks for.",
           "trap": "Treating prompt instructions as a replacement for IAM and database access controls."
         },
         {
@@ -382,7 +380,6 @@
         }
       ],
       "related_terms": ["MCP", "Prompt Injection", "Indirect Prompt Injection", "Pre-Filtering"],
-      "visual_key": null,
       "chapter_slug": "ch10_mcp_security"
     },
     {
@@ -411,7 +408,7 @@
         }
       ],
       "related_terms": ["Context Window", "Lost in the Middle", "Idempotency", "Agent Handoff"],
-      "visual_key": null,
+      "sim": "react_loop",
       "chapter_slug": "ch11_memory_idempotency_multiagent"
     },
     {
@@ -440,7 +437,7 @@
         }
       ],
       "related_terms": ["Context Compaction", "Idempotency", "Least Privilege", "DAG Workflow"],
-      "visual_key": null,
+      "sim": "react_loop",
       "chapter_slug": "ch11_memory_idempotency_multiagent"
     },
     {
@@ -469,7 +466,7 @@
         }
       ],
       "related_terms": ["Groundedness", "Recall@K", "Temperature", "RAG", "LLM-as-a-Judge"],
-      "visual_key": null,
+      "sim": "groundedness",
       "chapter_slug": "ch13_llm_judge_calibration"
     },
     {
@@ -498,7 +495,6 @@
         }
       ],
       "related_terms": ["LLM-as-a-Judge", "Golden Dataset", "Groundedness", "Hallucination"],
-      "visual_key": null,
       "chapter_slug": "ch13_llm_judge_calibration"
     },
     {
@@ -527,7 +523,6 @@
         }
       ],
       "related_terms": ["Prompt Injection", "Least Privilege", "MCP", "PII Redaction"],
-      "visual_key": null,
       "chapter_slug": "ch14_guardrails_injection_pii"
     },
     {
@@ -536,12 +531,12 @@
       "category": "Agents, Evals & Safety",
       "tier": "structured",
       "summary": "PII redaction detects and masks personally identifiable information and secrets (emails, phone numbers, Aadhaar/SSN, credit cards, API keys) with deterministic placeholders before prompts leave your VPC or enter observability logs.",
-      "how_it_works_md": "Sending raw customer phone numbers, bank details, or API keys straight into third-party LLM providers or CloudWatch traces violates GDPR, HIPAA, and SOC2 rules and leaks data permanently into logs.\n\nFast production PII redaction uses a two-tier pipeline to protect privacy without adding seconds of latency:\n\n1. Deterministic pass (< 5 ms): Fast compiled regexes plus checksum validators (Luhn check for credit cards, Verhoeff for Aadhaar, exact prefix matching for `sk-...`, `AKIA...`, `xoxp-...`) swap sensitive spans for reversible session tokens like `[EMAIL_1]`, `[PHONE_1]`, `[SECRET_1]`.\n2. Lightweight NER / classifier pass (optional, in parallel): A small local NER model (such as Microsoft Presidio / spaCy) catches unstructured person names or street addresses while vector retrieval runs in parallel.\n3. Local vault re-hydration: Keep the mapping `{ '[EMAIL_1]': 'priya@example.com' }` strictly in ephemeral local server memory (never logged!) so authorized tools or the final user view can restore needed values safely.",
+      "how_it_works_md": "Sending raw customer phone numbers, bank details, or API keys straight into third-party LLM providers or CloudWatch traces can breach GDPR, HIPAA, or your SOC 2 commitments and leaks data permanently into logs.\n\nFast production PII redaction uses a two-tier pipeline to protect privacy without adding seconds of latency:\n\n1. Deterministic pass (< 5 ms): Fast compiled regexes plus checksum validators (Luhn check for credit cards, Verhoeff for Aadhaar, exact prefix matching for `sk-...`, `AKIA...`, `xoxp-...`) swap sensitive spans for reversible session tokens like `[EMAIL_1]`, `[PHONE_1]`, `[SECRET_1]`.\n2. Lightweight NER / classifier pass (optional, in parallel): A small local NER model (such as Microsoft Presidio / spaCy) catches unstructured person names or street addresses while vector retrieval runs in parallel.\n3. Local vault re-hydration: Keep the mapping `{ '[EMAIL_1]': 'priya@example.com' }` strictly in ephemeral local server memory (never logged!) so authorized tools or the final user view can restore needed values safely.",
       "worked_example_md": "Customer support message arrives:\n`'Hi, my card 4111-1111-1111-1111 failed, please call +91-9876543210 or email raj@acme.io.'`\n\n1. Deterministic scanner runs in `1.4 ms`: verifies Luhn checksum on card, matches Indian mobile regex and email regex.\n2. Redacted prompt sent to LLM: `'Hi, my card [CARD_1] failed, please call [PHONE_1] or email [EMAIL_1].'`\n3. Logs store only the redacted string. The LLM writes `'I have flagged [CARD_1] for review and will notify [EMAIL_1].'`, and the local edge gateway restores the authorized user's email right before display.",
       "on_the_job": [
         "Run deterministic secret/PII scrubbing BEFORE writing request payloads to Sentry, LangSmith, CloudWatch, or Langfuse traces.",
         "Never send raw API keys or passwords to a remote LLM just to ask it to redact them.",
-        "Use checksums (like Luhn) on numeric regexes so harmless 16-digit order IDs do not get falsely redacted as credit cards."
+        "Use checksums (like Luhn) on numeric regexes so about 9 in 10 harmless 16-digit order IDs are not falsely redacted as credit cards."
       ],
       "followups": [
         {
@@ -556,7 +551,6 @@
         }
       ],
       "related_terms": ["Prompt Injection", "Indirect Prompt Injection", "Least Privilege", "TTFT"],
-      "visual_key": null,
       "chapter_slug": "ch14_guardrails_injection_pii"
     },
     {
@@ -585,7 +579,6 @@
         }
       ],
       "related_terms": ["DAG Workflow", "Least Privilege", "Golden Dataset", "PII Redaction"],
-      "visual_key": null,
       "chapter_slug": "ch19_fde_decomposition"
     }
   ]

@@ -25,8 +25,6 @@
         "Explain why ESP32 power budgets must include Wi-Fi TX peaks (~240 mA) and a 30-50 percent headroom margin.",
         "List the essential columns of a production-ready BOM and why second-source parts matter."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r07_power_budget_bom",
       "jargon_terms": [
         "Power Budget",
@@ -37,9 +35,9 @@
         "Voltage Domain"
       ],
       "safety_note": "Always place reverse-polarity protection and an appropriately rated fuse/polyfuse right at the battery or DC input connector of every custom board.",
-      "build_assignment": "Complete Lab `r07_power_budget_bom` in C11 to compute peak rail currents, design margin, LDO versus buck thermal losses, and pass/fail thermal checks. Build a matching 1-page block diagram and BOM table for an ESP32 carrier board.",
+      "build_assignment": "Complete Lab `r07_power_budget_bom` in Python to compute peak rail currents, design margin, LDO versus buck thermal losses, and pass/fail thermal checks. Build a matching 1-page block diagram and BOM table for an ESP32 carrier board.",
       "acceptance_tests": [
-        "Lab `r07_power_budget_bom` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
+        "Lab `r07_power_budget_bom` passes 100 percent of its Python tests.",
         "Every rail documents peak current, >= 30 percent regulator margin, and LDO vs buck power dissipation.",
         "BOM includes MPN, footprint, qty, cost, and at least one alternate part for key ICs."
       ],
@@ -60,7 +58,10 @@
           "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
         }
       ],
-      "tradeoffs_note": "LDOs are cheaper, smaller, and ultra-low-noise for small voltage drops (<2 V) and low current (like analog sensors), whereas buck converters excel whenever dropping large voltages or pushing high current."
+      "tradeoffs_note": "LDOs are cheaper, smaller, and ultra-low-noise for small voltage drops (<2 V) and low current (like analog sensors), whereas buck converters excel whenever dropping large voltages or pushing high current.",
+      "sims": [
+        "rob_ch04_l01"
+      ]
     },
     {
       "chapter_slug": "rob_ch04_l02",
@@ -78,15 +79,13 @@
       "analogy_title": "An Architect's Electrical Wiring Sheet",
       "analogy_body": "A schematic is NOT a map of where parts physically sit on the board: it is a clear logical blueprint grouped into tidy rooms (Power, MCU, Comms, Actuators, Test Points). Running KiCad's Electrical Rules Checker (ERC) works like a building inspector flagging live sockets connected to nothing, two power outputs fighting each other, or forgotten room labels before any wall gets poured.",
       "body_markdown": "Great schematics read smoothly from left (power input, signals in) to right (outputs, connectors). Organize your KiCad ESP32 carrier schematic into boxed functional blocks with neat net labels rather than crossing a rat's nest of 40 wires across the page.\n\nChecklist of non-negotiable details for a healthy ESP32 carrier schematic:\n\n1. Decoupling Capacitors: place a `100 nF` ceramic cap on every `VDD/3V3` pin plus a `10 uF` bulk cap right near the ESP32 module power entry.\n2. `EN` Reset RC Delay: add a `10 kOhm` pull-up and `1 uF` capacitor on `EN` (`CHIP_PU`) so the chip starts cleanly only after `3.3 V` stabilizes.\n3. Boot / Flashing Headers: expose `TX`, `RX`, `GND`, `3V3`, `EN`, and `IO0` (plus optional tactile `RESET` and `BOOT` buttons) so you can always unbrick or flash manually.\n4. Unused Pins & No-Connect Flags: place explicit `X` no-connect flags on intentionally unused pins so ERC distinguishes intentional blanks from accidental missing wires.\n5. Test Points: add labelled pads (`TP_12V`, `TP_5V`, `TP_3V3`, `TP_GND`, `TP_SDA`, `TP_SCL`) for easy multimeter probing during bring-up.\n6. `PWR_FLAG`: tell KiCad which nets are actively powered by external connectors so ERC stops complaining that a power input pin is undriven.\n\nNever leave unresolved ERC errors (or ignore them with sloppy blanket exclusions). Zero ERC errors means your netlist matches your intent before you spend hours routing copper.",
-      "production_failure": "A rookie PCB designer forgot to tie a `10 kOhm` pull-up + `1 uF` RC delay onto the ESP32 `EN` pin and forgot external `4.7 kOhm` pull-ups on I2C. The first 10 fabricated boards browned out randomly on power-on and returned zero ACKs from the IMU until bodge wires fixed every single unit.",
-      "worked_example": "Draw a 1-sheet ESP32-WROOM-32 carrier in KiCad 8/9: input USB-C or `12 V` barrel jack -> buck to `3.3 V` (with `PWR_FLAG` on `+3V3` and `GND`), ESP32 module with `100 nF` + `10 uF` decoupling, `EN` RC (`10 kOhm` + `1 uF`), `IO0` boot button, I2C header with `4.7 kOhm` pull-ups, 1 status LED (`220 ohm`), 1 low-side MOSFET channel (`AO3400` + `10 kOhm` pulldown + flyback diode), and 4 test points. Run ERC -> `0 errors`.",
+      "production_failure": "A rookie PCB designer forgot to tie a `10 kOhm` pull-up + `1 uF` RC delay onto the ESP32 `EN` pin and forgot external `4.7 kOhm` pull-ups on I2C. The first 10 fabricated boards failed to start randomly on power-on and returned zero ACKs from the IMU until bodge wires fixed every single unit.",
+      "worked_example": "Draw a 1-sheet ESP32-WROOM-32 carrier in the current KiCad release: input USB-C or `12 V` barrel jack -> buck to `3.3 V` (with `PWR_FLAG` on `+3V3` and `GND`), ESP32 module with `100 nF` + `10 uF` decoupling, `EN` RC (`10 kOhm` + `1 uF`), `IO0` boot button, I2C header with `4.7 kOhm` pull-ups, 1 status LED (`220 ohm`), 1 low-side MOSFET channel (`AO3400` + `10 kOhm` pulldown + flyback diode), and 4 test points. Run ERC -> `0 errors`.",
       "interview_angles": [
         "List five mandatory support components around an ESP32 module on a custom carrier schematic.",
         "Explain the purpose of `PWR_FLAG` and explicit No-Connect (`X`) markers in KiCad ERC.",
         "Explain why adding physical test points on power rails and serial buses saves hours during board bring-up."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "KiCad",
@@ -120,7 +119,10 @@
           "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
         }
       ],
-      "tradeoffs_note": "Hierarchical sub-sheets keep big multi-page robots super maintainable across teams, while a single clean root sheet is faster to review on compact carrier boards."
+      "tradeoffs_note": "Hierarchical sub-sheets keep big multi-page robots super maintainable across teams, while a single clean root sheet is faster to review on compact carrier boards.",
+      "sims": [
+        "rob_ch04_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch04_l03",
@@ -145,8 +147,6 @@
         "Describe how you handle copper placement directly beneath an ESP32 PCB antenna.",
         "Explain when you widen a PCB trace or add stitched thermal vias beneath a voltage regulator."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Ground Plane",
@@ -180,7 +180,10 @@
           "url": "https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/"
         }
       ],
-      "tradeoffs_note": "2-layer boards are super cheap and fast for simple robotics carriers, while 4-layer boards (Signal / GND / Power / Signal) dramatically cut EMI, simplify dense routing, and offer rock-solid impedance control for high-speed USB/Ethernet/motor drives."
+      "tradeoffs_note": "2-layer boards are super cheap and fast for simple robotics carriers, while 4-layer boards (Signal / GND / Power / Signal) dramatically cut EMI, simplify dense routing, and offer rock-solid impedance control for high-speed USB/Ethernet/motor drives.",
+      "sims": [
+        "rob_ch04_l03"
+      ]
     },
     {
       "chapter_slug": "rob_ch04_l04",
@@ -205,8 +208,6 @@
         "Explain what common manufacturing defects you inspect for inside a Gerber viewer before submitting an order.",
         "State typical trace/space, drill size, and copper-to-edge clearance limits for low-cost 2-layer PCB fabs."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Gerber Files",
@@ -236,7 +237,10 @@
           "url": "https://www.kicad.org/"
         }
       ],
-      "tradeoffs_note": "HASL finish is low-cost and great for hand soldering prototypes, while ENIG (gold) gives dead-flat pads ideal for fine-pitch QFN chips and longer shelf life at slightly higher cost."
+      "tradeoffs_note": "HASL finish is low-cost and great for hand soldering prototypes, while ENIG (gold) gives dead-flat pads ideal for fine-pitch QFN chips and longer shelf life at slightly higher cost.",
+      "sims": [
+        "rob_ch04_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch04_l05",
@@ -253,16 +257,14 @@
       "difficulty": 2,
       "analogy_title": "Turning On One House Breaker at a Time",
       "analogy_body": "After wiring a new apartment, an electrician never flips every appliance ON simultaneously. First, check for dead shorts with power completely OFF. Next, turn on ONLY the main supply with a safety breaker (`100 mA` current limit) and measure outlet voltages one room at a time. Only after the foundation reads rock-solid do you plug in the expensive computer (the MCU) and test each sensor sequentially.",
-      "body_markdown": "The single most nerve-wracking moment in hardware engineering is powering a brand-new PCB for the first time. A calm, repeatable bring-up checklist protects both your chips and your budget:\n\n1. Visual & Solder Inspection (power OFF): under good light/magnifier, check for solder bridges across fine pins, cold dull joints, lifted pads, and reversed polarity bands on diodes, electrolytic caps, LEDs, and ICs.\n2. Dead-Short Resistance Check (power OFF): probe `GND` to `12 V`, `GND` to `5 V`, and `GND` to `3.3 V` with your multimeter in resistance mode. Do NOT power ON if any rail measures near `0 ohm`!\n3. Rail-First Power-Up (current-limited supply!): set a bench supply to target voltage with a conservative current limit (for example `100 mA` first for an unpopulated/power-only board). Measure actual rail voltages at the test points (`TP_12V`, `TP_5V`, `TP_3V3` within `+-5 percent`) and watch current draw carefully. Gently hover a finger or IR thermometer above regulators for unexpected heat.\n4. Incremental Subsystem Check: connect USB/UART, flash a simple blink + serial banner firmware, verify `I2C` address scan, check `ADC` reference voltage, and ONLY at the end connect actuators (with motors/loads unloaded first!).\n\nLog every reading directly in your bring-up sheet with date, board serial number (`SN-001`), measured rail voltage, idle current, and pass/fail checkbox.",
-      "production_failure": "An engineer populated all parts including an expensive ESP32 and IMU, skipped the power-OFF ohm check, and plugged straight into a `12 V 5 A` wall brick. A microscopic solder bridge under the `5 V` buck pin dumped `12 V` directly onto the `3.3 V` rail, destroying every IC on the board instantaneously.",
-      "worked_example": "Bring up board `SN-001`: power-OFF resistance `GND-12V > 10 kOhm`, `GND-3V3 > 2 kOhm`. Bench supply set `12.0 V / 0.10 A` limit. Idle draw reads `4 mA` (power-only). Test points read `11.98 V`, `5.02 V`, `3.31 V` (all within 1 percent). Raise limit to `0.50 A`, attach ESP32 + blink test -> draws `48 mA` idle, `3.30 V` steady. Green light to proceed to I2C & MOSFET load check!",
+      "body_markdown": "The single most nerve-wracking moment in hardware engineering is powering a brand-new PCB for the first time. A calm, repeatable bring-up checklist protects both your chips and your budget:\n\n1. Visual & Solder Inspection (power OFF): under good light/magnifier, check for solder bridges across fine pins, cold dull joints, lifted pads, and reversed polarity bands on diodes, electrolytic caps, LEDs, and ICs.\n2. Dead-Short Resistance Check (power OFF): probe `GND` to `12 V`, `GND` to `5 V`, and `GND` to `3.3 V` with your multimeter in resistance mode. Also probe rail to rail (`12 V` to `3.3 V`, `12 V` to `5 V`), because a bridge between two supplies never shows up in a ground check. Do NOT power ON if any pair measures near `0 ohm`!\n3. Rail-First Power-Up (current-limited supply!): set a bench supply to target voltage with a conservative current limit (for example `100 mA` first for an unpopulated/power-only board). Measure actual rail voltages at the test points (`TP_12V`, `TP_5V`, `TP_3V3` within `+-5 percent`) and watch current draw carefully. Gently hover a finger or IR thermometer above regulators for unexpected heat.\n4. Incremental Subsystem Check: connect USB/UART, flash a simple blink + serial banner firmware, verify `I2C` address scan, check `ADC` reference voltage, and ONLY at the end connect actuators (with motors/loads unloaded first!).\n\nLog every reading directly in your bring-up sheet with date, board serial number (`SN-001`), measured rail voltage, idle current, and pass/fail checkbox.",
+      "production_failure": "An engineer populated all parts including an expensive ESP32 and IMU, skipped the power-OFF ohm check, and plugged straight into a `12 V 5 A` wall brick. A microscopic solder bridge under the `3.3 V` buck dumped `12 V` directly onto the `3.3 V` rail, destroying every IC on the board instantaneously.",
+      "worked_example": "Bring up board `SN-001`: power-OFF resistance `GND-12V > 10 kOhm`, `GND-3V3 > 2 kOhm`. Bench supply set `12.0 V / 0.10 A` limit. Idle draw reads `4 mA` (power-only). Test points read `11.98 V`, `5.02 V`, `3.31 V` (all within 1 percent). Raise limit to `0.50 A`, attach ESP32 + blink test -> the supply reads about `16 mA` at `12 V` (roughly `50 mA` on the `3.3 V` rail), `3.30 V` steady. Green light to proceed to I2C & MOSFET load check!",
       "interview_angles": [
         "Walk through your step-by-step bring-up procedure for a freshly arrived bare PCB before plugging in power.",
         "Explain why a current-limited bench power supply beats a wall adapter during first power-on.",
         "Explain what symptoms you expect immediately when there is a hidden solder bridge between a power rail and ground."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Board Bring-Up",
@@ -291,7 +293,10 @@
           "url": "https://www.kicad.org/"
         }
       ],
-      "tradeoffs_note": "Stencil + hot-plate/reflow soldering delivers gorgeous fine-pitch QFN joints quickly for small runs, while hand soldering with good leaded/lead-free solder, flux pen, and copper wick stays simplest for through-hole connectors and quick rework."
+      "tradeoffs_note": "Stencil + hot-plate/reflow soldering delivers gorgeous fine-pitch QFN joints quickly for small runs, while hand soldering with good leaded/lead-free solder, flux pen, and copper wick stays simplest for through-hole connectors and quick rework.",
+      "sims": [
+        "rob_ch04_l05"
+      ]
     },
     {
       "chapter_slug": "rob_ch04_l06",
@@ -316,8 +321,6 @@
         "Explain why testing a bodge rework physically on Rev A prevents costly Rev C respins.",
         "Explain what artifacts belong in a clean Rev B release package and changelog."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Errata Sheet",
@@ -346,7 +349,10 @@
           "url": "https://www.kicad.org/"
         }
       ],
-      "tradeoffs_note": "Batching multiple verified errata into one clean Rev B spin saves shipping fees and weeks of lead time compared to panicking and ordering a new board after discovering every single small bug."
+      "tradeoffs_note": "Batching multiple verified errata into one clean Rev B spin saves shipping fees and weeks of lead time compared to panicking and ordering a new board after discovering every single small bug.",
+      "sims": [
+        "rob_ch04_l06"
+      ]
     }
   ],
   "quizzes": [

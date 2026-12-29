@@ -20,10 +20,6 @@
         "Explain poka-yoke tool design: fewer tools, clear when-to-use descriptions, flat params, concise return payloads.",
         "Always put a hard cap on self-repair retries."
       ],
-      "visual_kind": "agent_loop_sim",
-      "visual_config": {
-        "mode": "schema"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Constrained Decoding",
@@ -33,7 +29,7 @@
       "inline_quizzes": [
         {
           "quiz_id": "q_ch08_1",
-          "question": "How does Constrained Decoding guarantee syntactically valid JSON at inference time?",
+          "question": "How does constrained decoding keep a completed generation within a supported JSON grammar?",
           "options": [
             "By masking invalid next-token logits against a compiled schema grammar on every decode step",
             "By running regex after the answer reaches the user",
@@ -41,7 +37,7 @@
             "By lowering temperature to 0.5"
           ],
           "correct_index": 0,
-          "explanation": "Grammar-guided masking sets probability to zero for any token that would break the JSON schema during decoding itself.",
+          "explanation": "Masking rules out tokens that violate the grammar. Handle refusals and truncated output separately, then validate meaning and permissions.",
           "reteach_analogy": "Instead of letting someone type a bad letter and scolding them later, the keyboard locks invalid keys live.",
           "trap_note": "Syntax guarantee still never guarantees factual truth or authorization.",
           "difficulty": 2
@@ -76,6 +72,10 @@
           "trap_note": "Auto-wrapping giant OpenAPI specs directly into agent tools hurts accuracy fast.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "constrained_decoding",
+        "tool_calling"
       ]
     },
     {
@@ -98,10 +98,6 @@
         "Always list programmatic safeguards (max_steps, cost cap, circuit breaker, human approval) rather than prompt wishes.",
         "Explain the 3-bucket error handling rule (transient infra vs correctable args vs fatal auth)."
       ],
-      "visual_kind": "agent_loop_sim",
-      "visual_config": {
-        "mode": "react"
-      },
       "lab_id": "02_agent_tool_loop",
       "jargon_terms": [
         "ReAct Loop",
@@ -127,7 +123,7 @@
         },
         {
           "quiz_id": "q_ch09_2",
-          "question": "An agent receives a temporary HTTP 503 network timeout from a downstream tool. What is the cleanest place to retry it?",
+          "question": "An agent receives a temporary HTTP 503 (service unavailable) from a downstream tool. What is the cleanest place to retry it?",
           "options": [
             "Dump the raw stack trace into the prompt and ask the LLM to retry",
             "Ignore the error and fabricate data",
@@ -155,6 +151,9 @@
           "trap_note": "Programmatic guards beat prompt wishes every time.",
           "difficulty": 1
         }
+      ],
+      "sims": [
+        "react_loop"
       ]
     },
     {
@@ -177,10 +176,6 @@
         "Always list: read-only role, single-SELECT allowlist, verified server-side tenant scope, timeout + row limit, audit logs.",
         "Mention tool-poisoning risk: malicious instructions hidden inside third-party MCP tool descriptions."
       ],
-      "visual_kind": "agent_loop_sim",
-      "visual_config": {
-        "mode": "mcp"
-      },
       "lab_id": "09_mcp_tool_sandbox",
       "jargon_terms": [
         "MCP",
@@ -233,6 +228,9 @@
           "trap_note": "Mention both stdio (local) and Streamable HTTP (remote) transports.",
           "difficulty": 1
         }
+      ],
+      "sims": [
+        "mcp"
       ]
     },
     {
@@ -255,10 +253,6 @@
         "Walk through deterministic idempotency keys + step checkpointing for crash recovery.",
         "Call out what naive free-form summarization destroys (exact error codes, file paths, IDs)."
       ],
-      "visual_kind": "agent_loop_sim",
-      "visual_config": {
-        "mode": "memory"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Idempotency",
@@ -276,7 +270,7 @@
             "Sending a deterministic idempotency key (run_id + step_name) and recording step checkpoints"
           ],
           "correct_index": 3,
-          "explanation": "Downstream idempotency keys combined with explicit step status checkpoints guarantee at-most-once side effects across crashes.",
+          "explanation": "As long as the downstream service still remembers the key, a retry returns the original receipt instead of sending again, and the step checkpoint tells the agent what already ran.",
           "reteach_analogy": "Stamping Cheque #42 stops the bank from cashing a second copy even if the lights flicker.",
           "trap_note": "Never retry non-idempotent POST endpoints blindly after a timeout.",
           "difficulty": 2
@@ -311,6 +305,9 @@
           "trap_note": "Compact proactively around 70 to 80 percent window fill instead of waiting for HTTP 400 errors.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "idempotency"
       ]
     },
     {
@@ -333,10 +330,6 @@
         "Explain how to bootstrap day-1 golden sets (real support logs + SME review + synthetic pairs checked by humans).",
         "Tie offline evals directly to blocking CI/CD regressions before deploy."
       ],
-      "visual_kind": "eval_matrix_sim",
-      "visual_config": {
-        "mode": "triad"
-      },
       "lab_id": "03_llm_eval_harness",
       "jargon_terms": [
         "Golden Dataset",
@@ -391,6 +384,10 @@
           "trap_note": "You do not need 10,000 rows to get real engineering safety.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "recall_at_k",
+        "groundedness"
       ]
     },
     {
@@ -413,10 +410,6 @@
         "Explain why binary yes/no rubrics beat 1-to-10 Likert scales in CI.",
         "Always mention evaluating agent trajectories and sandbox state, not just final text."
       ],
-      "visual_kind": "eval_matrix_sim",
-      "visual_config": {
-        "mode": "judge"
-      },
       "lab_id": null,
       "jargon_terms": [
         "LLM-as-a-Judge",
@@ -445,11 +438,11 @@
           "options": [
             "They cost 50x more tokens",
             "Models cannot output digits 1 to 10",
-            "Human agreement is far higher on concrete yes/no checks, producing stable, debuggable signals",
+            "Concrete checks can reduce disagreement and identify which requirement regressed",
             "They hide bugs better"
           ],
           "correct_index": 2,
-          "explanation": "Atomic yes/no checks remove subjective drift between '6 vs 7' and show exactly which rule regressed.",
+          "explanation": "Atomic yes/no checks can reduce subjective drift between '6 vs 7' and show exactly which rule regressed.",
           "reteach_analogy": "A pilot uses a yes/no pre-flight checklist, not 'fuel looks roughly like a 7 out of 10'.",
           "trap_note": "Always anchor CI gates on measurable human-calibrated criteria.",
           "difficulty": 2
@@ -469,6 +462,9 @@
           "trap_note": "Run agent trajectory evals against mocked or sandboxed environments, never live prod.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "llm_as_a_judge"
       ]
     },
     {
@@ -491,10 +487,6 @@
         "Always propose dual-LLM isolation, strict tool allowlists, egress rules, and human confirmation.",
         "Keep fast regex redaction (<5 ms) ahead of external API calls and observability logs."
       ],
-      "visual_kind": "eval_matrix_sim",
-      "visual_config": {
-        "mode": "injection"
-      },
       "lab_id": "05_guardrails_injection",
       "jargon_terms": [
         "Prompt Injection",
@@ -537,16 +529,19 @@
           "question": "How do you run PII redaction without adding 1.5 seconds of latency to every request?",
           "options": [
             "Call GPT-4 three times sequentially to inspect every word",
-            "Run fast deterministic regex/checksum rules (<5 ms) first, then run small classifiers in parallel with retrieval",
+            "Run deterministic rules first and overlap classification only with work permitted to see the data",
             "Log raw PII to CloudWatch and redact monthly",
             "Disable PII checks for long messages"
           ],
           "correct_index": 1,
-          "explanation": "Deterministic regex handles structured secrets/emails in milliseconds, and parallelizing small classifiers hides extra wait inside retrieval.",
+          "explanation": "Measure detector latency and false negatives. Keep unredacted data inside the trusted boundary until all required checks finish.",
           "reteach_analogy": "Airport security uses instant metal detectors first rather than sending every passenger's suitcase to a chemistry lab.",
           "trap_note": "Never send raw API keys to an external LLM API just to ask if it is a secret.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "prompt_injection"
       ]
     }
   ]

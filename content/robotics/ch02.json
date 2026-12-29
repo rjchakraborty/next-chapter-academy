@@ -17,7 +17,7 @@
       "difficulty": 2,
       "analogy_title": "Direct Locker Numbers, a Live Whiteboard, and Individual Light Switches",
       "analogy_body": "A pointer is simply the exact locker number holding a value, rather than copying the box inside. Marking a variable `volatile` tells the compiler: do not memorize yesterday's number from this locker, because an outside worker (hardware or an interrupt) writes directly onto that live whiteboard behind your back. Bit manipulation flips a single switch inside a panel of 8 switches without touching the other 7.",
-      "body_markdown": "Embedded firmware runs directly on tight memory and real electrical registers. Rather than vague `int` sizes that shift between 8-bit, 32-bit, and 64-bit CPUs, always import `<stdint.h>` and declare exact widths: `uint8_t`, `uint16_t`, `uint32_t`, and `int32_t`. Knowing that a register is exactly 32 bits wide prevents silent overflow bugs.\n\nA pointer (`uint32_t *reg`) holds a memory address. On microcontrollers, peripheral control registers sit at fixed memory addresses documented in the technical reference manual. To set bit 3 (`GPIO_OUT`) without altering bits 0 through 2 or 4 through 31, use read-modify-write bit masks:\n\n- Set bit 3: `reg |= (1U << 3);`\n- Clear bit 3: `reg &= ~(1U << 3);`\n- Toggle bit 3: `reg ^= (1U << 3);`\n- Read bit 3: `bool on = ((reg >> 3) & 1U) != 0;`\n\nNotice the `U` suffix on `1U`: shifting a signed `1` left by 31 bits triggers undefined behavior in C, whereas `1U << 31` stays cleanly defined.\n\nThe `volatile` keyword stops compiler optimizations from caching a memory-mapped register or interrupt-updated flag in a CPU register. Without `volatile`, a loop waiting for `while (!flag) {}` can optimize into an infinite loop because the compiler sees no code inside the loop modifying `flag`.\n\nFinally, keep your core device logic inside a pure Finite State Machine (FSM) separated from vendor hardware calls. A device FSM (`IDLE -> ARMED -> RUNNING -> FAULT -> IDLE`) written in plain C with clear event inputs can compile and pass 100 percent of unit tests on your Mac or Linux laptop in milliseconds, long before you touch a physical ESP32.",
+      "body_markdown": "Embedded firmware runs directly on tight memory and real electrical registers. Rather than vague `int` sizes that shift between 8-bit, 32-bit, and 64-bit CPUs, always import `<stdint.h>` and declare exact widths: `uint8_t`, `uint16_t`, `uint32_t`, and `int32_t`. Knowing that a register is exactly 32 bits wide prevents silent overflow bugs.\n\nA pointer (`volatile uint32_t *reg`) holds a memory address. On microcontrollers, peripheral control registers sit at fixed memory addresses documented in the technical reference manual. To set bit 3 of a GPIO output register without altering bits 0 through 2 or 4 through 31, use read-modify-write bit masks:\n\n- Set bit 3: `*reg |= (1U << 3);`\n- Clear bit 3: `*reg &= ~(1U << 3);`\n- Toggle bit 3: `*reg ^= (1U << 3);`\n- Read bit 3: `bool on = ((*reg >> 3) & 1U) != 0;`\n\nNotice the `U` suffix on `1U`: shifting a signed `1` left by 31 bits triggers undefined behavior in C, whereas `1U << 31` stays cleanly defined.\n\nThe `volatile` keyword stops compiler optimizations from caching a memory-mapped register or interrupt-updated flag in a CPU register. Without `volatile`, a loop waiting for `while (!flag) {}` can optimize into an infinite loop because the compiler sees no code inside the loop modifying `flag`.\n\nFinally, keep your core device logic inside a pure Finite State Machine (FSM) separated from vendor hardware calls. A device FSM (`IDLE -> ARMED -> RUNNING`, with `FAULT -> SAFE -> IDLE` as the only way back from a fault) written in plain C with clear event inputs can compile and pass 100 percent of unit tests on your Mac or Linux laptop in milliseconds, long before you touch a physical ESP32.",
       "production_failure": "A battery-charger firmware omitted `volatile` on a `fault_triggered` boolean set inside a hardware over-current interrupt. Debug builds (`-O0`) worked fine in lab QA. When release CI turned on `-O2`, the compiler cached `fault_triggered == false` forever and failed to shut down the MOSFET during a short-circuit test.",
       "worked_example": "Suppose an 8-bit control register starts at `0b0010_0100` (`0x24`). Enable heater bit 0: `reg |= (1U << 0)` yields `0x25`. Clear pump bit 2: `reg &= ~(1U << 2)` yields `0x21`. Toggle status LED bit 5: `reg ^= (1U << 5)` yields `0x01`. Every unrelated bit stayed untouched throughout.",
       "interview_angles": [
@@ -25,8 +25,6 @@
         "Write the four standard single-bit operations (set, clear, toggle, read) using unsigned shift `1U << n`.",
         "Describe how isolating a pure C FSM from ESP32 GPIO calls makes unit testing fast on a host machine."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r02_c_device_fsm",
       "jargon_terms": [
         "Pointer",
@@ -36,11 +34,11 @@
         "Fixed-Width Integer"
       ],
       "safety_note": "Host-side C unit testing is completely office-safe. Remember that on real hardware, an incorrect bit clear or mask can activate the wrong pin, so always verify register bit positions against the chip datasheet.",
-      "build_assignment": "Complete Lab `r02_c_device_fsm` in pure C11: implement explicit state transitions (`IDLE`, `ARMED`, `RUNNING`, `FAULT`), guard invalid transitions safely, and pass all compiled `clang -Wall -Wextra -Werror` tests on host.",
+      "build_assignment": "Complete Lab `r02_c_device_fsm` in pure C11: implement explicit state transitions (`IDLE`, `ARMED`, `RUNNING`, `FAULT`, `SAFE`), guard invalid transitions safely, and pass all compiled `clang -Wall -Wextra -Werror` tests on host.",
       "acceptance_tests": [
         "Lab `r02_c_device_fsm` compiles with zero warnings under `-Wall -Wextra -Werror` and passes 100 percent of tests.",
         "All bit operations use fixed-width unsigned types (`uint8_t`/`uint32_t`) and `1U` shifts.",
-        "Fault event transitions immediately from any active state to FAULT and requires explicit reset to return to IDLE."
+        "Fault event transitions immediately from any active state to FAULT and requires an explicit clear to SAFE, then a reset, to return to IDLE."
       ],
       "portfolio_items": [
         "README",
@@ -55,7 +53,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/"
         }
       ],
-      "tradeoffs_note": "Pure C FSMs with static memory are rock-solid and trivially portable across MCUs, though very large nested behaviors can become noisy to read compared to a small table-driven transition matrix."
+      "tradeoffs_note": "Pure C FSMs with static memory are rock-solid and trivially portable across MCUs, though very large nested behaviors can become noisy to read compared to a small table-driven transition matrix.",
+      "sims": [
+        "rob_ch02_l01"
+      ]
     },
     {
       "chapter_slug": "rob_ch02_l02",
@@ -72,16 +73,14 @@
       "difficulty": 1,
       "analogy_title": "Automatic Car vs Full Workshop Dashboard",
       "analogy_body": "Arduino for ESP32 feels like an automatic car with two pedals: quick to drive around the block in five minutes for a demo. ESP-IDF feels like a full workshop dashboard with oil pressure, RPM, and gearbox locks: a bit steeper on day one, yet essential once you build reliable commercial robots that need partitions, FreeRTOS diagnostics, secure boot, and deterministic OTA updates.",
-      "body_markdown": "The ESP32 is a dual-core 32-bit microcontroller with built-in Wi-Fi, Bluetooth Low Energy, PWM timers, ADCs, UART/I2C/SPI, and CAN (called TWAI). You can program it with two main toolchains: Arduino-ESP32 (friendly wrappers, ideal for fast prototypes) or ESP-IDF, Espressif's official C/C++ framework built directly on FreeRTOS and CMake (`idf.py build flash monitor`).\n\nIn professional robotics roles, interviewers expect you to recognize ESP-IDF concepts: `app_main()` as the entry task, `sdkconfig` for compile-time configuration, `gpio_config_t` for explicit pin setup (direction, pull-up/pull-down, interrupt edge), and `ESP_LOGI`/`ESP_LOGE` tagged logging with timestamps.\n\nInstead of blocking the CPU with `delay()`, ESP-IDF provides two complementary timing tools. For coarse millisecond pacing inside a FreeRTOS task, `vTaskDelay(pdMS_TO_TICKS(100))` yields the CPU cleanly so other tasks and Wi-Fi keep running. For crisp, drift-free elapsed timestamps, `esp_timer_get_time()` returns a signed 64-bit microsecond counter that will not overflow for over 292,000 years!\n\nWatch out for ESP32 strapping pins (`GPIO 0`, `GPIO 2`, `GPIO 12`, `GPIO 15`) and input-only pins (`GPIO 34` to `39`, which also lack internal pull-up resistors). Putting a heavy load on a strapping pin can silently prevent your board from booting or flashing.",
-      "production_failure": "A field sensor node attached a relay driver input to `GPIO 12` (an ESP32 flash-voltage strapping pin) with an external pull-up. Whenever the board reset, `GPIO 12` booted HIGH, switching internal flash power from `3.3 V` to `1.8 V`, causing endless brownout boot loops until `GPIO 12` was cut and re-routed.",
-      "worked_example": "Configure status LED `GPIO 2` as output and button `GPIO 4` as active-LOW input with internal pull-up in ESP-IDF. Blink every `500 ms` using `int64_t now_us = esp_timer_get_time();` comparing `now_us - last_toggle_us >= 500000`. Keep the loop yielding via `vTaskDelay(pdMS_TO_TICKS(10))` so the idle watchdog never trips.",
+      "body_markdown": "The ESP32 is a dual-core 32-bit microcontroller with built-in Wi-Fi, Bluetooth Low Energy, PWM timers, ADCs, UART/I2C/SPI, and CAN (called TWAI). You can program it with two main toolchains: Arduino-ESP32 (friendly wrappers, ideal for fast prototypes) or ESP-IDF, Espressif's official C/C++ framework built directly on FreeRTOS and CMake (`idf.py build flash monitor`).\n\nIn professional robotics roles, interviewers expect you to recognize ESP-IDF concepts: `app_main()` as the entry task, `sdkconfig` for compile-time configuration, `gpio_config_t` for explicit pin setup (direction, pull-up/pull-down, interrupt edge), and `ESP_LOGI`/`ESP_LOGE` tagged logging with timestamps.\n\nInstead of stalling your loop inside `delay()`, ESP-IDF provides two complementary timing tools. For coarse millisecond pacing inside a FreeRTOS task, `vTaskDelay(pdMS_TO_TICKS(100))` yields the CPU cleanly so other tasks and Wi-Fi keep running. For crisp, drift-free elapsed timestamps, `esp_timer_get_time()` returns a signed 64-bit microsecond counter that will not overflow for over 292,000 years!\n\nWatch out for ESP32 strapping pins (`GPIO 0`, `GPIO 2`, `GPIO 5`, `GPIO 12`, `GPIO 15`) and input-only pins (`GPIO 34` to `39`, which also lack internal pull-up resistors). Putting a heavy load on a strapping pin can silently prevent your board from booting or flashing.",
+      "production_failure": "A field sensor node attached a relay driver input to `GPIO 12` (an ESP32 flash-voltage strapping pin) with an external pull-up. Whenever the board reset, `GPIO 12` booted HIGH, switching internal flash power from `3.3 V` to `1.8 V`, causing flash read errors and an endless boot loop until `GPIO 12` was cut and re-routed.",
+      "worked_example": "Configure status LED `GPIO 2` as output (the on-board LED on many dev kits; it is also a strapping pin, so never pull it HIGH externally) and button `GPIO 4` as active-LOW input with internal pull-up in ESP-IDF. Blink every `500 ms` using `int64_t now_us = esp_timer_get_time();` comparing `now_us - last_toggle_us >= 500000`. Keep the loop yielding via `vTaskDelay(pdMS_TO_TICKS(10))` so the idle watchdog never trips.",
       "interview_angles": [
         "Compare Arduino-ESP32 and ESP-IDF and state when a startup should migrate to ESP-IDF.",
         "Name the ESP32 input-only pins (GPIO 34-39) and explain why strapping pins require caution in schematics.",
         "Explain the difference between a busy-wait delay, `vTaskDelay()`, and reading `esp_timer_get_time()`."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "ESP-IDF",
@@ -114,7 +113,10 @@
           "url": "https://wokwi.com/"
         }
       ],
-      "tradeoffs_note": "Arduino-ESP32 gives fast prototyping and huge hobby library support, while ESP-IDF gives deterministic FreeRTOS configuration, official security/OTA tooling, and tighter production reproducibility."
+      "tradeoffs_note": "Arduino-ESP32 gives fast prototyping and huge hobby library support, while ESP-IDF gives deterministic FreeRTOS configuration, official security/OTA tooling, and tighter production reproducibility.",
+      "sims": [
+        "rob_ch02_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch02_l03",
@@ -131,16 +133,14 @@
       "difficulty": 2,
       "analogy_title": "A Staircase Ruler and a Fast Flickering Fan Switch",
       "analogy_body": "An Analog-to-Digital Converter (ADC) measures a smooth ramp using a staircase ruler with 4,096 tiny steps: any height between steps rounds to the nearest stair (quantization). Pulse-Width Modulation (PWM) works like flicking a ceiling light switch ON and OFF 5,000 times every second. Leave it ON for 25 percent of each cycle and your eyes blend the fast flashes into a smooth quarter-brightness glow without wasting power in a hot dimmer resistor.",
-      "body_markdown": "Real sensors output smooth voltages: a potentiometer dial, a battery divider, or a thermistor. A 12-bit ADC slices its full voltage range (`0 V` to `3.3 V`) into `2^12 = 4096` discrete integers (`0` to `4095`). Each single step, called 1 LSB (Least Significant Bit), equals `3.3 V / 4096 = 0.806 mV`.\n\nNotice a practical ESP32 quirk: the built-in SAR ADC becomes slightly non-linear near `0 V` and `3.3 V`, and reading noisy lines without averaging jumps by 10 to 30 counts. Fix both habits in firmware: take a quick average of 8 or 16 samples (or an exponential moving average) and apply Espressif's calibration curve (`adc_cali`) when absolute millivolts matter. Also avoid `ADC2` pins whenever Wi-Fi is active, because the radio shares `ADC2` hardware.\n\nOn the output side, microcontrollers rarely use true variable-voltage DACs to dim LEDs or control motor speed. Instead, they use PWM (Pulse-Width Modulation) via the ESP32 LEDC peripheral. Two settings matter: frequency (how fast each cycle repeats, for example `5 kHz` = `200 us` period for flicker-free LEDs, or `20 kHz` to sit above human hearing for DC motors) and duty cycle (percentage of each cycle spent HIGH, written as an 8-bit `0..255` or 10-bit `0..1023` count).\n\nConnecting a potentiometer ADC reading (`0..4095`) straight to an 8-bit PWM LED output (`0..255`) uses a clean integer shift: `duty = adc_avg >> 4`. Remember human eyes perceive brightness logarithmically, so squaring normalized duty (`(norm * norm)`) produces a much smoother visual fade.",
+      "body_markdown": "Real sensors output smooth voltages: a potentiometer dial, a battery divider, or a thermistor. A 12-bit ADC slices its full voltage range (`0 V` to `3.3 V`) into `2^12 = 4096` discrete integers (`0` to `4095`). Each single step, called 1 LSB (Least Significant Bit), equals `3.3 V / 4096 = 0.806 mV`.\n\nNotice a practical ESP32 quirk: the built-in SAR ADC is clearly non-linear near both ends of its range (at the highest attenuation Espressif recommends staying between about `0.15 V` and `2.45 V`), and reading noisy lines without averaging jumps by 10 to 30 counts. Fix both habits in firmware: take a quick average of 8 or 16 samples (or an exponential moving average) and apply Espressif's calibration curve (`adc_cali`) when absolute millivolts matter. Also avoid `ADC2` pins whenever Wi-Fi is active, because the radio shares `ADC2` hardware.\n\nOn the output side, microcontrollers rarely use true variable-voltage DACs to dim LEDs or control motor speed. Instead, they use PWM (Pulse-Width Modulation) via the ESP32 LEDC peripheral. Two settings matter: frequency (how fast each cycle repeats, for example `5 kHz` = `200 us` period for flicker-free LEDs, or `20 kHz` to sit above human hearing for DC motors) and duty cycle (percentage of each cycle spent HIGH, written as an 8-bit `0..255` or 10-bit `0..1023` count).\n\nConnecting a potentiometer ADC reading (`0..4095`) straight to an 8-bit PWM LED output (`0..255`) uses a clean integer shift: `duty = adc_avg >> 4`. Remember human eyes perceive brightness logarithmically, so squaring normalized duty (`(norm * norm)`) produces a much smoother visual fade.",
       "production_failure": "A smart-greenhouse controller read its soil-moisture probe on `GPIO 4` (`ADC2`) and turned on Wi-Fi telemetry every minute. The moment Wi-Fi connected, `ADC2` started returning errors and erratic zeros, triggering false dry-soil pump floods overnight.",
-      "worked_example": "Measure a `3.3 V` potentiometer on `GPIO 34` (`ADC1_CH6`) with 12-bit resolution (`0..4095`). At midpoint `1.65 V`, ideal raw count is `2048`. Average 16 samples to suppress jitter, map to `10-bit` PWM (`0..1023`) via `duty = raw_avg >> 2` (`512` = `50.0 percent` duty at `5 kHz`, `100 us` ON / `100 us` OFF). Log both raw count, estimated volts (`raw * 3.3 / 4095`), and PWM duty percent.",
+      "worked_example": "Model an ideal 0 to 3.3 V converter reading a potentiometer on `GPIO 34` (`ADC1_CH6`) with 12-bit resolution (`0..4095`). At midpoint `1.65 V`, ideal raw count is `2048`. Average 16 samples to suppress jitter, map to `10-bit` PWM (`0..1023`) via `duty = raw_avg >> 2` (`512` = `50.0 percent` duty at `5 kHz`, `100 us` ON / `100 us` OFF). Log the raw count, ideal voltage estimate (`raw * 3.3 / 4096`) and PWM duty percent. On hardware check the attenuation range and use calibrated ADC conversion.",
       "interview_angles": [
         "Compute the step size (LSB) in millivolts for a 10-bit vs 12-bit ADC on a 3.3 V reference.",
         "Explain why ESP32 designs prefer `ADC1` pins (GPIO 32-39) over `ADC2` when Wi-Fi is enabled.",
         "Choose a sensible PWM frequency for an LED dimmer versus a brushed DC motor and explain why."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "ADC",
@@ -174,7 +174,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/ledc.html"
         }
       ],
-      "tradeoffs_note": "Higher PWM frequency eliminates audible motor whine and camera flicker, yet lowers maximum available timer bit resolution and increases MOSFET switching losses slightly."
+      "tradeoffs_note": "Higher PWM frequency eliminates audible motor whine and camera flicker, yet lowers maximum available timer bit resolution and increases MOSFET switching losses slightly.",
+      "sims": [
+        "rob_ch02_l03"
+      ]
     },
     {
       "chapter_slug": "rob_ch02_l04",
@@ -191,16 +194,14 @@
       "difficulty": 2,
       "analogy_title": "Tapping a Waiter on the Shoulder With a Quick Post-It Note",
       "analogy_body": "Polling a sensor in a loop is like asking the front door every second whether a guest arrived. A hardware interrupt is a doorbell: the instant the edge fires, the waiter freezes the current tray, writes a 1-word post-it note (`door_rang = true`), and returns to serving tables right away. You never ask the waiter to cook an entire meal (like printing logs or allocating memory) while standing frozen at the doorbell.",
-      "body_markdown": "When a fast wheel encoder or emergency limit switch toggles for only 20 microseconds, slow loop polling can miss it completely. A hardware Interrupt Service Routine (ISR) solves this by pausing normal CPU execution the instant a pin edge occurs (`RISING`, `FALLING`, or `ANYEDGE`).\n\nTwo golden rules keep ISRs safe on ESP32 and ARM microcontrollers. First, keep the ISR ultra-short: update a `volatile` counter/timestamp or push a lightweight notification to a queue, then exit immediately. Never call `printf`, `Serial.println`, `malloc`, `vTaskDelay`, or blocking I2C/SPI transfers inside an ISR, because those routines take locks or wait on slow buffers that deadlock the chip or crash the Guru Meditation watchdog.\n\nSecond, on ESP32, mark the handler function with `IRAM_ATTR` so its machine code lives directly in fast internal RAM rather than external flash (which is temporarily unmapped during Wi-Fi or NVS flash writes).\n\nWhen counting mechanical buttons or reed switches with interrupts, raw edge triggers amplify contact bounce: one physical click fires 5 to 20 falling edges over `15 ms`. Compare `uint32_t dt = now_us - last_accept_us` inside the handler (or filter in the deferred task): accept the event only if `dt >= debounce_us` (for example `30,000 us` = `30 ms`), and count rejected bounces separately for diagnostics.",
-      "production_failure": "A packaging-line counter called `Serial.printf(\"Count=%d\\n\", n);` directly inside a falling-edge ISR. At slow test speeds it survived. When the conveyor hit 40 boxes per second, the UART TX buffer filled up inside the ISR, deadlock hit, and the ESP32 tripped its Interrupt Watchdog and rebooted continuously.",
+      "body_markdown": "When a fast wheel encoder or emergency limit switch toggles for only 20 microseconds, slow loop polling can miss it completely. A hardware Interrupt Service Routine (ISR) solves this by requesting CPU service when an enabled pin edge occurs (`RISING`, `FALLING`, or `ANYEDGE`).\n\nTwo golden rules keep ISRs safe on ESP32 and ARM microcontrollers. First, keep the ISR ultra-short: use an ISR-safe queue or notification API. Protect shared updates with appropriate synchronization because `volatile` alone does not provide atomicity. Record the event, then exit immediately. Never call `printf`, `Serial.println`, `malloc`, `vTaskDelay`, or blocking I2C/SPI transfers inside an ISR, because those routines take locks or wait on slow buffers that deadlock the chip or trip the interrupt watchdog (a `Guru Meditation Error` panic).\n\nSecond, for an ESP32 interrupt that must run with flash cache disabled, register an IRAM-safe handler with `ESP_INTR_FLAG_IRAM` and mark its function with `IRAM_ATTR` so its machine code lives directly in fast internal RAM rather than external flash (whose cache is disabled while NVS or OTA code writes flash). Data the handler reads must live in RAM too (`DRAM_ATTR`).\n\nWhen counting mechanical buttons or reed switches with interrupts, raw edge triggers amplify contact bounce: one physical click fires 5 to 20 falling edges over `15 ms`. Compare `uint32_t dt = now_us - last_accept_us` inside the handler (or filter in the deferred task): accept the event only if `dt >= debounce_us` (for example `30,000 us` = `30 ms`), and count rejected bounces separately for diagnostics.",
+      "production_failure": "A packaging-line counter called `Serial.printf(\"Count=%d\\n\", n);` directly inside a falling-edge ISR. At slow test speeds it survived. When the conveyor hit 40 boxes per second, an edge finally landed while the main loop was itself printing: the ISR waited for a UART lock that the paused loop could never release, and the ESP32 tripped its Interrupt Watchdog and rebooted continuously.",
       "worked_example": "A flow sensor emits falling edges at up to `50 Hz` (`20 ms` minimum period) with `5 ms` contact bounce on a mechanical reed switch. Configure a `FALLING` edge ISR with a `debounce_ms = 10 ms` lockout. If bounce edges hit at `t = 100 ms, 102 ms, 104 ms`, only `100 ms` is accepted (`count = 1`, `rejected = 2`). A genuine second pulse at `120 ms` passes `dt = 20 ms >= 10 ms` (`count = 2`).",
       "interview_angles": [
         "List four actions strictly forbidden inside an ISR and explain what deadlock or crash each causes.",
-        "Explain why ESP32 interrupt handlers require `IRAM_ATTR` and why shared flags must be marked `volatile`.",
+        "Explain when an ESP32 handler needs to be IRAM-safe and why volatile alone cannot synchronize a shared counter.",
         "Walk through an edge-timestamp ISR debounce algorithm that rejects contact chatter without using `delay()`."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r03_irq_debounce_counter",
       "jargon_terms": [
         "Interrupt (ISR)",
@@ -210,10 +211,10 @@
         "Critical Section"
       ],
       "safety_note": "Hardware limit switches used for safety stops should trigger clean hardware cutoffs or verified failsafe handlers in addition to software ISRs; never rely on a noisy un-debounced wire alone.",
-      "build_assignment": "Complete Lab `r03_irq_debounce_counter` in C11: implement a deterministic edge-triggered event counter with configurable debounce lockout, accepted/rejected telemetry, and overflow-safe unsigned timestamp subtraction.",
+      "build_assignment": "Complete Lab `r03_irq_debounce_counter` in C11: implement a deterministic debounced event counter with a configurable settle window, separate rising and falling counts, and overflow-safe unsigned timestamp subtraction.",
       "acceptance_tests": [
         "Lab `r03_irq_debounce_counter` compiles cleanly with `-Wall -Wextra -Werror` and passes 100 percent of tests.",
-        "Burst bounce edges within the debounce window increment rejected count while adding exactly 1 accepted count.",
+        "A burst of bounce edges inside the settle window adds exactly 1 counted edge once the level holds steady.",
         "Counter handles 32-bit timestamp wrap-around cleanly without negative delta bugs."
       ],
       "portfolio_items": [
@@ -229,7 +230,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html"
         }
       ],
-      "tradeoffs_note": "Hardware RC debounce filters eliminate spurious edges before they ever reach the CPU, cutting interrupt load at high noise levels, while software timestamp lockout saves board space and lets you tune windows without soldering."
+      "tradeoffs_note": "Hardware RC debounce filters eliminate spurious edges before they ever reach the CPU, cutting interrupt load at high noise levels, while software timestamp lockout saves board space and lets you tune windows without soldering.",
+      "sims": [
+        "rob_ch02_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch02_l05",
@@ -254,8 +258,6 @@
         "Explain why I2C is open-drain and what happens on an oscilloscope when pull-up resistors are missing or too weak (45 kOhm vs 4.7 kOhm).",
         "Diagnose a silent I2C sensor step by step (common GND, power rail, pull-ups, swapped SDA/SCL, address scan, timeout)."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "UART",
@@ -289,7 +291,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/spi_master.html"
         }
       ],
-      "tradeoffs_note": "I2C saves pins across many low-rate sensors over short distances (<30 cm), while SPI trades extra CS pins for high throughput and strong push-pull noise immunity; UART shines for simple cables and standard debug consoles."
+      "tradeoffs_note": "I2C saves pins across many low-rate sensors over short distances (<30 cm), while SPI trades extra CS pins for high throughput and strong push-pull noise immunity; UART shines for simple cables and standard debug consoles.",
+      "sims": [
+        "rob_ch02_l05"
+      ]
     },
     {
       "chapter_slug": "rob_ch02_l06",
@@ -306,7 +311,7 @@
       "difficulty": 2,
       "analogy_title": "A Dead-Man Switch on a Train Lever",
       "analogy_body": "A real locomotive driver holds down a dead-man pedal every few seconds; the moment the driver releases it, automatic brakes stop the train. Wireless commands over Wi-Fi or BLE will drop behind concrete walls or microwave interference. Your robot firmware must treat silence as a stop command: if no fresh heartbeat arrives inside 2 seconds, slam actuators to their safe default immediately and quietly try reconnecting in the background.",
-      "body_markdown": "Wireless links let you tune PID gains, read battery voltage, or teleoperate a prototype straight from a Flutter phone app. On ESP32, choose the radio that matches your job:\n\n- Wi-Fi (`2.4 GHz`): high throughput (great for video frames, HTTP/WebSocket telemetry, or OTA updates), but draws sudden `150 mA` to `240 mA` TX current spikes that sag weak USB cables.\n- Bluetooth Low Energy (BLE): structured around GATT services and characteristics (small command/telemetry packets, low average current, instant pairing with mobile apps without needing a router).\n\nEvery wireless robot controller needs three non-negotiable safety rules:\n\n1. Command heartbeat timeout: every valid command refreshes `last_cmd_ms`. If `(uint32_t)(now_ms - last_cmd_ms) >= 1500` (say `1.5 s` to `2.0 s`), immediately command safe defaults (speed = 0, relays OFF, LEDs show `DISCONNECTED`).\n2. Non-blocking reconnect with exponential backoff: when the router drops or phone walks away, wait `1 s`, then `2 s`, `4 s`, `8 s`, capping at `30 s` between reconnect attempts so the MCU does not hammer the radio or starve safety tasks.\n3. Strict input parsing and clamping: validate command length, checksum or JSON schema, and clamp speeds inside `[-100, +100]` before touching PWM outputs. Never trust packets blindly.\n\nKeep the radio task decoupled from the actuator loop: the network callback parses and stores the latest validated command plus timestamp; the control loop reads it and enforces the dead-man timeout independently.",
+      "body_markdown": "Wireless links let you tune PID gains, read battery voltage, or teleoperate a prototype straight from a Flutter phone app. On ESP32, choose the radio that matches your job:\n\n- Wi-Fi (`2.4 GHz`): high throughput (great for video frames, HTTP/WebSocket telemetry, or OTA updates), but draws sudden `150 mA` to `240 mA` TX current spikes that sag weak USB cables.\n- Bluetooth Low Energy (BLE): structured around GATT services and characteristics (small command/telemetry packets, low average current, instant pairing with mobile apps without needing a router).\n\nEvery wireless robot controller needs three non-negotiable safety rules:\n\n1. Command heartbeat timeout: every valid command refreshes `last_cmd_ms`. If `(uint32_t)(now_ms - last_cmd_ms) >= 1500` (`1.5 s` suits a slow bench node; at `1 m/s` a rover still rolls `1.5 m` in that time, so moving robots use `300` to `500 ms`), immediately command safe defaults (speed = 0, relays OFF, LEDs show `DISCONNECTED`).\n2. Non-blocking reconnect with exponential backoff: when the router drops or phone walks away, wait `1 s`, then `2 s`, `4 s`, `8 s`, capping at `30 s` between reconnect attempts so the MCU does not hammer the radio or starve safety tasks.\n3. Strict input parsing and clamping: validate command length, checksum or JSON schema, and clamp speeds inside `[-100, +100]` before touching PWM outputs. Never trust packets blindly.\n\nKeep the radio task decoupled from the actuator loop: the network callback parses and stores the latest validated command plus timestamp; the control loop reads it and enforces the dead-man timeout independently.",
       "production_failure": "A hobby rover kept applying the last received BLE joystick packet `(speed=80%)` indefinitely. When the operator's phone stepped behind a concrete pillar for 4 seconds, BLE dropped cleanly, and the rover drove at 80 percent speed straight into a glass lobby door.",
       "worked_example": "Define a compact BLE GATT service with one writable command characteristic (`mode,speed,seq` clamped to `speed in [-100, 100]`) and one notify telemetry characteristic (`uptime_ms,rssi,state`). Set `CMD_TIMEOUT_MS = 1500`. Verify on the bench: send `speed=50` (LED brightness rises), kill phone Bluetooth, and confirm the ESP32 prints `TIMEOUT -> SAFE_DEFAULT` and drops output to `0` within `1.5 s`.",
       "interview_angles": [
@@ -314,8 +319,6 @@
         "Design a dead-man command timeout and explain why reconnect logic should use exponential backoff rather than tight retry loops.",
         "Explain how you prevent a malformed or oversized wireless packet from crashing or hijacking an ESP32 actuator."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "BLE GATT",
@@ -348,7 +351,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/bluetooth/nimble/index.html"
         }
       ],
-      "tradeoffs_note": "BLE works anywhere without a Wi-Fi router and saves battery, while Wi-Fi excels when pushing larger logs, live dashboards, or OTA firmware images over an existing LAN."
+      "tradeoffs_note": "BLE works anywhere without a Wi-Fi router and saves battery, while Wi-Fi excels when pushing larger logs, live dashboards, or OTA firmware images over an existing LAN.",
+      "sims": [
+        "rob_ch02_l06"
+      ]
     }
   ],
   "quizzes": [
@@ -434,7 +440,7 @@
       "correct_index": 2,
       "explanation": "GPIO 34 to 39 are strictly input-only pins with no internal pull resistors; they make great ADC1 inputs when supplied with external resistors.",
       "reteach_analogy": "Like one-way viewing windows: great for watching outside levels, useless for pushing a door open.",
-      "trap_note": "Trying to blink an LED or enable `INPUT_PULLUP` on GPIO 34 silently fails.",
+      "trap_note": "Trying to blink an LED or enable `INPUT_PULLUP` on GPIO 34 does nothing useful: the pin has no output driver and no pull resistors.",
       "difficulty": 2
     },
     {
@@ -475,7 +481,7 @@
       "quiz_id": "q_rob_02_03_2",
       "chapter_slug": "rob_ch02_l03",
       "skill_id": "rob_02_03",
-      "question": "Why should ESP32 sensor designs choose ADC1 pins instead of ADC2 when Wi-Fi is active?",
+      "question": "On the original ESP32, why prefer ADC1 when Wi-Fi is active?",
       "options": [
         "ADC2 pins operate only in differential mode across negative rail pairs",
         "ADC2 resolution drops from 12 bits down to 8 bits during SPI DMA transfers",
@@ -514,7 +520,7 @@
         "Formatting a short status line using printf() or Serial.println()",
         "Allocating a small fixed-size event record with malloc() and freeing later",
         "Calling vTaskDelay(10) briefly to wait for mechanical switch bounce to settle",
-        "Updating a volatile counter or timestamp and returning immediately"
+        "Recording the event with an ISR-safe notification and returning immediately"
       ],
       "correct_index": 3,
       "explanation": "ISRs must finish in microseconds without blocking, locking, or allocating heap memory. Heavy work belongs in a deferred main-loop task.",
@@ -526,17 +532,17 @@
       "quiz_id": "q_rob_02_04_2",
       "chapter_slug": "rob_ch02_l04",
       "skill_id": "rob_02_04",
-      "question": "Why do ESP32 GPIO interrupt handlers require the `IRAM_ATTR` qualifier?",
+      "question": "What does `IRAM_ATTR` do for an ESP32 GPIO handler that must run while the flash cache is disabled?",
       "options": [
-        "It keeps the ISR in internal RAM so it executes safely during flash writes",
+        "It places handler code in instruction RAM. Its callees and data must also remain accessible",
         "It disables Wi-Fi interrupts globally while the GPIO callback is executing",
         "It promotes the pin interrupt above the hardware watchdog timer reset line",
         "It enables automatic 5 V clamping inside the ESP32 input pad controller"
       ],
       "correct_index": 0,
-      "explanation": "External flash cache is temporarily disabled during NVS/flash writes. Placing ISR code in internal RAM prevents fatal IllegalInstruction/Cache crashes.",
+      "explanation": "Flash operations can disable the cache. IRAM-safe handlers must avoid flash-backed code and data throughout the call chain. Other handlers may be deferred.",
       "reteach_analogy": "Keep the fire-alarm instructions taped right beside the desk instead of locked inside a warehouse upstairs.",
-      "trap_note": "Any helper function called by an `IRAM_ATTR` ISR must also live in IRAM.",
+      "trap_note": "Marking only the entry point does not make the entire interrupt path IRAM-safe.",
       "difficulty": 2
     },
     {

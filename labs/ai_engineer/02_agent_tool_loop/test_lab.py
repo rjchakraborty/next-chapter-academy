@@ -45,6 +45,8 @@ def test_validate_tool_args():
     assert not ok
     ok, msg = mod.validate_tool_args({"order_id": "ORD-1", "region": "MARS"}, TOOLS["lookup_order"]["schema"])
     assert not ok and "region" in msg
+    ok, msg = mod.validate_tool_args({"n": True}, {"required": ["n"], "types": {"n": "int"}})
+    assert not ok, "bool must not pass as int"
 
 
 def test_agent_recovers_from_bad_tool_and_completes():
@@ -65,6 +67,23 @@ def test_agent_recovers_from_bad_tool_and_completes():
     assert "ORD-7" in out["final"]
     assert out["steps"] == 4
     assert len(out["trace"]) == 3
+
+
+def test_invalid_args_never_reach_the_tool_and_error_goes_back_to_model():
+    ran = []
+    tools = {"pay": {"fn": lambda amount: ran.append(amount), "schema": {"required": ["amount"], "types": {"amount": "int"}}}}
+    seen = []
+
+    def model(messages):
+        seen.append(str(messages))
+        if len(seen) == 1:
+            return {"type": "tool_call", "name": "pay", "args": {"amount": "lots"}}
+        return {"type": "final", "content": "gave up"}
+
+    out = mod.run_agent_loop("Pay", model, tools)
+    assert out["status"] == "completed"
+    assert ran == [], "Tool ran with invalid arguments"
+    assert seen[1] != seen[0] and "amount" in seen[1], "Model never saw the validation error"
 
 
 def test_agent_circuit_breaker_stops_infinite_loop():

@@ -12,18 +12,14 @@
       "difficulty": 2,
       "analogy_title": "A Crowded Meeting Room Where Everyone Checks Everyone",
       "analogy_body": "Imagine 10 engineers sitting in a circle. To understand the full update, each person listens to all 10 people, giving 100 quick attention checks. Now double the room to 20 engineers. Each person now checks 20 people, which is 400 checks, four times more work for only double the people. That is self-attention in plain language.",
-      "body_markdown": "Before a language model can read a single word you type, a helper program called a Tokenizer breaks your text into small pieces called Tokens. A token is usually about three quarters of an English word, though unusual product codes, numbers, and non-English words often break into many tiny tokens. Each token gets converted into a fixed integer ID from the model vocabulary.\n\nThis is why counting characters or exact letters inside a prompt often confuses LLMs. The model never directly sees the letters inside the word strawberry. It only sees one or two integer IDs representing those syllables. It also explains why pricing bills you per token rather than per word.\n\nOnce text becomes token IDs, the Transformer turns each ID into a rich list of numbers (a vector) and runs Self-Attention. Self-Attention lets every token inspect every other token in the prompt to resolve meaning. For example, in the sentence 'the bank closed after the river flooded', the word bank attends strongly to river instead of money.\n\nHere is the scaling catch every AI Engineer must know. Comparing every token against every other token builds an n by n grid of scores. Doubling prompt length from 4,000 tokens to 8,000 tokens multiplies the pairwise attention grid by 4, from 16 million pairs to 64 million pairs. That quadratic jump is why giant unoptimized prompts eat GPU time and memory.\n\nEven when a model advertises a 200,000-token Context Window, bigger does not automatically mean smarter reading. Researchers documented a pattern called Lost in the Middle. Models pay sharp attention to instructions placed near the very beginning and very end of a prompt, while facts buried around page 12 of 20 frequently get skimmed over. This happens even on huge frontier models, not just small 1B models.",
+      "body_markdown": "Before a language model can read a single word you type, a helper program called a Tokenizer breaks your text into small pieces called Tokens. A token is usually about three quarters of an English word, though unusual product codes, numbers, and non-English words often break into many tiny tokens. Each token gets converted into a fixed integer ID from the model vocabulary.\n\nThis is why counting characters or exact letters inside a prompt often confuses LLMs. The model never directly sees the letters inside the word strawberry. It only sees one to three integer IDs standing for whole chunks of the word. It also explains why pricing bills you per token rather than per word.\n\nOnce text becomes token IDs, the Transformer turns each ID into a rich list of numbers (a vector) and runs Self-Attention. Self-Attention lets every token inspect the other tokens in the prompt to resolve meaning (in GPT-style models, each token looks only at itself and the tokens before it). For example, in 'after the river flooded, the bank collapsed', the word bank can attend strongly to river, so the model reads it as a riverbank and not a place that keeps money.\n\nHere is the scaling catch every AI Engineer must know. Comparing every token against every other token builds an n by n grid of scores. Doubling prompt length from 4,000 tokens to 8,000 tokens multiplies the pairwise attention grid by 4, from 16 million pairs to 64 million pairs. That quadratic jump is why giant unoptimized prompts eat GPU time, and memory too unless the server uses a kernel like FlashAttention.\n\nEven when a model advertises a 200,000-token Context Window, bigger does not automatically mean smarter reading. Researchers documented a pattern called Lost in the Middle. Models tend to use facts placed near the very beginning and very end of a prompt well, while facts buried around document 10 of 20 get missed more often. The original 2023 study saw this on large commercial models, not just small ones. Newer models have narrowed the gap, so measure it on your own prompts instead of assuming it is gone.",
       "production_failure": "A team stopped using retrieval and stuffed 40 full policy PDFs (around 90,000 tokens) into every chat prompt. Latency jumped past 9 seconds, monthly bills multiplied by 8, and users still got wrong refund answers because the 2026 refund exception sat buried in document 21.",
-      "worked_example": "At 1,000 tokens, naive attention scores 1,000,000 pairs. At 10,000 tokens, it scores 100,000,000 pairs (100x more work for 10x text). Instead of sending 20 noisy chunks (12,000 tokens), retrieving and reranking the top 5 sharp chunks (2,500 tokens) cuts attention work by over 20x and lifts answer accuracy.",
+      "worked_example": "At 1,000 tokens, naive attention scores 1,000,000 pairs. At 10,000 tokens, it scores 100,000,000 pairs (100x more work for 10x text). Instead of sending 20 noisy chunks (12,000 tokens), retrieving and reranking the top 5 sharp chunks (2,500 tokens) cuts attention work by about 23x and often lifts answer accuracy too.",
       "interview_angles": [
         "Explain tokens cleanly without claiming one word equals one token, especially for JSON keys, SKUs, and Indian languages.",
         "Always separate quadratic compute cost (prefill n by n grid) from billing rate (providers charge roughly linearly per token).",
         "When asked why RAG still matters with 200k context windows, cite cost, latency, permission filtering, and Lost in the Middle."
       ],
-      "visual_kind": "attention_grid",
-      "visual_config": {
-        "max_k": 32
-      },
       "lab_id": null,
       "jargon_terms": [
         "Token",
@@ -50,15 +46,15 @@
         },
         {
           "quiz_id": "q_ch01_2",
-          "question": "What actually causes the Lost in the Middle problem when you paste 20 documents into one LLM prompt?",
+          "question": "Which retrieval pattern illustrates Lost in the Middle in a long prompt?",
           "options": [
             "Only tiny 1B-parameter models suffer from it",
             "The tokenizer deletes every document after document 10",
-            "Attention tends to favor the start and end of long contexts while diluting facts buried in the middle",
+            "Retrieval accuracy can fall when the same evidence moves from the beginning or end to the middle",
             "The model reads documents strictly one character per second"
           ],
           "correct_index": 2,
-          "explanation": "Even massive frontier models show a U-shaped recall curve: strong attention at the start and end, weaker recall on facts buried in middle documents.",
+          "explanation": "Large models have shown a U-shaped recall curve: strong recall at the start and end, weaker recall on facts buried in middle documents. Measure it on the model and context lengths you actually use.",
           "reteach_analogy": "Like skimming a 30-page contract: you remember the cover summary and the final signature page, while clause 14b blurs together.",
           "trap_note": "Blaming Lost in the Middle on small parameter count is a common misconception.",
           "difficulty": 2
@@ -78,6 +74,13 @@
           "trap_note": "Always mention ACL permissions and unit economics alongside accuracy.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "self_attention",
+        "context_cost",
+        "tokenizer",
+        "bpe",
+        "flashattention"
       ]
     },
     {
@@ -92,24 +95,14 @@
       "difficulty": 2,
       "analogy_title": "Shaping Slices on a Spinner Wheel",
       "analogy_body": "Every time an LLM generates one word, imagine a spinner wheel where every word in the dictionary gets a slice based on how likely it fits. Temperature reshapes those slice sizes: near 0 gives the winning word almost the whole wheel. Top-P trims away tiny silly 0.05 percent slices before spinning so the wheel never lands on gibberish.",
-      "body_markdown": "Language models do not pull complete sentences from memory. They predict one next Token at a time. At each step, the final neural layer produces a giant list of raw score numbers called Logits, one score for every token in the vocabulary (often 100,000+ entries).\n\nRaw logits can be negative or huge, like -3.2 or 14.5, so we pass them through Softmax to convert them into positive probabilities that add up to exactly 1.0. For example, after the words 'The capital of India is', the token 'New' might get 0.91 probability while 'Mumbai' gets 0.04 and 'banana' gets 0.00001.\n\nTemperature divides every logit before Softmax runs. A low temperature like 0.0 or 0.1 exaggerates the gap between the top score and runner-up, making outputs predictable and ideal for JSON extraction, SQL generation, or tool calls. A high temperature like 0.8 or 1.0 flattens the differences so creative writing and brainstorming show variety.\n\nTop-P Sampling (nucleus sampling) works alongside probabilities after Softmax. You sort tokens from highest probability to lowest and keep adding them until their running sum reaches p (say 0.9). Everything below that cutoff gets removed before randomly picking one token. That stops rare low-probability garbage words from ruining a response even when temperature is warm.\n\nIn interviews, watch out for one subtle reality: setting temperature to 0 on a hosted API like OpenAI or Anthropic does not guarantee bit-for-bit identical output forever. Parallel GPU floating-point rounding, dynamic request batching order, Mixture-of-Experts routing ties, and silent provider checkpoint updates can all flip a close runner-up token.",
+      "body_markdown": "Language models do not pull complete sentences from memory. They predict one next Token at a time. At each step, the final neural layer produces a giant list of raw score numbers called Logits, one score for every token in the vocabulary (often 100,000+ entries).\n\nRaw logits can be negative or huge, like -3.2 or 14.5, so we pass them through Softmax to convert them into positive probabilities that add up to exactly 1.0. For example, after the words 'The capital of India is', the token 'New' might get 0.91 probability while 'Mumbai' gets 0.04 and 'banana' gets 0.00001.\n\nTemperature divides every logit before Softmax runs. A low temperature like 0.0 or 0.1 exaggerates the gap between the top score and runner-up, making outputs predictable and ideal for JSON extraction, SQL generation, or tool calls. A high temperature like 0.8 or 1.0 flattens the differences so creative writing and brainstorming show variety.\n\nTop-P Sampling (nucleus sampling) works alongside probabilities after Softmax. You sort tokens from highest probability to lowest and keep adding them until their running sum reaches p (say 0.9). Everything below that cutoff gets removed before randomly picking one token. That stops rare low-probability garbage words from ruining a response even when temperature is warm.\n\nIn interviews, watch out for one subtle reality: setting temperature to 0 on a hosted API does not guarantee bit-for-bit identical output forever. (Some newer reasoning models do not accept temperature or top-p at all, so check your model's docs.) Parallel GPU floating-point rounding, dynamic request batching order, Mixture-of-Experts routing ties, and silent provider checkpoint updates can all flip a close runner-up token.",
       "production_failure": "A fintech startup used temperature 0.7 on an invoice-parsing prompt and told QA that results would be stable. One in twelve invoices suddenly invented slightly different category labels and broke downstream ERP validation.",
-      "worked_example": "Given logits [4.0, 2.0, 1.0]: at temperature 1.0, Softmax gives roughly [0.84, 0.11, 0.04]. Lower temperature to 0.5 (logits become [8.0, 4.0, 2.0]) and Softmax sharpens to [0.98, 0.02, 0.002]. Raise temperature to 2.0 and it flattens to [0.63, 0.23, 0.14].",
+      "worked_example": "Given logits [4.0, 2.0, 1.0]: at temperature 1.0, Softmax gives roughly [0.844, 0.114, 0.042]. Lower temperature to 0.5 (logits become [8.0, 4.0, 2.0]) and Softmax sharpens to [0.980, 0.018, 0.002]. Raise temperature to 2.0 and it flattens to [0.629, 0.231, 0.140].",
       "interview_angles": [
         "Explain the exact pipeline order: logits -> divide by temperature -> softmax -> optional top-p filter -> sample.",
         "Always recommend tuning either temperature OR top-p cleanly rather than twisting both blindly.",
         "Mention why compliance systems enforce validation and deterministic code checks instead of blindly trusting temperature 0."
       ],
-      "visual_kind": "decoding_wheel",
-      "visual_config": {
-        "logits": [
-          4.0,
-          2.5,
-          1.8,
-          0.6,
-          -0.5
-        ]
-      },
       "lab_id": "07_decoding_sampler",
       "jargon_terms": [
         "Logits",
@@ -163,6 +156,9 @@
           "trap_note": "Top-K fixes a hard count; Top-P fixes cumulative probability mass.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "softmax"
       ]
     },
     {
@@ -177,7 +173,7 @@
       "difficulty": 3,
       "analogy_title": "Reading the Recipe Once vs Flipping Through Sticky Notes",
       "analogy_body": "Prefill is sitting down to read a whole recipe book once and jotting key measurements onto sticky notes (the KV Cache). Decode is cooking word by word: without sticky notes, you would re-read chapter one before adding every single pinch of salt. With sticky notes, you just glance back at the notes quickly instead of recomputing.",
-      "body_markdown": "When an LLM answers your prompt, the GPU goes through two very different phases. First is the Prefill Phase. The server takes every token of your input prompt and processes them all in parallel in one big matrix multiplication. Prefill is compute-bound, meaning GPU math speed decides how fast it finishes. It directly determines Time To First Token (TTFT).\n\nSecond is the Decode Phase. Once token one appears, the model generates token two, then token three, strictly one by one because each new word depends on the previous word. Without caching, generating word 500 would force the GPU to recompute internal attention values for all 499 earlier words again.\n\nThe KV Cache fixes that wasted compute. It saves the computed Key and Value tensor vectors for every previous token inside GPU VRAM. Now each decode step computes vectors only for the single newest token and reads the cached history from memory. That flips the bottleneck: decode is memory-bandwidth bound, because the GPU spends most of its time hauling weights and cached KV bytes out of VRAM just to do tiny math on one token.\n\nHere is the cost tradeoff: the KV Cache grows linearly with batch size, number of layers, and sequence length. Serving 64 simultaneous users on a 32,000-token chat easily consumes tens of gigabytes of VRAM purely for sticky notes, leaving less room for model weights.\n\nQuantization shrinks model weights from 16-bit floats (2 bytes per parameter) down to 8-bit integers (1 byte) or 4-bit integers (0.5 bytes). A 70-billion-parameter model drops from roughly 140 GB in FP16 to roughly 35 to 40 GB in INT4. Because the GPU reads far fewer bytes per generated token, decode speeds up noticeably and fits onto smaller, cheaper GPUs with only modest quality loss on many tasks.",
+      "body_markdown": "When an LLM answers your prompt, the GPU goes through two very different phases. First is the Prefill Phase. The server takes every token of your input prompt and processes them all in parallel in one big matrix multiplication. Prefill is compute-bound, meaning GPU math speed decides how fast it finishes. It directly determines Time To First Token (TTFT).\n\nSecond is the Decode Phase. Once token one appears, the model generates token two, then token three, strictly one by one because each new word depends on the previous word. Without caching, generating word 500 would force the GPU to recompute internal attention values for all 499 earlier words again.\n\nThe KV Cache fixes that wasted compute. It saves the computed Key and Value tensor vectors for every previous token inside GPU VRAM. Now each decode step computes vectors only for the single newest token and reads the cached history from memory. That flips the bottleneck: decode is memory-bandwidth bound, because the GPU spends most of its time hauling weights and cached KV bytes out of VRAM just to do tiny math on one token.\n\nHere is the cost tradeoff: the KV Cache grows linearly with batch size, number of layers, and sequence length. Serving 64 simultaneous users on a 32,000-token chat consumes hundreds of gigabytes of VRAM purely for sticky notes (about 250 GiB for a Llama-3-8B-sized model in FP16), leaving less room for model weights.\n\nQuantization shrinks model weights from 16-bit floats (2 bytes per parameter) down to 8-bit integers (1 byte) or 4-bit integers (0.5 bytes). A 70-billion-parameter model drops from roughly 140 GB in FP16 to roughly 35 to 40 GB in INT4. Because the GPU reads far fewer bytes per generated token, decode speeds up noticeably and fits onto smaller, cheaper GPUs with only modest quality loss on many tasks.",
       "production_failure": "A startup self-hosted a 70B FP16 model with 32k context enabled for every user. Under load, 20 concurrent long chats filled all GPU VRAM with KV Cache and triggered sudden out-of-memory crashes during peak traffic.",
       "worked_example": "A 70B parameter model takes about 140 GB VRAM in FP16 (2 bytes x 70B), roughly 70 GB in INT8 (1 byte x 70B), and roughly 35 GB in INT4 (0.5 bytes x 70B), before counting KV Cache overhead.",
       "interview_angles": [
@@ -185,10 +181,6 @@
         "Clarify that KV Cache stores per-layer Key and Value tensors inside GPU RAM, NOT saved English answer strings.",
         "Remember quantization reduces bits per parameter, not the number of parameters in the model."
       ],
-      "visual_kind": "kv_cache_bench",
-      "visual_config": {
-        "params_b": 70
-      },
       "lab_id": null,
       "jargon_terms": [
         "Prefill Phase",
@@ -244,6 +236,11 @@
           "trap_note": "Always remind interviewers to add KV Cache VRAM on top of raw weight memory.",
           "difficulty": 3
         }
+      ],
+      "sims": [
+        "kv_cache",
+        "quantization",
+        "pagedattention"
       ]
     },
     {
@@ -253,7 +250,7 @@
       "part_title": "Part 2: RAG and Vector Retrieval",
       "skill_id": "rag_chunking_ingestion",
       "title": "Chunking, PDF Parsing, and Ingestion Pipelines",
-      "subtitle": "Why 80 percent of bad RAG answers start with messy document splitting instead of the LLM.",
+      "subtitle": "Why so many bad RAG answers start with messy document splitting instead of the LLM.",
       "estimated_min": 13,
       "difficulty": 2,
       "analogy_title": "Shredding a Restaurant Menu Into Random Strips",
@@ -266,11 +263,6 @@
         "Explain parent-child chunking clearly: retrieve small for precision, generate from large for context.",
         "Always mention metadata tagging and deleting stale chunks when documents update."
       ],
-      "visual_kind": "chunking_splitter",
-      "visual_config": {
-        "default_size": 45,
-        "default_overlap": 10
-      },
       "lab_id": "08_parent_child_chunker",
       "jargon_terms": [
         "RAG",
@@ -324,6 +316,11 @@
           "trap_note": "Lifecycle sync (update and delete) is part of production RAG design.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "chunking",
+        "parent_child_chunking",
+        "fine_tuning_vs_rag"
       ]
     },
     {
@@ -337,19 +334,15 @@
       "estimated_min": 13,
       "difficulty": 3,
       "analogy_title": "Airport, Highway, Local Street Instead of Checking Every House",
-      "analogy_body": "Imagine finding the closest cafe out of 10 million addresses. Checking every address one by one takes forever. HNSW works like travel layers: hop between major airports on top, switch to highways in the middle, and drop into neighborhood streets at the bottom. You arrive near the cafe in about 6 hops instead of 10 million checks.",
-      "body_markdown": "An Embedding converts text or an image into a fixed-length list of numbers (for example 1,536 floats). Models are trained so items with similar meaning land close together in this space. 'Reset password' and 'forgot login credentials' end up near each other even though they share zero words.\n\nTo measure closeness, production systems commonly use Cosine Similarity, which looks at the angle between two vectors instead of their raw length. Score 1.0 means identical direction, 0.0 means perpendicular (unrelated), and -1.0 means opposite. Always guard against zero-length vectors and mismatched vector dimensions in code.\n\nIf you have 5,000 documents, brute-force scanning every vector is fast enough. At 10 million vectors of 1,536 floats each, brute force checks 15 billion multiplications per query and destroys latency. That is why vector databases use Approximate Nearest Neighbor (ANN) indexes that trade a tiny fraction of exact recall for 100x faster lookups.\n\nTwo dominant ANN designs appear in interviews. IVF clusters vectors into Voronoi zones ahead of time: low RAM and fast build, but recall degrades as data shifts unless you rebuild clusters. HNSW builds a multi-layer navigable graph: exceptional latency and high recall even with dynamic inserts, at the cost of substantial RAM because the entire graph lives in memory.\n\nWhen choosing Pinecone versus pgvector inside PostgreSQL, avoid claiming either one is incapable. pgvector shines up to millions of vectors when your data already lives in Postgres and you want ACID transactions and real SQL joins with zero extra ops. Pinecone shines when you want managed horizontal autoscaling, serverless namespaces, and decoupled vector infrastructure at huge scale.",
+      "analogy_body": "Imagine finding the closest cafe out of 10 million addresses. Checking every address one by one takes forever. HNSW works like travel layers: hop between major airports on top, switch to highways in the middle, and drop into neighborhood streets at the bottom. You arrive near the cafe after checking a few thousand addresses at most instead of all 10 million.",
+      "body_markdown": "An Embedding converts text or an image into a fixed-length list of numbers (for example 1,536 floats). Models are trained so items with similar meaning land close together in this space. 'Reset password' and 'forgot login credentials' end up near each other even though they share zero words.\n\nTo measure closeness, production systems commonly use Cosine Similarity, which looks at the angle between two vectors instead of their raw length. Score 1.0 means identical direction, 0.0 means perpendicular (unrelated), and -1.0 means opposite. Always guard against zero-length vectors and mismatched vector dimensions in code.\n\nIf you have 5,000 documents, brute-force scanning every vector is fast enough. At 10 million vectors of 1,536 floats each, brute force checks 15 billion multiplications per query and destroys latency. That is why vector databases use Approximate Nearest Neighbor (ANN) indexes that trade a tiny fraction of exact recall for 100x faster lookups.\n\nTwo dominant ANN designs appear in interviews. IVF clusters vectors into Voronoi zones ahead of time: low RAM and fast build, but recall degrades as data shifts unless you rebuild clusters. HNSW builds a multi-layer navigable graph: exceptional latency and high recall even with dynamic inserts, at the cost of substantial RAM because the graph and its vectors need to stay in memory to be fast.\n\nWhen choosing Pinecone versus pgvector inside PostgreSQL, avoid claiming either one is incapable. pgvector shines up to millions of vectors when your data already lives in Postgres and you want ACID transactions and real SQL joins with zero extra ops. Pinecone shines when you want managed horizontal autoscaling, serverless namespaces, and decoupled vector infrastructure at huge scale.",
       "production_failure": "A team upgraded new uploads to a newer 1,536-dim embedding model while old records stayed indexed with an older model. Cosine search returned random garbage results because two different embedding models live in incompatible coordinate systems.",
-      "worked_example": "RAM math interviewers love: 10 million vectors x 1,536 floats x 4 bytes (float32) equals roughly 61.4 GB purely for raw vectors, BEFORE adding HNSW graph edges (often 1.5x to 2x total). Scalar or binary quantization slashes that footprint 4x to 32x.",
+      "worked_example": "RAM math interviewers love: 10 million vectors x 1,536 floats x 4 bytes (float32) equals roughly 61.4 GB purely for raw vectors, BEFORE adding HNSW graph links (about 1.5 GB more at M = 16), metadata, and working headroom. Scalar or binary quantization slashes that footprint 4x to 32x.",
       "interview_angles": [
         "Always frame Pinecone versus pgvector as ACID/SQL/ops simplicity versus managed horizontal elasticity and scale.",
         "Know rough float32 RAM math: vector_count x dimensions x 4 bytes.",
         "Explain blue/green dual indexing when migrating to a new embedding model."
       ],
-      "visual_kind": "vector_search_sim",
-      "visual_config": {
-        "mode": "hnsw"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Embedding",
@@ -378,7 +371,7 @@
           "quiz_id": "q_ch05_2",
           "question": "When is PostgreSQL with pgvector usually the smarter default over a separate managed vector DB?",
           "options": [
-            "When scale is modest (under tens of millions), your app already uses Postgres, and you need ACID consistency with SQL joins",
+            "When benchmarks meet your latency and recall targets, you already use Postgres and need transactional SQL joins",
             "When you have 5 billion vectors requiring zero-ops sharding",
             "When you want to mix two incompatible embedding models in one column",
             "When you do not care about transactions"
@@ -404,6 +397,10 @@
           "trap_note": "Mixing old and new model embeddings in one index is a classic production disaster.",
           "difficulty": 3
         }
+      ],
+      "sims": [
+        "embedding",
+        "hnsw"
       ]
     },
     {
@@ -418,7 +415,7 @@
       "difficulty": 3,
       "analogy_title": "Combining Medal Ranks Instead of Apples and Oranges",
       "analogy_body": "Dense vector search is a librarian who understands vibes ('books about broken logins'). BM25 is Ctrl+F who catches exact code AUTH-1003. One judge gives marks from 0 to 1, while the other gives unbounded marks like 18.7. RRF ignores raw marks and merges both helpers strictly by finishing place (1st, 2nd, 3rd) so neither scale drowns the other.",
-      "body_markdown": "Pure dense vector search works smoothly for natural questions like 'how do I reset my login?'. However, when an engineer searches for exact error code AUTH-1003 or a warehouse manager types SKU PX-90210, dense embeddings often blur that rare string into generic words like 'error' or 'product' and return the wrong runbook.\n\nBM25 solves that exact-token blind spot. It is an improved keyword formula with two clever rules: rare words earn higher Inverse Document Frequency (IDF) weight than common words like 'the', and repeating a word 50 times in one document saturates instead of multiplying the score by 50.\n\nRunning both dense retrieval and BM25 together is called Hybrid Search. Here is the trap when merging their two result lists: cosine scores sit neatly between 0 and 1, while BM25 scores routinely reach 15 to 30. Adding raw scores lets BM25 completely bully dense vectors.\n\nReciprocal Rank Fusion (RRF) fixes scale mismatch cleanly. For each document d, you sum 1 divided by (k plus rank) across every ranked list where d appears (rank starts at 1, k is typically 60). Because RRF looks only at positions, both retrievers get an equal vote.\n\nFor high precision, add a Cross-Encoder Reranker at the end. Retrievers encode query and document separately (fast bi-encoders) to grab the top 50 candidates. The cross-encoder reads the query and each candidate together as one combined text, scoring fine-grained interactions to select the final top 5 chunks for the LLM.",
+      "body_markdown": "Pure dense vector search works smoothly for natural questions like 'how do I reset my login?'. However, when an engineer searches for exact error code AUTH-1003 or a warehouse manager types SKU PX-90210, dense embeddings often blur that rare string into generic words like 'error' or 'product' and return the wrong runbook.\n\nBM25 solves that exact-token blind spot. It is an improved keyword formula with two clever rules: rare words earn higher Inverse Document Frequency (IDF) weight than common words like 'the', and repeating a word 50 times in one document saturates instead of multiplying the score by 50.\n\nRunning both dense retrieval and BM25 together is called Hybrid Search. Here is the trap when merging their two result lists: cosine similarity ranges from -1 to 1 for nonzero vectors, while the BM25 scale depends on the query and index. Adding raw scores can overweight lexical matches.\n\nReciprocal Rank Fusion (RRF) fixes scale mismatch cleanly. For each document d, you sum 1 divided by (k plus rank) across every ranked list where d appears (rank starts at 1, k is typically 60). Because RRF looks only at positions, both retrievers get an equal vote.\n\nFor high precision, add a Cross-Encoder Reranker at the end. Retrievers encode query and document separately (fast bi-encoders) to grab the top 50 candidates. The cross-encoder reads the query and each candidate together as one combined text, scoring fine-grained interactions to select the final top 5 chunks for the LLM.",
       "production_failure": "An internal support assistant used pure dense search. Every lookup for specific HTTP error codes or invoice numbers failed intermittently, and engineers blamed the LLM prompt until adding BM25 plus RRF jumped hit rate dramatically.",
       "worked_example": "With k = 60: Doc A is rank 1 in dense (1/61 = 0.01639) and rank 2 in BM25 (1/62 = 0.01613), total RRF = 0.03252. Doc B is rank 1 in BM25 only (1/61 = 0.01639). Doc A wins clearly because both search methods agree on it.",
       "interview_angles": [
@@ -426,10 +423,6 @@
         "Explain clearly why cross-encoders run on top 20 to 50 candidates instead of all 1 million documents.",
         "Know that smaller k values (like k=1) heavily favor rank 1 hits, while k=60 smooths consensus."
       ],
-      "visual_kind": "vector_search_sim",
-      "visual_config": {
-        "mode": "rrf"
-      },
       "lab_id": "01_hybrid_rag_rrf",
       "jargon_terms": [
         "BM25",
@@ -445,10 +438,10 @@
             "BM25 scores are always negative",
             "Dense vectors always equal 0.5",
             "Cosine similarity cannot rank strings",
-            "Cosine stays bounded near 0 to 1 while BM25 is unbounded (often 5 to 30+), so BM25 dominates"
+            "Cosine ranges from -1 to 1 while BM25 has a different scale, so raw BM25 scores can dominate"
           ],
           "correct_index": 3,
-          "explanation": "Because the two score scales are incompatible, adding them raw lets the larger-magnitude BM25 numbers completely override semantic similarity.",
+          "explanation": "Uncalibrated addition can overweight larger-magnitude lexical scores. Rank fusion combines positions instead.",
           "reteach_analogy": "Adding a 10-point gymnastics score directly to a 100-point math score lets math decide the winner almost every time.",
           "trap_note": "Always reach for RRF or careful score normalization before weighting.",
           "difficulty": 2
@@ -483,6 +476,11 @@
           "trap_note": "Always place reranking as Stage 2 AFTER fast Stage 1 retrieval.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "rrf",
+        "bm25",
+        "cross_encoder_reranker"
       ]
     },
     {
@@ -497,18 +495,14 @@
       "difficulty": 3,
       "analogy_title": "Picking From Your Own Wing vs Getting Turned Away at the Exit",
       "analogy_body": "Post-filtering lets you grab the 10 best books in the entire city library and then confiscates 9 at the exit because your membership card does not cover them, leaving you with 1 book. Pre-filtering locks you inside your permitted wing first so all 10 books you inspect are authorized.",
-      "body_markdown": "In B2B enterprise AI, leaking a single paragraph belonging to Customer A inside Customer B's answer is a launch-ending security breach. Never rely on system prompt instructions like 'only answer from docs belonging to tenant X' to enforce security. Prompt text is not an access control boundary.\n\nInstead, enforce permissions strictly inside retrieval using metadata filtering. With Post-Filtering, the index fetches top 10 global nearest neighbors first and then strips out unauthorized documents. Although safe if enforced before calling the LLM, recall collapses whenever one big tenant dominates the global top 10, leaving smaller tenants with zero results.\n\nWith Pre-Filtering, the database checks tenant ID and ACL group tags inside index traversal (or isolates tenants inside separate Pinecone namespaces or database partitions). Every single candidate slot in top K stays filled with authorized documents belonging strictly to that user. In real systems, also check live revocation for sensitive sources like Google Drive or Confluence so revoked users cannot retrieve stale cached chunks.\n\nOnce retrieval is secure, conversational follow-ups create a second challenge: users type 'what is the refund limit for that one?' Embeddings cannot search 'that one'. Query rewriting uses a fast small model plus chat history to turn vague follow-ups into standalone queries ('Enterprise Plan annual refund limit'). Multi-query generates 3 paraphrases and merges via RRF. HyDE drafts a hypothetical textbook answer and embeds it, though you should skip HyDE on exact SKU queries where hallucinated jargon hurts matching.",
+      "body_markdown": "In B2B enterprise AI, leaking a single paragraph belonging to Customer A inside Customer B's answer is a launch-ending security breach. Never rely on system prompt instructions like 'only answer from docs belonging to tenant X' to enforce security. Prompt text is not an access control boundary.\n\nInstead, enforce permissions strictly inside retrieval using metadata filtering. With Post-Filtering, the index fetches top 10 global nearest neighbors first and then strips out unauthorized documents. Although safe if enforced before calling the LLM, recall collapses whenever one big tenant dominates the global top 10, leaving smaller tenants with zero results.\n\nWith Pre-Filtering, the database checks tenant ID and ACL group tags inside index traversal (or isolates tenants inside separate Pinecone namespaces or database partitions). Only eligible documents may be returned. The actual number of matches depends on the corpus, index and search settings. In real systems, also check live revocation for sensitive sources like Google Drive or Confluence so revoked users cannot retrieve stale cached chunks.\n\nOnce retrieval is secure, conversational follow-ups create a second challenge: users type 'what is the refund limit for that one?' Embeddings cannot search 'that one'. Query rewriting uses a fast small model plus chat history to turn vague follow-ups into standalone queries ('Enterprise Plan annual refund limit'). Multi-query generates 3 paraphrases and merges via RRF. HyDE drafts a hypothetical textbook answer and embeds it, though you should skip HyDE on exact SKU queries where hallucinated jargon hurts matching.",
       "production_failure": "A multi-tenant HR bot used post-filtering with top K = 5. One enterprise customer uploaded 90 percent of the total corpus, so every smaller customer received 0 retrieved chunks and thought the chatbot was broken.",
-      "worked_example": "If 100 global docs match a query, 96 belong to Tenant A and 4 belong to Tenant B, post-filtering with top K = 10 often returns 0 docs for Tenant B. Pre-filtering by tenant_id = B guarantees all 4 authorized docs return cleanly.",
+      "worked_example": "If 100 global docs match a query, 96 belong to Tenant A and 4 belong to Tenant B, post-filtering with top K = 10 often returns 0 docs for Tenant B. An exact search restricted to B with K = 10 returns all four eligible matches if there is no additional cutoff. Approximate search can miss some, so measure filtered recall.",
       "interview_angles": [
         "Always reject prompt-based ACL enforcement explicitly.",
         "Explain namespace-per-tenant versus metadata pre-filter tradeoffs (strong isolation versus managing 50,000 tiny namespaces).",
         "Keep the original user query alongside rewritten/HyDE queries in hybrid fusion to protect recall."
       ],
-      "visual_kind": "vector_search_sim",
-      "visual_config": {
-        "mode": "acl"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Pre-Filtering",
@@ -562,6 +556,10 @@
           "trap_note": "Security boundaries always live in deterministic application and database code.",
           "difficulty": 1
         }
+      ],
+      "sims": [
+        "pre_filtering",
+        "query_rewriting"
       ]
     }
   ]

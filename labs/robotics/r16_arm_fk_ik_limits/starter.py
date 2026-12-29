@@ -36,6 +36,7 @@ def inverse_kinematics_2dof(
     - elbow='down' uses theta2 = +acos(cos_theta2).
     - elbow='up' uses theta2 = -acos(cos_theta2).
     - Wrap returned angles into (-pi, pi].
+    - Clamp cos_theta2 into [-1, 1] before acos: rounding can push it just past 1 at full reach.
     - Raise ValueError if l1 <= 0, l2 <= 0, elbow not in {'up', 'down'},
       target is outside [|l1 - l2|, l1 + l2], or target=(0, 0) when l1 == l2.
     """
@@ -73,6 +74,7 @@ def solve_safe_ik_2dof(
       'within_limits': bool,
       'angles': tuple[float, float] | None,
       'elbow': str | None,
+      When no solution passes, 'angles' and 'elbow' are None.
       'reason': str ('OK', 'UNREACHABLE', or 'JOINT_LIMIT').
     """
     raise NotImplementedError("TODO: implement solve_safe_ik_2dof")

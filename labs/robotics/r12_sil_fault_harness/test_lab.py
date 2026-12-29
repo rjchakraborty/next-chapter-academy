@@ -51,6 +51,15 @@ def test_sil_delay_induces_overshoot_and_dropouts_tracked():
     assert delayed["max_overshoot"] > nominal["max_overshoot"]
 
 
+def test_sil_clamps_output_and_holds_last_measurement_on_dropout():
+    clamped = run_sil_closed_loop(setpoint=1.0, steps=2, dt_s=0.1, kp=20.0, max_u=1.0)
+    assert clamped["trajectory"] == pytest.approx([0.1, 0.2])
+
+    # Step 2 is dropped but still enters the latency buffer, so step 3 sees pos_2 = 0.1.
+    held = run_sil_closed_loop(setpoint=1.0, steps=4, dt_s=0.1, kp=1.0, max_u=10.0, delay_steps=1, dropout_steps={2})
+    assert held["trajectory"] == pytest.approx([0.0, 0.1, 0.2, 0.29])
+
+
 def test_sil_invalid_params_raise():
     with pytest.raises(ValueError):
         run_sil_closed_loop(1.0, steps=0, dt_s=0.1, kp=1.0, max_u=1.0)

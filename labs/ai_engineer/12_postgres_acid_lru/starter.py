@@ -22,6 +22,8 @@ class OptimisticAccountStore:
     def withdraw_optimistic(self, account_id: str, amount: int, expected_version: int) -> dict[str, Any]:
         """Attempt conditional debit ONLY if version matches expected_version AND balance >= amount.
 
+        Check the version first: a stale reader gets 'version_conflict' even if funds are also short.
+
         Return:
         - {'ok': True, 'balance': new_balance, 'version': new_version} on success (increment version by 1)
         - {'ok': False, 'reason': 'version_conflict'} if version drifted
@@ -32,7 +34,11 @@ class OptimisticAccountStore:
 
 
 class StampedeSafeTTLCache:
-    """Cache-aside TTL store coalescing repeated misses and adding deterministic jitter."""
+    """Cache-aside TTL store: repeat reads inside the TTL never reload, jitter spreads expiry.
+
+    This single-threaded model does not cover concurrent misses. In production, also take a
+    per-key lock (single-flight) so only one worker runs the loader while the others wait.
+    """
 
     def __init__(self, base_ttl: float = 60.0) -> None:
         self.base_ttl = float(base_ttl)

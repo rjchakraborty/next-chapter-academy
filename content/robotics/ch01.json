@@ -25,8 +25,6 @@
         "Calculate both current (`I = Vr / R`) and power (`P = Vr * I`) for 220, 330, and 470 ohm resistors without reaching for a calculator.",
         "Compare driving an LED from a 5V Arduino pin versus a 3.3V ESP32 GPIO pin, highlighting pin current limits."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Voltage",
@@ -60,7 +58,10 @@
           "url": "https://wokwi.com/"
         }
       ],
-      "tradeoffs_note": "Lower resistance gives a brighter indicator LED but increases battery drain and GPIO heat; higher resistance dims the LED slightly while extending battery life and protecting delicate microcontroller pins."
+      "tradeoffs_note": "Lower resistance gives a brighter indicator LED but increases battery drain and GPIO heat; higher resistance dims the LED slightly while extending battery life and protecting delicate microcontroller pins.",
+      "sims": [
+        "rob_ch01_l01"
+      ]
     },
     {
       "chapter_slug": "rob_ch01_l02",
@@ -78,15 +79,13 @@
       "analogy_title": "A Single Garden Hose Split Into Two Pipes",
       "analogy_body": "Put two narrow bends one after another in a single garden hose (series) and the same stream of water must squeeze through both, so pressure drops across each bend add up to the full tank pressure (KVL). Split the hose into two side-by-side branches (parallel) and the total water entering the T-junction must equal the sum of water leaving both branches (KCL). Now tap a wide bucket hose straight onto the middle of two tiny nozzles (a loaded divider) and the middle pressure immediately collapses.",
       "body_markdown": "Robots rarely contain just one resistor. To understand any real schematic, you need two conservation rules that never break in low-frequency circuits. Kirchhoff's Voltage Law (KVL) states that the sum of voltage rises and drops around any closed loop equals zero. Kirchhoff's Current Law (KCL) states that total current flowing into any node equals total current flowing out of it.\n\nIn a series chain, the exact same current passes through every part, and total resistance adds up: `R_total = R1 + R2`. In a parallel bank, every branch sees the exact same voltage across it, and total resistance shrinks below the smallest branch: `1 / R_total = 1 / R1 + 1 / R2` (for two resistors, `R1 * R2 / (R1 + R2)`).\n\nCombine two series resistors `R1` (top) and `R2` (bottom) and you get the classic voltage divider: `Vout = Vin * R2 / (R1 + R2)`. For example, stepping a `5.0 V` sensor output down to a `3.3 V` ESP32 input uses `R1 = 10 kOhm` and `R2 = 20 kOhm`. With nothing connected to the midpoint, `R_total = 30 kOhm`, divider current is `0.167 mA`, and `Vout = 5.0 * 20 / 30 = 3.33 V`.\n\nHere is the trap that ruins beginners' first robot projects: the loaded divider error. The moment you connect a real load `R_load` between the midpoint and ground, `R_load` sits in parallel with `R2`. Suppose someone tries to power a `10 kOhm` sensor module from that `10 kOhm` / `20 kOhm` divider. The bottom leg drops from `20 kOhm` down to `20k || 10k = 6.67 kOhm`. Suddenly `Vout = 5.0 * 6.67 / (10 + 6.67) = 2.00 V`, a massive `1.33 V` (40 percent) sag!\n\nThat is why voltage dividers are strictly for high-impedance signal sensing (such as an ADC pin drawing microamps), never for powering motors, sensors, or microcontrollers. For power rails, always use a voltage regulator or buck converter.",
-      "production_failure": "A field technician tried to derive a `3.3 V` supply for a GPS module from a `5 V` rail using `1 kOhm` and `2 kOhm` resistors. At idle, the multimeter read `3.33 V`, so the bench check passed. During GPS acquisition (`30 mA` burst), the midpoint collapsed below `1.0 V` and the robot lost position lock every time it booted.",
+      "production_failure": "A field technician tried to derive a `3.3 V` supply for a GPS module from a `5 V` rail using `1 kOhm` and `2 kOhm` resistors. With the GPS unplugged, the multimeter read `3.33 V`, so the bench check passed. During GPS acquisition (`30 mA` burst), the midpoint collapsed below `1.0 V` and the robot lost position lock every time it booted.",
       "worked_example": "Design a `5.0 V` to `3.33 V` signal divider with `R1 = 10 kOhm` and `R2 = 20 kOhm`. Unloaded `Vout = 5.0 * (20 / 30) = 3.33 V`. Now test a heavy `10 kOhm` load: `R_eq = (20000 * 10000) / (20000 + 10000) = 6667 ohm`, giving `Vout = 5.0 * (6667 / 16667) = 2.00 V` (40 percent drop). Test a light `1 MOhm` ADC input instead: `R_eq = 19.61 kOhm`, giving `Vout = 3.31 V` (only 0.66 percent error).",
       "interview_angles": [
         "State KVL and KCL in plain language and explain what happens when an external load attaches to a voltage divider.",
         "Calculate the exact loaded voltage of a 10k/20k divider on 5V driving a 10k load versus a 1M ADC input.",
         "Explain why you should never power a 3.3V ESP32 or radio module using a resistor divider."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Series Circuit",
@@ -116,7 +115,10 @@
           "url": "https://www.falstad.com/circuit/"
         }
       ],
-      "tradeoffs_note": "Smaller divider resistors resist loading sag better but waste continuous standby current and drain batteries faster; larger divider resistors save battery power but become sensitive to ADC leakage and electrical noise."
+      "tradeoffs_note": "Smaller divider resistors resist loading sag better but waste continuous standby current and drain batteries faster; larger divider resistors save battery power but become sensitive to ADC leakage and electrical noise.",
+      "sims": [
+        "rob_ch01_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch01_l03",
@@ -133,16 +135,14 @@
       "difficulty": 2,
       "analogy_title": "A Small Rooftop Buffer Tank and a One-Way Check Valve",
       "analogy_body": "A capacitor acts like a small water buffer tank sitting right beside a busy sink: when the main street pipe hiccups for a split second, the local tank keeps water pressure steady. Filling that tank through a narrow tap takes time, governed by tap tightness times tank size (`R * C`). A diode acts like a one-way check valve that lets water flow smoothly forward while slamming shut against backflow. Place a check valve backwards across a heavy water hammer (a spinning motor or relay coil) and the sudden pressure spike safely loops back instead of bursting your pipes.",
-      "body_markdown": "Robots combine fast digital chips that gulp sudden bursts of current with heavy coils (motors, relays, solenoids) that kick back nasty voltage spikes when turned off. Capacitors and diodes are the two passive parts that keep both worlds from destroying each other.\n\nA capacitor stores energy in an electric field across two plates. When paired with a resistor in an RC circuit, it charges along an exponential curve controlled by the time constant `tau = R * C` (in seconds, with `R` in ohms and `C` in farads). For example, `R = 10 kOhm` and `C = 100 uF` give `tau = 10000 * 0.0001 = 1.0 s`. Starting from `0 V` toward a `5.0 V` rail:\n\n- At `1 * tau` (`1.0 s`), voltage hits `63.2 percent` (`3.16 V`).\n- At `2 * tau` (`2.0 s`), voltage hits `86.5 percent` (`4.32 V`).\n- At `3 * tau` (`3.0 s`), voltage hits `95.0 percent` (`4.75 V`).\n- At `5 * tau` (`5.0 s`), voltage hits `99.3 percent` (`4.97 V`), practically full.\n\nOn PCBs, we pair a tiny `100 nF` (`0.1 uF`) ceramic decoupling capacitor right beside every chip power pin to catch nanosecond digital spikes, alongside a larger `10 uF` to `100 uF` bulk capacitor to absorb slower radio or actuator bursts.\n\nA diode lets current pass in only one direction once voltage crosses its forward drop `Vf` (about `0.7 V` for a silicon `1N4007`, or `0.25 V` for a Schottky `1N5819`). When you cut power to an inductive coil such as a relay or DC motor, its magnetic field collapses and fights to keep current flowing (`V = L * dI / dt`). Without an escape path, that voltage jumps to tens or hundreds of volts in the wrong direction and punches straight through your switching transistor.\n\nAdding a flyback diode in reverse parallel across the coil (cathode band toward `+V`) does nothing while the coil is ON. The instant the switch opens, the coil current circulates harmlessly through the diode, clamping the spike to about `V_supply + 0.7 V`.",
+      "body_markdown": "Robots combine fast digital chips that gulp sudden bursts of current with heavy coils (motors, relays, solenoids) that kick back nasty voltage spikes when turned off. Capacitors and diodes are the two passive parts that keep both worlds from destroying each other.\n\nA capacitor stores energy in an electric field across two plates. When paired with a resistor in an RC circuit, it charges along an exponential curve controlled by the time constant `tau = R * C` (in seconds, with `R` in ohms and `C` in farads). For example, `R = 10 kOhm` and `C = 100 uF` give `tau = 10000 * 0.0001 = 1.0 s`. Starting from `0 V` toward a `5.0 V` rail:\n\n- At `1 * tau` (`1.0 s`), voltage hits `63.2 percent` (`3.16 V`).\n- At `2 * tau` (`2.0 s`), voltage hits `86.5 percent` (`4.32 V`).\n- At `3 * tau` (`3.0 s`), voltage hits `95.0 percent` (`4.75 V`).\n- At `5 * tau` (`5.0 s`), voltage hits `99.3 percent` (`4.97 V`), practically full.\n\nOn PCBs, we pair a tiny `100 nF` (`0.1 uF`) ceramic decoupling capacitor right beside every chip power pin to catch nanosecond digital spikes, alongside a larger `10 uF` to `100 uF` bulk capacitor to absorb slower radio or actuator bursts.\n\nA diode lets current pass in only one direction once voltage crosses its forward drop `Vf` (about `0.7 V` for a silicon `1N4007`, or about `0.3 V` for a lightly loaded Schottky `1N5819`, rising to `0.6 V` at `1 A`). When you cut power to an inductive coil such as a relay or DC motor, its magnetic field collapses and fights to keep current flowing (`V = L * dI / dt`). Without an escape path, that voltage jumps to tens or hundreds of volts in the wrong direction and punches straight through your switching transistor.\n\nAdding a flyback diode in reverse parallel across the coil (cathode band toward `+V`) does nothing while the coil is ON. The instant the switch opens, the coil current circulates harmlessly through the diode, clamping the spike to about `V_supply + 0.7 V`.",
       "production_failure": "A warehouse door controller switched a `12 V` solenoid valve using a bare transistor without a flyback diode. Every 40th actuation reset the main microcontroller, and by day 12 the switching transistor failed shorted so the solenoid stayed permanently open until power was yanked.",
-      "worked_example": "Compute RC charge time for a debounce/reset network using `R = 10 kOhm` and `C = 100 uF`: `tau = 10000 * 0.0001 = 1.0 s`. To charge from `0 V` to `3.16 V` (63.2 percent of `5 V`) takes `1.0 s`; to reach `4.97 V` (99.3 percent) takes `5 * tau = 5.0 s`. If a microcontroller reset pin needs a `50 ms` hold, swap the cap to `4.7 uF` so `tau = 47 ms`.",
+      "worked_example": "Compute RC charge time for a debounce/reset network using `R = 10 kOhm` and `C = 100 uF`: `tau = 10000 * 0.0001 = 1.0 s`. To charge from `0 V` to `3.16 V` (63.2 percent of `5 V`) takes `1.0 s`; to reach `4.97 V` (99.3 percent) takes `5 * tau = 5.0 s`. If a microcontroller reset pin needs a `50 ms` hold, swap the cap to `4.7 uF`: `tau = 47 ms`, so a reset threshold at 75 percent of the rail is reached after `1.39 * tau = 65 ms`.",
       "interview_angles": [
         "Recall the 63.2 percent (1 tau) and 99.3 percent (5 tau) milestones for RC charging and compute `tau = R * C` on the spot.",
         "Explain why a PCB uses both a 100 nF ceramic cap and a larger 10 uF/100 uF bulk cap near power pins.",
         "Draw the exact orientation of a flyback diode (cathode bar to +V) across a relay coil and explain what happens at turn-off."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Capacitor",
@@ -172,7 +172,10 @@
           "url": "https://www.falstad.com/circuit/"
         }
       ],
-      "tradeoffs_note": "Silicon flyback diodes like 1N4007 are cheap and tough, while Schottky diodes react faster with lower drop; for ultra-fast relay release, a Zener plus diode clamp dissipates coil energy faster at the cost of a higher clamped peak."
+      "tradeoffs_note": "Silicon flyback diodes like 1N4007 are cheap and tough, while Schottky diodes react faster with lower drop; for ultra-fast relay release, a Zener plus diode clamp dissipates coil energy faster at the cost of a higher clamped peak.",
+      "sims": [
+        "rob_ch01_l03"
+      ]
     },
     {
       "chapter_slug": "rob_ch01_l04",
@@ -188,17 +191,15 @@
       "estimated_min": 30,
       "difficulty": 2,
       "analogy_title": "A Light Finger on a Heavy Kitchen Valve Lever",
-      "analogy_body": "Your microcontroller GPIO pin is like a light fingertip: it can barely push 12 mA, nowhere near enough to spin a 2 A motor. A logic-level N-channel MOSFET is a heavy kitchen gate valve placed between the motor's negative side and ground (low-side switching). Touching the gate with 3.3 V requires almost zero steady current, yet it swings the wide metallic channel open so 2 A rush straight to ground without heating up your fingertip.",
-      "body_markdown": "Never connect a motor, relay coil, or high-power LED strip directly to a microcontroller GPIO pin. Instead, let the GPIO pin control an electronic switch: either a Bipolar Junction Transistor (BJT, current-controlled, useful under ~500 mA) or a logic-level N-channel MOSFET (voltage-controlled, ideal from hundreds of milliamps to tens of amps).\n\nIn a low-side MOSFET switch, the load sits between `+12 V` and the MOSFET drain (D), the MOSFET source (S) ties to `GND`, and your ESP32 GPIO drives the gate (G) through a `100 ohm` to `220 ohm` series gate resistor (which tames ringing and limits gate inrush spikes). Crucially, always add a `10 kOhm` pulldown resistor from gate to `GND` so the motor stays cleanly OFF while the microcontroller is resetting and its GPIO floats.\n\nBeginners make one classic datasheet mistake: assuming `Vgs(th)` (gate threshold voltage) means fully turned ON. It does not! `Vgs(th)` is the voltage where the MOSFET barely starts leaking microamps. Always look at the test condition on the `Rds(on)` row of the datasheet. A standard MOSFET rated only at `Vgs = 10 V` will sit half-open on a `3.3 V` ESP32 pin, turning into a tiny space heater.\n\nOnce you pick a true logic-level MOSFET rated at `Vgs = 3.3 V` or `4.5 V`, compute conduction heat with `P_loss = I^2 * Rds(on)`. For a `2.0 A` pump switched by a MOSFET with `Rds(on) = 0.030 ohm`: `P_loss = (2.0)^2 * 0.030 = 0.12 W` (barely warm even without a heatsink). Swap in a poorly chosen part with `Rds(on) = 0.50 ohm` and `P_loss = 4.0 * 0.50 = 2.0 W`, hot enough to desolder itself or burn skin.\n\nAlways pair the inductive load with a reverse-parallel flyback diode and tie the `12 V` supply ground and `3.3 V` logic ground together at a single clean reference point.",
+      "analogy_body": "Your microcontroller GPIO pin is like a light fingertip: it should push only about 12 mA (40 mA at the very most on an ESP32), nowhere near enough to spin a 2 A motor. A logic-level N-channel MOSFET is a heavy kitchen gate valve placed between the motor's negative side and ground (low-side switching). Touching the gate with 3.3 V requires almost zero steady current, yet it swings the wide metallic channel open so 2 A rush straight to ground without heating up your fingertip.",
+      "body_markdown": "Never connect a motor, relay coil, or high-power LED strip directly to a microcontroller GPIO pin. Instead, let the GPIO pin control an electronic switch: either a Bipolar Junction Transistor (BJT, current-controlled, useful under ~500 mA) or a logic-level N-channel MOSFET (voltage-controlled, ideal from hundreds of milliamps to tens of amps).\n\nIn a low-side MOSFET switch, the load sits between `+12 V` and the MOSFET drain (D), the MOSFET source (S) ties to `GND`, and your ESP32 GPIO drives the gate (G) through a `100 ohm` to `220 ohm` series gate resistor (which tames ringing and limits gate inrush spikes). Crucially, always add a `10 kOhm` pulldown resistor from gate to `GND` so the motor stays cleanly OFF while the microcontroller is resetting and its GPIO floats.\n\nBeginners make one classic datasheet mistake: assuming `Vgs(th)` (gate threshold voltage) means fully turned ON. It does not! `Vgs(th)` is the voltage where the MOSFET barely starts leaking microamps. Always look at the test condition on the `Rds(on)` row of the datasheet. A standard MOSFET rated only at `Vgs = 10 V` will sit half-open on a `3.3 V` ESP32 pin, turning into a tiny space heater.\n\nOnce you pick a true logic-level MOSFET whose `Rds(on)` is guaranteed at `Vgs = 2.5 V` (safely below your `3.3 V` drive), compute conduction heat with `P_loss = I^2 * Rds(on)`. For a `2.0 A` pump switched by a MOSFET with `Rds(on) = 0.030 ohm`: `P_loss = (2.0)^2 * 0.030 = 0.12 W` (barely warm even without a heatsink). Swap in a poorly chosen part with `Rds(on) = 0.50 ohm` and `P_loss = 4.0 * 0.50 = 2.0 W`, hot enough to desolder itself or burn skin.\n\nAlways pair the inductive load with a reverse-parallel flyback diode and tie the `12 V` supply ground and `3.3 V` logic ground together at a single clean reference point.",
       "production_failure": "A student team wired an `IRF540N` (needs `10 V` gate drive) straight to an ESP32 `3.3 V` pin to drive a `3 A` conveyor belt motor. At startup the belt stuttered, `Rds(on)` hovered above `0.8 ohm`, and the MOSFET smoked within 20 seconds before popping the bench fuse.",
-      "worked_example": "Size a low-side MOSFET for a `12 V`, `2.0 A` solenoid driven by a `3.3 V` ESP32 GPIO. Pick a logic-level part rated at `Vds >= 30 V` (2.5x margin), `Id >= 6 A`, and `Rds(on) <= 0.035 ohm` at `Vgs <= 4.5 V` (such as `AO3400` for small SMD or `IRLZ44N` for through-hole testing). Conduction loss is `P = 2^2 * 0.030 = 0.12 W`. Gate series resistor `R_g = 220 ohm`, gate pulldown `R_pd = 10 kOhm`, plus `1N5819`/`1N4007` flyback diode across the solenoid.",
+      "worked_example": "Size a low-side MOSFET for a `12 V`, `2.0 A` solenoid driven by a `3.3 V` ESP32 GPIO. Pick a logic-level part rated at `Vds >= 30 V` (2.5x margin), `Id >= 5 A`, and `Rds(on) <= 0.050 ohm` specified at `Vgs = 2.5 V` (such as `AO3400A`: `5.7 A`, `0.048 ohm` max at `2.5 V`; the through-hole `IRLZ44N` is specified for about `5 V` drive, so do not count on it at `3.3 V`). At the quoted on-resistance and test temperature, conduction loss is `P = 2^2 * 0.048 = 0.19 W`; at a typical `0.030 ohm` it is `0.12 W`. Gate series resistor `R_g = 220 ohm`, gate pulldown `R_pd = 10 kOhm`, plus a flyback diode across the solenoid with cathode at the positive rail. Check its repetitive pulse rating for the initial 2 A current, reverse voltage, switching rate and thermal limits. Do not assume a 1 A average rating is adequate.",
       "interview_angles": [
         "Explain the difference between `Vgs(th)` and the `Vgs` specified for `Rds(on)` in a MOSFET datasheet.",
         "Calculate conduction loss `P = I^2 * Rds(on)` for a 2 A load and state why both a gate resistor and a gate pulldown resistor are required.",
         "Compare BJT low-side switching versus MOSFET low-side switching in terms of drive current and voltage drop."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r01_rc_mosfet_sizing",
       "jargon_terms": [
         "MOSFET",
@@ -209,7 +210,7 @@
         "BJT"
       ],
       "safety_note": "Never wire a motor, solenoid, or relay directly to a microcontroller GPIO. Always use a gate pulldown resistor so motors cannot twitch unexpectedly during boot or firmware flashing, and include a flyback diode on inductive loads.",
-      "build_assignment": "Complete Lab `r01_rc_mosfet_sizing` in C to verify RC time-constant calculations, MOSFET conduction power loss, and voltage-rating safety checks. Document one valid logic-level MOSFET choice for a `12 V`, `2 A` load.",
+      "build_assignment": "Complete Lab `r01_rc_mosfet_sizing` in Python to verify LED resistor sizing, loaded-divider output, RC time constants, and MOSFET conduction loss. Document one valid logic-level MOSFET choice for a `12 V`, `2 A` load.",
       "acceptance_tests": [
         "Lab `r01_rc_mosfet_sizing` passes 100 percent of host unit tests.",
         "Selected MOSFET part datasheet confirms Vds margin (>= 2x supply) and low Rds(on) at logic-level Vgs.",
@@ -232,7 +233,10 @@
           "url": "https://wokwi.com/"
         }
       ],
-      "tradeoffs_note": "Low-side N-channel switching is cheap, simple, and offers the lowest Rds(on), but it disconnects ground from the load (so avoid it if the load chassis must stay tied to system ground). In that case, use a high-side P-channel MOSFET or smart switch."
+      "tradeoffs_note": "Low-side N-channel switching is cheap, simple, and offers the lowest Rds(on), but it disconnects ground from the load (so avoid it if the load chassis must stay tied to system ground). In that case, use a high-side P-channel MOSFET or smart switch.",
+      "sims": [
+        "rob_ch01_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch01_l05",
@@ -250,15 +254,13 @@
       "analogy_title": "Checking Tyre Pressure Without Letting the Air Escape",
       "analogy_body": "A voltmeter acts like a sealed pressure gauge pressed onto the outside of a tyre: it peeks at pressure without letting water rush out. An ammeter acts like cutting the hose to splice a water meter right inside the stream: all current flows through it. Splice an open water meter straight across high-pressure mains (voltage rails) and you instantly flood the gauge, which is why probing a 5 V rail in Amps mode blows your multimeter fuse.",
       "body_markdown": "Simulation builds confidence, but real hardware teaches you tolerance, loose contacts, and measurement discipline. A standard solderless breadboard links each row of 5 holes underneath with spring clips, split down the middle trench for dual-inline chips. The long outer columns carry `+` and `-` power rails. Remember that many full-size 830-point breadboards split those side power rails halfway down the board; if the printed red and blue stripes show a gap, bridge them with short jumper wires.\n\nBefore touching probes to a live circuit, run through the three multimeter rules:\n\n1. Voltage (`V DC`) is always measured in parallel across two points. Its internal impedance is around `10 MOhm`, so it barely disturbs normal circuits.\n2. Current (`mA` / `A`) is always measured in series by opening one wire and inserting the meter. Always start in the highest range and move the red probe back to the `V/ohm` jack immediately after measuring current!\n3. Resistance (`ohm`) and continuity (beep test) are strictly measured with ALL power disconnected. Measuring ohms on a live rail gives nonsense numbers and can damage the meter.\n\nReal parts never equal textbook values to four decimal places. A `5 percent` carbon-film `330 ohm` resistor can honestly measure anywhere between `313.5 ohm` and `346.5 ohm`. A red LED's forward drop `Vf` varies slightly with current (`1.8 V` to `2.1 V`). Your job as an engineer is comparing theory, simulation, and actual bench readings in a clean table and explaining any gap.\n\nFollow the habit of disconnecting power before moving jumper wires. One slipped wire across `5 V` and `GND` can roast a USB port or regulator faster than you can react.",
-      "production_failure": "A bench engineer left the multimeter red lead plugged into the `10 A` fused socket after testing a motor, then tried to probe a `12 V` battery rail in `V DC` mode. The meter shorted the pack directly through the lead, melted the tip plastic, and tripped the bench breaker with a loud spark.",
+      "production_failure": "A bench engineer left the multimeter red lead plugged into the unfused `10 A` socket after testing a motor, then tried to probe a `12 V` battery rail in `V DC` mode. The meter shorted the pack directly through the lead, melted the tip plastic, and tripped the bench breaker with a loud spark.",
       "worked_example": "On your home bench, build a `5.0 V` USB-fed LED loop with a nominal `330 ohm` resistor. First, power OFF: measure actual resistor value (say `326 ohm`). Power ON: measure supply rail (`4.94 V`), LED forward drop (`1.96 V`), and resistor drop (`2.98 V`). Predicted current `I = 2.98 / 326 = 9.14 mA`. Open the loop and confirm in `mA` mode (say `9.0 mA`). Return the red lead to `V/ohm` right away.",
       "interview_angles": [
         "Explain why voltage is measured in parallel, current in series, and continuity with power completely OFF.",
         "Describe why a red LED circuit measured on a real breadboard might read 8.8 mA instead of the textbook 9.1 mA.",
         "Explain how you verify that a breadboard's power rail has no center split and why leaving probes in the Amps jack is dangerous."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Multimeter",
@@ -288,7 +290,10 @@
           "url": "https://www.falstad.com/circuit/"
         }
       ],
-      "tradeoffs_note": "Solderless breadboards speed up early prototyping enormously, but their spring clips add stray capacitance and contact resistance (often 0.2 to 1 ohm), making them unsuitable for high-current motors or high-frequency radio lines."
+      "tradeoffs_note": "Solderless breadboards speed up early prototyping enormously, but their spring clips add stray capacitance and contact resistance (tens of milliohms when new, far more once worn), making them unsuitable for high-current motors or high-frequency radio lines.",
+      "sims": [
+        "rob_ch01_l05"
+      ]
     },
     {
       "chapter_slug": "rob_ch01_l06",
@@ -305,7 +310,7 @@
       "difficulty": 1,
       "analogy_title": "A Kitchen Timer and a Springy Doorbell",
       "analogy_body": "Using `delay(5000)` to run a green traffic light is like staring at the toaster for five full seconds and ignoring the doorbell the whole time. A non-blocking loop checks the wall clock (`millis()`) every millisecond, so you can keep watching the pedestrian button while the light counts down. And a physical button acts like a springy ball bouncing on a tabletop: one press actually rings the bell ten times in 10 milliseconds unless you wait 30 milliseconds for the bounce to settle.",
-      "body_markdown": "Digital General-Purpose Input/Output (GPIO) pins translate software booleans into real voltages. On an ESP32 (`3.3 V` logic), writing `HIGH` drives the pin close to `3.3 V` and `LOW` drives it to `0 V`. When reading an input pin, CMOS logic does not switch cleanly at `1.65 V`: anything above roughly `0.75 * VDD` (`2.48 V`) reliably reads `HIGH`, and anything below `0.25 * VDD` (`0.83 V`) reliably reads `LOW`. The grey zone in between is undefined.\n\nNever leave an input pin disconnected (`floating`). An unconnected wire acts like a tiny antenna picking up 50 Hz mains hum and flips randomly between `0` and `1` whenever your hand comes near it. Fix this with a pull-up resistor (commonly `10 kOhm` external, or the ESP32 internal `INPUT_PULLUP` around `45 kOhm`) tied to `3.3 V`, with the pushbutton wired to `GND`. That makes the button active-LOW: unpressed reads `HIGH` (`1`), pressed reads `LOW` (`0`).\n\nTwo software habits separate hobby sketches from embedded firmware. First, replace blocking `delay()` calls with non-blocking elapsed-time checks: `(uint32_t)(now_ms - state_start_ms) >= duration_ms`. Using unsigned subtraction stays accurate even when the 32-bit millisecond counter wraps around after 49.7 days.\n\nSecond, debounce every mechanical switch. Spring metal contacts chatter open and closed for `5 ms` to `20 ms` on every press. Require the raw reading to remain steady for `30 ms` to `50 ms` before accepting a single state transition.",
+      "body_markdown": "Digital General-Purpose Input/Output (GPIO) pins translate software booleans into real voltages. On an ESP32 (`3.3 V` logic), writing `HIGH` drives the pin close to `3.3 V` and `LOW` drives it to `0 V`. When reading an input pin, CMOS logic does not switch cleanly at `1.65 V`: anything above roughly `0.75 * VDD` (`2.48 V`) reliably reads `HIGH`, and anything below `0.25 * VDD` (`0.83 V`) reliably reads `LOW`. The grey zone in between is undefined.\n\nNever leave an input pin disconnected (`floating`). An unconnected wire acts like a tiny antenna picking up 50 Hz mains hum and flips randomly between `0` and `1` whenever your hand comes near it. Fix this with a pull-up resistor (commonly `10 kOhm` external, or the ESP32 internal `INPUT_PULLUP` around `45 kOhm`) tied to `3.3 V`, with the pushbutton wired to `GND`. That makes the button active-LOW: unpressed reads `HIGH` (`1`), pressed reads `LOW` (`0`).\n\nTwo software habits separate hobby sketches from embedded firmware. First, replace blocking `delay()` calls with non-blocking elapsed-time checks: `(uint32_t)(now_ms - state_start_ms) >= duration_ms`. Using unsigned subtraction stays accurate even when the 32-bit millisecond counter wraps around after 49.7 days.\n\nSecond, debounce every mechanical switch. Spring metal contacts chatter open and closed on every press: many settle in a millisecond or two, but worn or cheap ones can take `5 ms` to `20 ms`. Require the raw reading to remain steady for `30 ms` to `50 ms` before accepting a single state transition.",
       "production_failure": "A smart-locker prototype configured its door-latch switch as a plain floating `INPUT` and ran `delay(3000)` between LED blinks. Whenever the building fluorescent lights switched on, floating noise triggered false door-open alerts, and short customer button presses vanished completely during the 3-second freeze.",
       "worked_example": "Design a Wokwi ESP32 pedestrian traffic light: `GREEN` holds `5000 ms`, `YELLOW` holds `1500 ms`, `RED` holds `4000 ms`. Wire the pedestrian button to `GPIO 4` with `INPUT_PULLUP` to `GND`. Every loop pass checks raw pin state; when it differs from the last stable state and stays changed for `>= 40 ms`, latch a `ped_request = true` flag. Even during `GREEN`, the loop stays responsive every millisecond and switches cleanly to `YELLOW` after a safe minimum green window.",
       "interview_angles": [
@@ -313,8 +318,6 @@
         "Explain why `(uint32_t)(now - last) >= interval` is preferred over `delay()` and survives 32-bit timer rollover.",
         "Describe mechanical switch bounce duration and walk through a 40 ms non-blocking debounce state machine."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "GPIO",
@@ -348,7 +351,10 @@
           "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html"
         }
       ],
-      "tradeoffs_note": "Internal pull-ups save one PCB component and work well for short board traces, while stronger external 4.7 kOhm to 10 kOhm pull-ups reject electrical noise better on long cables running past motors."
+      "tradeoffs_note": "Internal pull-ups save one PCB component and work well for short board traces, while stronger external 4.7 kOhm to 10 kOhm pull-ups reject electrical noise better on long cables running past motors.",
+      "sims": [
+        "rob_ch01_l06"
+      ]
     }
   ],
   "quizzes": [
@@ -638,14 +644,14 @@
       "correct_index": 0,
       "explanation": "Unsigned subtraction wraps cleanly around zero, so the elapsed time stays exact even when millis() rolls past 4,294,967,295 ms (~49.7 days).",
       "reteach_analogy": "On a 12-hour clock, elapsed time from 11 to 2 is still 3 hours using modular wrap-around subtraction.",
-      "trap_note": "Adding `last_ms + interval_ms` overflows right before rollover and can stall a state machine forever.",
+      "trap_note": "Adding `last_ms + interval_ms` overflows just before rollover, so the comparison fires early or can stall the state machine for up to 49.7 days.",
       "difficulty": 2
     },
     {
       "quiz_id": "q_rob_01_06_3",
       "chapter_slug": "rob_ch01_l06",
       "skill_id": "rob_01_06",
-      "question": "Roughly how long does mechanical pushbutton bounce typically last, and what is a sensible software debounce window?",
+      "question": "For a switch measured to chatter for up to 20 ms, which example bounce range and debounce window leave a margin?",
       "options": [
         "10 to 50 microseconds; 100 microsecond lockout window",
         "1 to 2 milliseconds; 5 millisecond blocking delay",
@@ -653,7 +659,7 @@
         "5 to 20 ms; 30 to 50 ms stability window"
       ],
       "correct_index": 3,
-      "explanation": "Springy metal contacts chatter for roughly 5 to 20 ms. Requiring a steady level for 30 to 50 ms rejects chatter while feeling instant to humans.",
+      "explanation": "Many switches settle in a millisecond or two, but bad ones chatter for 5 to 20 ms, so design for those. Requiring a steady level for 30 to 50 ms rejects chatter while feeling instant to humans.",
       "reteach_analogy": "Wait a blink after a ping-pong ball hits the table before counting it as landed.",
       "trap_note": "Do not block the CPU with `delay(40)` inside a multi-task loop; record a timestamp instead.",
       "difficulty": 1

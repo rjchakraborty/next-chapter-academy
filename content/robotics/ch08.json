@@ -19,14 +19,12 @@
       "analogy_body": "Imagine standing inside a dark room holding a spinning laser tape measure that taps every wall 360 degrees around you ten times per second. That is a 2D LiDAR. In your other pocket sits a sensitive spirit level and spinning top that feels every turn and tilt immediately. That is an IMU. Together they tell the robot where the walls are and how fast it rotated.",
       "body_markdown": "Autonomous navigation lives or dies on clean time-aligned sensor inputs:\n\n- **2D Spinning LiDAR**: shoots laser pulses around 360 degrees (`10 Hz` typical, `0.15 m` to `12 m` range) publishing `sensor_msgs/msg/LaserScan` (`angle_min`, `angle_increment`, `ranges[]`). Beware **blind spots**: shiny mirrors and clear glass doors transmit or bounce lasers elsewhere, returning `inf` or phantom walls behind the pane! Black matte foam absorbs light and shortens range.\n- **IMU (Accelerometer + Gyroscope)**: measures linear acceleration (`m/s^2`) and angular velocity (`rad/s`) at `100 Hz to 400 Hz`. Even sitting completely motionless on a desk, a cheap MEMS gyro outputs a tiny non-zero **bias** (e.g., `+0.015 rad/s`), which integrates to `51.6 degrees` of fake spin in just 60 seconds! Measure and subtract static bias during a 3-second stationary boot calibration.\n- **Timestamps & Clock Sync**: every message carries `header.stamp` (`sec`, `nanosec`). Never stamp delayed readings using `now()` at the Linux USB arrival time after a big buffer stall; stamp as close to hardware capture as possible. While spinning at `1.0 rad/s`, a tiny `50 ms` timestamp skew rotates the entire LiDAR wall map by `2.86 degrees`!\n- **Extrinsic Mounting Calibration**: measure exact `(x, y, z, yaw)` offsets from `base_link` to `lidar_link` and `imu_link` with vernier/ruler and validate live in RViz while rotating the robot on a taped line.",
       "production_failure": "A mapping rover left raw gyro bias uncalibrated and used Linux arrival timestamps over a congested USB hub. Rotating in place twice produced double-thick ghostly corridor walls rotated 12 degrees apart, making SLAM Toolbox fail loop closures.",
-      "worked_example": "Collect `300` stationary IMU samples over `3.0 s` (`100 Hz`). Suppose average `gyro_z` reads `+0.012 rad/s` with `stddev = 0.002 rad/s`. Without calibration, `60 s` of standing still drifts `0.012 * 60 = 0.72 rad` (`41.3 deg`). Subtracting `bias_z = +0.012 rad/s` drops stationary drift near zero. Next verify LiDAR extrinsic yaw by parking `1.50 m` parallel to a flat wall: the projected laser line in RViz must sit parallel to `base_link`'s Y axis within `1.0 degree`.",
+      "worked_example": "Collect `300` stationary IMU samples over `3.0 s` (`100 Hz`). Suppose average `gyro_z` reads `+0.012 rad/s` with `stddev = 0.002 rad/s`. Without calibration, `60 s` of standing still drifts `0.012 * 60 = 0.72 rad` (`41.3 deg`). Subtracting `bias_z = +0.012 rad/s` drops stationary drift near zero. Next verify LiDAR extrinsic yaw by parking square-on, facing a flat wall `1.50 m` ahead: the projected laser line in RViz must sit parallel to `base_link`'s Y axis within `1.0 degree`.",
       "interview_angles": [
         "Explain why MEMS gyroscope bias causes runaway yaw drift even when a robot sits completely motionless.",
         "Describe two real-world surfaces that confuse 2D LiDAR (glass doors, mirrors, matte black surfaces) and how to mitigate them.",
         "Calculate the angular wall-smear error caused by a 50 ms timestamp lag while turning at 1.0 rad/s."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "2D LiDAR",
@@ -61,7 +59,10 @@
           "url": "https://docs.nav2.org/"
         }
       ],
-      "tradeoffs_note": "Mounting a 2D LiDAR high clears floor clutter and chassis posts, yet it shoots right over low shoes, cables, or dock ramps. Mounting it low catches floor bumps yet gets blocked by battery packs and wheels unless carefully framed."
+      "tradeoffs_note": "Mounting a 2D LiDAR high clears floor clutter and chassis posts, yet it shoots right over low shoes, cables, or dock ramps. Mounting it low catches floor bumps yet gets blocked by battery packs and wheels unless carefully framed.",
+      "sims": [
+        "rob_ch08_l01"
+      ]
     },
     {
       "chapter_slug": "rob_ch08_l02",
@@ -79,15 +80,13 @@
       "analogy_title": "Trusting Both a Foggy Compass and a Slipping Odometer",
       "analogy_body": "Imagine walking blindfolded across a courtyard with two imperfect helpers: one counts your footsteps (great distance, drifts off angle when tiles are slippery) and the other reads a slightly noisy pocket compass (great turn angle, cannot measure distance). If the footsteps suddenly claim a huge jump while the compass barely budged, you blend both estimates weighted by how much you trust each helper. That weighted blend is a Kalman Filter.",
       "body_markdown": "Every sensor lies slightly, so state estimation tracks BOTH a **best guess** (mean `x`) and **how uncertain that guess is** (**covariance `P`**). Narrow covariance means high confidence; wide covariance means \"mostly guessing.\"\n\nAn **Extended Kalman Filter (EKF)** repeats a clean two-step rhythm every cycle:\n1. **Predict** (motion model): advance pose `(x, y, theta)` using forward speed and yaw rate. Uncertainty `P` always **grows** slightly during prediction (`P = F*P*F^T + Q`) because motion adds process noise `Q` (wheel slip, floor bumps).\n2. **Update** (measurement fusion): compare predicted measurement against a real sensor reading (innovation `y = z - h(x)`). Compute the **Kalman Gain** `K = P*H^T * (H*P*H^T + R)^-1`, where `R` is sensor measurement variance. If `R` is small (trusted sensor), `K` leans heavily toward the measurement; if `R` is huge (noisy sensor), `K` sticks close to prediction. Then **shrink** covariance (`P = (I - K*H)*P`).\n\nIn ROS 2, **`robot_localization`** (`ekf_node`) implements this fusion cleanly out of the box! You pass a 15-element boolean mask per sensor (`odom0_config`, `imu0_config`) choosing which variables to fuse. Classic best practice for wheeled rovers: fuse **linear velocity `vx`** (and optional `vyaw`) from `/odom` in differential/twist mode, and fuse **yaw rate `vyaw`** (plus relative orientation if drift-free) from `/imu/data`. Never fuse both raw wheel `x, y` AND wheel `vx` simultaneously or you double-count the same noisy source!",
-      "production_failure": "A developer left default huge covariance zeros (`0.0`) inside a custom `/odom` publisher. The EKF treated wheel odometry as infinitely certain (`R = 0`), ignored the IMU gyro completely during wheel slip on wet lobby marble, and drifted 28 degrees off heading.",
+      "production_failure": "A developer left the default all-zero covariances (`0.0`) inside a custom `/odom` publisher. The EKF treated wheel odometry as infinitely certain (`R = 0`), ignored the IMU gyro completely during wheel slip on wet lobby marble, and drifted 28 degrees off heading.",
       "worked_example": "Suppose predicted heading variance before update is `P = 0.04 rad^2` (`stddev = 0.20 rad`), prediction says `theta_pred = 1.00 rad`, and IMU gyro heading update reads `z = 1.12 rad` with variance `R = 0.01 rad^2` (`stddev = 0.10 rad`, twice as sharp!). Kalman gain `K = P / (P + R) = 0.04 / (0.04 + 0.01) = 0.80`. Fused heading becomes `1.00 + 0.80 * (1.12 - 1.00) = 1.096 rad` (pulled 80% toward the sharper IMU). Updated variance drops to `P_new = (1 - 0.80) * 0.04 = 0.008 rad^2` (`stddev = 0.089 rad`), sharper than either sensor alone!",
       "interview_angles": [
         "Explain intuition for the Kalman Gain `K = P / (P + R)` in the two extremes `R -> 0` and `R -> infinity`.",
         "Describe why setting sensor covariance matrices to all zeros breaks `robot_localization` EKF fusion.",
         "Explain why fusing velocity (`vx`) from odometry and angular velocity (`vyaw`) from IMU avoids double-counting drift."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r13_ekf_odom_imu",
       "jargon_terms": [
         "Covariance Matrix (P, Q, R)",
@@ -122,7 +121,10 @@
           "url": "https://docs.nav2.org/"
         }
       ],
-      "tradeoffs_note": "Setting measurement noise `R` very small gives instant responsiveness to sharp sensor signals yet passes every glitch directly into your pose. Setting `R` too large creates sluggish lag during fast turns. Always match `R` to actual bench-measured variance."
+      "tradeoffs_note": "Setting measurement noise `R` very small gives instant responsiveness to sharp sensor signals yet passes every glitch directly into your pose. Setting `R` too large creates sluggish lag during fast turns. Always match `R` to actual bench-measured variance.",
+      "sims": [
+        "rob_ch08_l02"
+      ]
     },
     {
       "chapter_slug": "rob_ch08_l03",
@@ -139,7 +141,7 @@
       "difficulty": 2,
       "analogy_title": "Sketching a Flat Floorplan on Graph Paper While Walking",
       "analogy_body": "Imagine walking through an unfamiliar flat carrying graph paper and a pencil. Every time your laser ruler hits a wall, you shade that square darker (`occupied`). Every empty square along the beam path gets erased lighter (`free`). Squares behind walls stay blank (`unknown`). When you walk back to the front door and recognize the shoe rack, you gently tug the crooked sketch straight so both ends line up cleanly. That tug is **loop closure**.",
-      "body_markdown": "To navigate autonomously indoors, your robot needs a map first. **Occupancy Grid Maps** slice the floor into tiny squares (typically `0.05 m` resolution, i.e., `5 cm` per cell). Instead of storing raw probabilities `p in [0, 1]` that underflow near `0` or `1`, SLAM updates each cell using **log-odds**: `l(m) = log(p / (1 - p))`.\n\nWhy log-odds? Because Bayes' update turns into **simple addition**! On each laser hit:\n- Cell containing the laser endpoint adds `l_occ` (e.g., `+0.85`).\n- Every ray-traced cell between sensor and endpoint adds `l_free` (e.g., `-0.40`).\n- Clamp `l(m)` between `[l_min, l_max]` (say `[-4.0, +4.0]`) so moving furniture (a chair pushed aside) can still clear out within seconds instead of sticking forever as a permanent brick wall!\n\nIn ROS 2, **`slam_toolbox`** builds clean 2D pose-graph maps reliably for small to medium offices and warehouses. Drive slowly (`<= 0.30 m/s`, gentle turns) so scans overlap generously, finish by closing a full loop back over your starting corridor so pose-graph optimization snaps odometry drift shut, and save the map (`ros2 run nav2_map_server map_saver_cli -f maps/office_v1`) producing `.pgm` image + `.yaml` metadata (`resolution: 0.05`, `origin`).",
+      "body_markdown": "To navigate autonomously indoors, your robot needs a map first. **Occupancy Grid Maps** slice the floor into tiny squares (typically `0.05 m` resolution, i.e., `5 cm` per cell). Instead of storing raw probabilities `p in [0, 1]` that underflow near `0` or `1`, SLAM updates each cell using **log-odds**: `l(m) = log(p / (1 - p))`.\n\nWhy log-odds? Because Bayes' update turns into **simple addition**! On each laser hit:\n- Cell containing the laser endpoint adds `l_occ` (e.g., `+0.85`).\n- Every ray-traced cell between sensor and endpoint adds `l_free` (e.g., `-0.40`).\n- Clamp `l(m)` between `[l_min, l_max]` (say `[-4.0, +4.0]`) so moving furniture (a chair pushed aside) can still clear out within seconds instead of sticking forever as a permanent brick wall! (`slam_toolbox` keeps per-cell hit and pass counts instead, which is the same idea.)\n\nIn ROS 2, **`slam_toolbox`** builds clean 2D pose-graph maps reliably for small to medium offices and warehouses. Drive slowly (`<= 0.30 m/s`, gentle turns) so scans overlap generously, finish by closing a full loop back over your starting corridor so pose-graph optimization snaps odometry drift shut, and save the map (`ros2 run nav2_map_server map_saver_cli -f maps/office_v1`) producing `.pgm` image + `.yaml` metadata (`resolution: 0.05`, `origin`).",
       "production_failure": "An engineer drove at 1.0 m/s down a long glossy hallway while mapping in `slam_toolbox` with zero loop closures and aggressive spinning turns. Because odometry stretched the hallway by 1.4 m, returning through the door painted two parallel hallway walls offset by a full metre.",
       "worked_example": "Take a single grid cell starting at unknown (`p = 0.50`, `l = 0.0`). With `l_occ = +0.85`, `l_free = -0.40`, clamped to `[-4.0, +4.0]`: after 3 consecutive laser hits, `l = +2.55`, converting back via `p = 1 / (1 + exp(-2.55)) = 0.928` (`92.8%` occupied). Later someone moves the chair and 5 rays pass through: `l = 2.55 - 5 * 0.40 = +0.55` (`p = 0.634`); 3 more empty rays drop it to `l = -0.65` (`p = 0.343`, now leaning free). For a `20 m x 20 m` floor at `0.05 m` resolution, the grid needs `400 * 400 = 160,000` bytes (~`156 KB`) as an `int8` array.",
       "interview_angles": [
@@ -147,8 +149,6 @@
         "Describe why clamping log-odds (`l_min`, `l_max`) is essential for handling moved chairs or dynamic doors.",
         "Walk through loop closure in pose-graph SLAM (`slam_toolbox`) and best driving habits when recording a new map."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Occupancy Grid",
@@ -183,7 +183,11 @@
           "url": "https://docs.nav2.org/"
         }
       ],
-      "tradeoffs_note": "Finer map resolution (`0.02 m` instead of `0.05 m`) draws crisp furniture corners yet multiplies memory and costmap planning CPU by `6.25x` (`2.5^2`)! `0.05 m` hits the sweet spot for most indoor wheeled rovers."
+      "tradeoffs_note": "Finer map resolution (`0.02 m` instead of `0.05 m`) draws crisp furniture corners yet multiplies memory and costmap planning CPU by `6.25x` (`2.5^2`)! `0.05 m` hits the sweet spot for most indoor wheeled rovers.",
+      "sims": [
+        "rob_ch08_l03",
+        "rob_slam_loop_closure"
+      ]
     },
     {
       "chapter_slug": "rob_ch08_l04",
@@ -200,16 +204,14 @@
       "difficulty": 3,
       "analogy_title": "City Map, Street Signs and Wet-Paint Hallway Margins",
       "analogy_body": "Think of driving across town with Google Maps. **AMCL** matches the buildings you pass against your city map to pin your blue dot. The **Costmap** paints thick yellow caution tape around wet-paint walls so your wide car mirrors never scrape corners. The **Global Planner** (A* / Smac) picks the shortest safe road across town, and the **Local Controller** (DWB / MPPI) steers smoothly around a dog stepping into the lane right now.",
-      "body_markdown": "Once you save a map, **`Nav2`** orchestrates autonomous point-to-point navigation using four distinct blocks coordinated by a **Behavior Tree** (`bt_navigator`):\n\n1. **AMCL Localization**: runs a particle filter throwing hundreds of candidate poses on your map. Laser hits reward particles matching real walls and cull bad guesses until the cloud clusters tightly on your real position, publishing the `map -> odom` correction.\n2. **Layered Costmaps (`global_costmap` & `local_costmap`)**: combine the static map layer, live obstacle layer (clearing/marking LiDAR hits), and **inflation layer**. Each occupied wall cell inflates outward by `robot_radius` (**inscribed lethal zone**, guaranteed collision) plus a decaying safety cushion (`inflation_radius`, encourages staying centered in hallways instead of wall-hugging!).\n3. **Global Planner (e.g., A*, NavFn, Smac)**: searches the global costmap for the minimum-cost collision-free path from start to goal. Notice A* with a valid heuristic (Euclidean/Manhattan never overestimating distance) finds the **optimal** shortest path while skipping useless dead-end detours.\n4. **Local Controller (e.g., DWB, MPPI, Regulated Pure Pursuit)**: converts the global path into smooth `(v, w)` commands at `10 Hz to 20 Hz`, obeying acceleration limits, footprint clearance, and dynamic obstacles inside the rolling local costmap.",
+      "body_markdown": "Once you save a map, **`Nav2`** orchestrates autonomous point-to-point navigation using four distinct blocks coordinated by a **Behavior Tree** (`bt_navigator`):\n\n1. **AMCL Localization**: runs a particle filter throwing hundreds of candidate poses on your map. Laser hits reward particles matching real walls and cull bad guesses until the cloud clusters tightly on your real position, publishing the `map -> odom` correction.\n2. **Layered Costmaps (`global_costmap` & `local_costmap`)**: combine the static map layer, live obstacle layer (clearing/marking LiDAR hits), and **inflation layer**. Each occupied wall cell inflates outward by `robot_radius` (**inscribed lethal zone**, guaranteed collision) plus a decaying safety cushion (`inflation_radius`, encourages staying centered in hallways instead of wall-hugging!).\n3. **Global Planner (e.g., A*, NavFn, Smac)**: searches the global costmap for the minimum-cost collision-free path from start to goal. Notice A* with a valid heuristic (Euclidean or octile distance, which never overestimates; Manhattan only if diagonal moves are not allowed) finds the **optimal** shortest path while skipping useless dead-end detours.\n4. **Local Controller (e.g., DWB, MPPI, Regulated Pure Pursuit)**: converts the global path into smooth `(v, w)` commands at `10 Hz to 20 Hz`, obeying acceleration limits, footprint clearance, and dynamic obstacles inside the rolling local costmap.",
       "production_failure": "A team set `robot_radius: 0.14 m` in Nav2 for a square rover whose diagonal corner extended `0.21 m` from centre, and set `inflation_radius: 0.18 m`. On straight lines it passed fine, yet when turning past doorways its rear corner clipped door frames repeatedly.",
-      "worked_example": "On a `0.05 m` occupancy grid (`40 x 40` cells, a `2.0 m x 2.0 m` slice), mark walls with `l > 0.5` (`occupied`). If your rover's true circumscribed radius (centre to farthest corner) is `0.18 m`, inflate every wall cell by `4` cells (`0.20 m`) as **lethal/inscribed**, plus a softer penalty ring out to `7` cells (`0.35 m`). Planning with **A*** adds step cost `1.0` (cardinal) or `1.414` (diagonal) plus inflation penalty, so the path naturally threads right down the middle of a `1.10 m` hallway while guaranteeing zero corner collisions.",
+      "worked_example": "On a `0.05 m` occupancy grid (`40 x 40` cells, a `2.0 m x 2.0 m` slice), mark walls with `l > 0.5` (`occupied`). If your rover's true circumscribed radius (centre to farthest corner) is `0.18 m`, inflate every wall cell by `4` cells (`0.20 m`) as **lethal/inscribed**, plus a softer penalty ring out to `7` cells (`0.35 m`). Planning with **A*** adds step cost `1.0` (cardinal) or `1.414` (diagonal) plus inflation penalty, which encourages clearance in a `1.10 m` hallway. Check the swept footprint, prevent diagonal corner cutting and include localization error. Grid inflation alone cannot guarantee collision-free execution.",
       "interview_angles": [
         "Explain the distinct jobs of AMCL, global costmap, global planner (A*/Smac), and local controller inside Nav2.",
         "Describe why costmap inflation separates `inscribed_radius` (hard lethal collision) from `inflation_radius` (soft centering cost).",
         "Explain what makes an A* heuristic admissible and what happens if you weight it aggressively above `1.0`."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": "r14_occupancy_astar",
       "jargon_terms": [
         "Nav2",
@@ -241,10 +243,13 @@
         },
         {
           "label": "Nav2 Costmap Config",
-          "url": "https://docs.nav2.org/configuration/packages/configuring-costmaps.html"
+          "url": "https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/costmap_2d/"
         }
       ],
-      "tradeoffs_note": "A large `inflation_radius` keeps robots pleasantly centred in wide corridors, yet can seal off tight doorways entirely if lethal cost exceeds planner tolerance. Balance footprint margin carefully against minimum doorway clearance."
+      "tradeoffs_note": "A large `inflation_radius` keeps robots pleasantly centred in wide corridors, yet can seal off tight doorways entirely if lethal cost exceeds planner tolerance. Balance footprint margin carefully against minimum doorway clearance.",
+      "sims": [
+        "rob_ch08_l04"
+      ]
     },
     {
       "chapter_slug": "rob_ch08_l05",
@@ -263,14 +268,12 @@
       "analogy_body": "Highway driving gets you to the petrol station lane, yet you never fly into the parking bay at 50 km/h. You slow to a crawl, mirror-check both edges, back out gently if someone walks across, and stop exactly on the painted yellow mark. Autonomous robots finish missions with the exact same two-gear mindset: fast cruise navigation plus calm recovery and precision docking.",
       "body_markdown": "Empty corridor demos look slick, yet real offices have moving chairs, delivery trolleys, and people standing in doorways. Three finishing behaviors separate a hobby demo from a reliable autonomous rover:\n\n1. **Dynamic Obstacles & Replanning**: keep the rolling `local_costmap` refreshing at `5 Hz to 10 Hz` with **raytrace clearing** enabled so once a person walks past, their phantom shadow vanishes immediately. Let the local controller pause/yield safely (`0.35 m` stop buffer) rather than lunging sideways into a narrow gap.\n2. **Escalating Recovery Behaviors (Nav2 BT)**: when the robot gets stuck or planning fails, escalate calmly: first **Wait** (`2 s`, maybe the human moves aside!), next **Clear transient costmap**, next slow **BackUp** (`0.20 m` at `0.10 m/s`), and finally **Spin** cautiously if clearance allows. Cap retries (e.g., max 2 cycles) before reporting `ABORTED` and requesting human help instead of looping angrily forever.\n3. **Precision Docking Approach**: standard AMCL accuracy (`+-3 cm to 5 cm`, `+-3 deg`) is too sloppy for metal charging contacts! Split docking into two phases: **Approach** (Nav2 drives to a pre-dock staging pose `0.60 m` directly in front of the bay), then **Final Dock** (slow `<= 0.08 m/s` visual/AprilTag or IR-guided alignment with obstacle checking narrowed to the front bay bumper and tight goal tolerances `+-1.0 cm, +-2 deg`).",
       "production_failure": "A cleaning robot's Nav2 recovery tree skipped Wait and jumped straight into an unrestricted 360-degree `Spin` when a visitor stepped in front of it. The rear bumper swung around into a glass planter pot while the visitor stood still watching.",
-      "worked_example": "Configure a two-phase charger dock (`bay_width = 0.45 m`, rover width `0.26 m`, leaving `9.5 cm` margin per side): Nav2 delivers the rover to staging pose `(x_dock - 0.60 m, y_dock, yaw_dock)` with tolerance `(0.10 m, 0.08 rad)`. Once staged, the docking state machine drops max speed to `0.07 m/s`, tracks the bay centre marker at `20 Hz`, monitors current-limit/contact switch, and cuts drive immediately on contact (`docked_voltage > 11.5 V` debounce for `0.5 s`). If alignment error exceeds `0.12 m` at `0.20 m` out, it backs straight out to `0.60 m` and retries once.",
+      "worked_example": "Configure a two-phase charger dock (`bay_width = 0.45 m`, rover width `0.26 m`, leaving `9.5 cm` margin per side): Nav2 delivers the rover to staging pose `(x_dock - 0.60 m, y_dock, yaw_dock)` with tolerance `(0.10 m, 0.08 rad)`. Once staged, the docking state machine drops max speed to `0.07 m/s`, tracks the bay centre marker at `20 Hz`, monitors current-limit/contact switch, and cuts drive immediately on contact (`docked_voltage > 11.5 V` debounce for `0.5 s`). If alignment error exceeds `0.05 m` at `0.20 m` out, it backs straight out to `0.60 m` and retries once.",
       "interview_angles": [
         "Explain why a Nav2 recovery sequence should usually start with Wait and Costmap Clear before attempting BackUp or Spin.",
         "Describe why dynamic obstacles leave ghost marks unless raytrace clearing is enabled in the local costmap.",
         "Explain the two-phase pre-dock staging plus slow final approach architecture and why AMCL alone often misses narrow dock pins."
       ],
-      "visual_kind": "a2ui",
-      "visual_config": {},
       "lab_id": null,
       "jargon_terms": [
         "Dynamic Obstacle",
@@ -298,14 +301,17 @@
       "tool_links": [
         {
           "label": "Nav2 Behavior Tree Navigator",
-          "url": "https://docs.nav2.org/configuration/packages/configuring-bt-navigator.html"
+          "url": "https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/configuring_bt_navigator/"
         },
         {
           "label": "Nav2 Official Documentation",
           "url": "https://docs.nav2.org/"
         }
       ],
-      "tradeoffs_note": "Shorter `Wait` recovery pauses keep delivery times snappy around brief passersby, yet trigger unnecessary detours and backups every time someone steps aside after 2 seconds. Tighter docking tolerances improve contact reliability yet increase retry counts on uneven floors."
+      "tradeoffs_note": "Shorter `Wait` recovery pauses keep delivery times snappy around brief passersby, yet trigger unnecessary detours and backups every time someone steps aside after 2 seconds. Tighter docking tolerances improve contact reliability yet increase retry counts on uneven floors.",
+      "sims": [
+        "rob_ch08_l05"
+      ]
     }
   ],
   "quizzes": [
@@ -423,7 +429,7 @@
         "It turns Bayesian updates into fast addition and avoids underflow near 0 or 1"
       ],
       "correct_index": 3,
-      "explanation": "Adding `+l_occ` or `-l_free` is numerically stable, fast, and trivially reversible when obstacles move away.",
+      "explanation": "Adding `l_occ` (positive) or `l_free` (negative) is numerically stable, fast, and trivially reversible when obstacles move away.",
       "reteach_analogy": "Keeping cricket run tally marks on paper (`+1` or `-1`) is way simpler than multiplying decimal fractions every ball.",
       "trap_note": "Convert back to `p` with the sigmoid function `1 / (1 + exp(-l))` only when exporting the map image.",
       "difficulty": 2
@@ -538,11 +544,11 @@
       "options": [
         "Nav2 controllers enforce a minimum speed floor preventing creeps below `0.25 m/s`",
         "A staging pose stops AMCL from sending updates over Wi-Fi inside the bay",
-        "AMCL map accuracy (`+-3 to 5 cm`) is too coarse for narrow charge pins, so a slow local phase aligns finely",
+        "Global localization error can exceed contact tolerance, so the final approach uses local feedback",
         "2D LiDAR drivers disable range reporting inside `1.0 m`, blinding final approach"
       ],
       "correct_index": 2,
-      "explanation": "Using Nav2 for global travel and a dedicated slow marker/IR/contact controller for the last 60 cm achieves centimetre-level repeatability.",
+      "explanation": "Measure final alignment error over repeated approaches using the actual marker, sensor and contact geometry.",
       "reteach_analogy": "You follow Google Maps to the parking lot entrance, then crawl slowly watching the painted yellow bay lines.",
       "trap_note": "Keep emergency-stop and watchdog protection active right through final slow docking.",
       "difficulty": 2

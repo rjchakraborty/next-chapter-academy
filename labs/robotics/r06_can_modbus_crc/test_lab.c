@@ -62,7 +62,9 @@ static void test_single_bit_flip_rejected_with_crc_error(void) {
 
     ModbusFrame rx = {0};
     ModbusStatus st = modbus_decode(wire, n, 0x05u, &rx);
-    bool ok = (n == 8u) && (st == MB_ERR_CRC);
+    /* CRC is checked before the address, so a corrupt frame is never called misaddressed. */
+    bool ok = (n == 8u) && (st == MB_ERR_CRC) &&
+              (modbus_decode(wire, n, 0x07u, &rx) == MB_ERR_CRC);
     report("single_bit_flip_rejected_with_crc_error", ok);
 }
 

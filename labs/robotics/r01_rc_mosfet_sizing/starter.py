@@ -19,6 +19,10 @@ def led_resistor_ohms(
     Rules:
     - Raise ValueError if v_supply <= 0, v_forward < 0, i_led_amps <= 0,
       r_series_min < 0, or v_supply <= v_forward.
+    - r_exact_ohms = (v_supply - v_forward) / i_led_amps.
+    - r_recommended_ohms = the larger of r_exact_ohms and r_series_min.
+    - resistor_power_w is the real loss in the recommended resistor:
+      (v_supply - v_forward)^2 / r_recommended_ohms.
     - Return dict with keys:
       'r_exact_ohms', 'r_recommended_ohms', 'resistor_power_w'.
     """
@@ -73,6 +77,8 @@ def mosfet_conduction_loss(
     Rules:
     - Raise ValueError if current_amps < 0, rds_on_ohms < 0,
       not (0.0 <= duty_cycle <= 1.0), or r_theta_ja_c_per_w < 0.
+    - v_ds_v = current_amps * rds_on_ohms (drop while the MOSFET is on).
+    - t_junction_c = t_ambient_c + p_loss_w * r_theta_ja_c_per_w.
     - Return dict with keys: 'p_loss_w', 'v_ds_v', 't_junction_c'.
     """
     raise NotImplementedError("TODO: implement mosfet_conduction_loss")

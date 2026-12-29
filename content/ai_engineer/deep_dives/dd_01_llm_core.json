@@ -6,8 +6,8 @@
       "category": "LLM Core",
       "tier": "flagship",
       "summary": "A tokenizer converts raw Unicode strings into integer token IDs (and back) using pre-tokenization regex rules, a fixed subword merge table, and a vocabulary lookup dictionary before the Transformer sees a single number.",
-      "how_it_works_md": "### 1. UTF-8 byte encoding\nYour prompt string is first encoded into raw UTF-8 bytes. ASCII characters like `a` take 1 byte (`0x61`), while non-Latin scripts such as Devanagari (`नमस्ते`) or emojis take 3 to 4 bytes per character, which already creates different byte budgets across languages.\n\n### 2. Pre-tokenization regex splitting\nBefore merging anything, a compiled regex (such as the `cl100k_base` or `o200k_base` pattern) slices text at word boundaries, leading spaces, punctuation, and small 1-to-3 digit groups. Leading spaces stay glued to the following word so `\" cat\"` and `\"cat\"` become distinct pieces, preventing merges from crossing punctuation or huge numbers.\n\n### 3. BPE merge rules and vocabulary ID lookup\nInside each pre-tokenized chunk, the tokenizer repeatedly applies ranked Byte-Pair Encoding (BPE) merges from its trained merge table until no more pairs qualify. Every surviving chunk is looked up in an `encoder` hash map (`piece -> integer ID`, e.g., `\"str\" -> 691`, `\"aw\" -> 893`, `\"berry\" -> 19772`) and fed to the model's embedding matrix.\n\n### 4. Reverse decoding and why counting letters fails\nBecause the Transformer receives `[691, 893, 19772]` instead of `['s','t','r','a','w','b','e','r','r','y']`, it cannot directly see individual letters inside a fused token. Billing, rate limits, and context windows all count these integer IDs rather than characters or English words.",
-      "worked_example_md": "```python\n# Illustrative tiktoken-style encoding behavior across 3 real inputs\nexamples = {\n    \"strawberry\": [\"str\", \"aw\", \"berry\"],        # 3 tokens (letters hidden inside pieces)\n    \"AUTH-1003\": [\"AUTH\", \"-\", \"100\", \"3\"],      # 4 tokens (digits split into <=3 digit chunks)\n    \"नमस्ते\": [\"न\", \"म\", \"स\", \"्\", \"त\", \"े\"], # ~6-12 byte/subword tokens depending on vocab\n}\n\n# Even though \"AUTH-1003\" is 9 chars and \"strawberry\" is 10 chars,\n# \"AUTH-1003\" costs 4 tokens while \"strawberry\" costs 3 tokens.\n```",
+      "how_it_works_md": "### 1. UTF-8 byte encoding\nYour prompt string is first encoded into raw UTF-8 bytes. ASCII characters like `a` take 1 byte (`0x61`), while non-Latin scripts such as Devanagari (`नमस्ते`) or emojis take 3 bytes (Devanagari) or 4 or more bytes (emoji) per character, which already creates different byte budgets across languages.\n\n### 2. Pre-tokenization regex splitting\nBefore merging anything, a compiled regex (such as the `cl100k_base` or `o200k_base` pattern) slices text at word boundaries, leading spaces, punctuation, and small 1-to-3 digit groups. Leading spaces stay glued to the following word so `\" cat\"` and `\"cat\"` become distinct pieces, preventing merges from crossing punctuation or huge numbers.\n\n### 3. BPE merge rules and vocabulary ID lookup\nInside each pre-tokenized chunk, the tokenizer repeatedly applies ranked Byte-Pair Encoding (BPE) merges from its trained merge table until no more pairs qualify. Every surviving chunk is looked up in an `encoder` hash map (`piece -> integer ID`, e.g., `\"str\" -> 496`, `\"aw\" -> 675`, `\"berry\" -> 15717` in `cl100k_base`) and fed to the model's embedding matrix.\n\n### 4. Reverse decoding and why counting letters fails\nBecause the Transformer receives `[496, 675, 15717]` instead of `['s','t','r','a','w','b','e','r','r','y']`, it cannot directly see individual letters inside a fused token. Billing, rate limits, and context windows all count these integer IDs rather than characters or English words.",
+      "worked_example_md": "```python\n# Real cl100k_base splits (tiktoken), other vocabularies cut differently\nexamples = {\n    \"strawberry\": [\"str\", \"aw\", \"berry\"],        # 3 tokens (letters hidden inside pieces)\n    \"AUTH-1003\": [\"AUTH\", \"-\", \"100\", \"3\"],      # 4 tokens (digits split into <=3 digit chunks)\n    \"नमस्ते\": 6,  # 18 UTF-8 bytes -> 6 tokens in cl100k_base, only 4 in the larger o200k_base\n}\n\n# Even though \"AUTH-1003\" is 9 chars and \"strawberry\" is 10 chars,\n# \"AUTH-1003\" costs 4 tokens while \"strawberry\" costs 3 tokens.\n```",
       "on_the_job": [
         "Always count tokens with the exact model family tokenizer (`tiktoken` or HuggingFace `AutoTokenizer`) before billing estimates or truncation; `chars / 4` breaks badly on code, JSON, SKUs, and Indian languages.",
         "Keep trailing whitespace out of prompts and few-shot examples because `\"hello \"` tokenizes differently from `\"hello\"` plus `\" world\"` and can hurt prefix matching.",
@@ -22,12 +22,12 @@
         },
         {
           "question": "Why did our Hindi and Marathi customer chat bills jump 3x compared to English prompts of similar length?",
-          "strong_answer": "Older tokenizers trained predominantly on English code and prose rarely merge Devanagari byte sequences into multi-character subwords, so each character splits into 2 to 4 UTF-8 byte tokens. Upgrading to a tokenizer with a larger multilingual vocabulary (like 128k-200k tokens) lowers token fertility significantly.",
+          "strong_answer": "Older tokenizers trained predominantly on English code and prose rarely merge Devanagari byte sequences into multi-character subwords, so each 3-byte character can cost 1 to 3 tokens. Upgrading to a tokenizer with a larger multilingual vocabulary (like 128k-200k tokens) lowers token fertility significantly.",
           "trap": "Assuming token count equals word count across all Unicode scripts."
         }
       ],
       "related_terms": ["Token", "BPE", "Context Window", "Prompt Caching"],
-      "visual_key": "tokenizer",
+      "sim": "tokenizer",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -37,7 +37,7 @@
       "tier": "flagship",
       "summary": "Byte-Pair Encoding is the iterative compression algorithm that builds a tokenizer's subword vocabulary by repeatedly merging the single most frequent adjacent byte or token pair.",
       "how_it_works_md": "### 1. Start with a 256-byte base alphabet\nModern byte-level BPE initializes its vocabulary with all 256 possible raw UTF-8 bytes (`0..255`). Starting at bytes instead of characters guarantees zero out-of-vocabulary (`<unk>`) failures on any emoji, symbol, or script.\n\n### 2. Count all adjacent pairs in the training corpus\nWithin pre-tokenized word chunks, the trainer scans the corpus and tallies every adjacent pair `(a, b)`. For instance, if `('t', 'h')` appears 4 million times and `('e', 'r')` appears 3.2 million times, `('t', 'h')` wins that round.\n\n### 3. Fuse the winning pair and record its merge rank\nEvery occurrence of `('t', 'h')` is replaced by a brand-new token ID `256` (`\"th\"`), and rule `(t, h) -> th` is appended to the ordered merge table with rank 0. Next round, `('th', 'e')` might win and become token `257` (`\"the\"`).\n\n### 4. Stop at target vocabulary size and build decode map\nTraining repeats until reaching a chosen vocabulary cap, typically `50,257` (GPT-2/3), `100,277` (`cl100k_base`), or `128,000-200,000` (`Llama 3`, `o200k_base`). At inference, encoding replays merges in exact rank order, and decoding simply looks up each ID in the reverse byte map and joins the bytes.",
-      "worked_example_md": "```python\n# Mini BPE training trace on corpus words: {\"low\": 5, \"lowest\": 2, \"newer\": 6}\n# Initial tokens: l o w (x5), l o w e s t (x2), n e w e r (x6)\n# Round 1: most frequent pair = ('e', 'r') -> 6 times -> merge to 'er'\n# Round 2: most frequent pair = ('l', 'o') -> 7 times -> merge to 'lo'\n# Round 3: most frequent pair = ('lo', 'w') -> 7 times -> merge to 'low'\n# Final subwords: ['low', 'low'+'est', 'n'+'e'+'w'+'er']\n```",
+      "worked_example_md": "```python\n# Mini BPE training trace on corpus words: {\"low\": 5, \"lowest\": 2, \"newer\": 6}\n# Initial tokens: l o w (x5), l o w e s t (x2), n e w e r (x6)\n# Round 1: most frequent pair = ('w', 'e') -> 2 + 6 = 8 times -> merge to 'we'\n# Round 2: most frequent pair = ('l', 'o') -> 5 + 2 = 7 times -> merge to 'lo'\n# Round 3: ('n', 'e'), ('e', 'we') and ('we', 'r') tie at 6 -> first seen wins -> 'ne'\n# Now: low = lo+w, lowest = lo+we+s+t, newer = ne+we+r\n```",
       "on_the_job": [
         "Balance vocabulary size against embedding memory: larger vocabularies (128k+) shorten sequences and cut inference latency, while making the input embedding and output LM-head matrices larger.",
         "Remember that BPE merge order matters: encoding must apply lower-rank merges before higher-rank merges rather than greedily matching the longest string.",
@@ -46,7 +46,7 @@
       "followups": [
         {
           "question": "Why does modern LLM BPE start from 256 bytes instead of Unicode characters?",
-          "strong_answer": "Unicode has over 140,000 characters, so character-level vocabularies either bloat massively or emit <unk> tokens on rare glyphs. Starting from 256 bytes ensures 100% lossless round-trip encoding of any valid UTF-8 input with zero <unk> drops.",
+          "strong_answer": "Unicode has over 150,000 characters, so character-level vocabularies either bloat massively or emit <unk> tokens on rare glyphs. Starting from 256 bytes ensures 100% lossless round-trip encoding of any valid UTF-8 input with zero <unk> drops.",
           "trap": "Saying BPE splits text by spaces or learns English grammar rules."
         },
         {
@@ -56,7 +56,7 @@
         }
       ],
       "related_terms": ["Tokenizer", "Token", "Logits", "Softmax"],
-      "visual_key": "bpe",
+      "sim": "bpe",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -65,7 +65,7 @@
       "category": "LLM Core",
       "tier": "flagship",
       "summary": "Self-attention lets every token dynamically score and gather context from every other allowed token in the sequence by projecting embeddings into Queries, Keys, and Values.",
-      "how_it_works_md": "### 1. Project each token into Q, K, and V\nEvery token vector `x_i` (dimension `d_model`) is multiplied by three learned weight matrices to produce a Query `q_i` (what I am looking for), a Key `k_i` (what I advertise), and a Value `v_i` (the content I contribute if matched), each of head dimension `d_k`.\n\n### 2. Score compatibility and scale by sqrt(d_k)\nAll Queries multiply against all Keys (`S = Q @ K^T`), creating an `n x n` matrix where entry `(i, j)` measures how relevant token `j` is to token `i`. Dividing by `sqrt(d_k)` keeps dot-product variance near 1 so large values do not push softmax into tiny vanishing gradients.\n\n### 3. Apply causal mask and softmax weights\nIn decoder-only LLMs, future positions (`j > i`) are masked to `-infinity` before softmax so token `i` cannot peek ahead. Softmax normalizes each row of `S` into positive attention weights summing to 1.0.\n\n### 4. Mix Values and run multi-head attention\nMultiplying those weights by `V` (`Attention = softmax(S / sqrt(d_k)) @ V`) builds a context-enriched vector per token. Multi-head attention runs 8 to 128 smaller heads in parallel so one head tracks pronouns while another tracks syntax, causing `O(n^2)` compute and attention-matrix size as prompt length `n` grows.",
+      "how_it_works_md": "### 1. Project each token into Q, K, and V\nEvery token vector `x_i` (dimension `d_model`) is multiplied by three learned weight matrices to produce a Query `q_i` (what I am looking for), a Key `k_i` (what I advertise), and a Value `v_i` (the content I contribute if matched), each of head dimension `d_k`.\n\n### 2. Score compatibility and scale by sqrt(d_k)\nAll Queries multiply against all Keys (`S = Q @ K^T`), creating an `n x n` matrix where entry `(i, j)` measures how relevant token `j` is to token `i`. Dividing by `sqrt(d_k)` keeps dot-product variance near 1 so large values do not push softmax into tiny vanishing gradients.\n\n### 3. Apply causal mask and softmax weights\nIn decoder-only LLMs, future positions (`j > i`) are masked to `-infinity` before softmax so token `i` cannot peek ahead. Softmax normalizes each row of `S` into positive attention weights summing to 1.0.\n\n### 4. Mix Values and run multi-head attention\nMultiplying those weights by `V` (`Attention = softmax(S / sqrt(d_k)) @ V`) builds a context-enriched vector per token. Multi-head attention runs 8 to 128 smaller heads in parallel so one head can track pronouns while another tracks syntax, causing `O(n^2)` compute and attention-matrix size as prompt length `n` grows.",
       "worked_example_md": "```python\nimport math\n# Prompt: \"The bank near the river flooded\" (n = 6 tokens, head dim d_k = 64)\n# Attention pairs for n=6  -> 6 * 6 = 36 score entries\n# Attention pairs for n=1000 -> 1,000,000 score entries\n# Attention pairs for n=10000 -> 100,000,000 score entries (100x work for 10x length)\nscale = 1.0 / math.sqrt(64)  # 0.125 keeps dot products well-behaved before softmax\n```",
       "on_the_job": [
         "Expect prefill latency and compute cost to climb non-linearly once prompts exceed tens of thousands of tokens because `Q @ K^T` scales quadratically (`O(n^2)`).",
@@ -85,7 +85,7 @@
         }
       ],
       "related_terms": ["Transformer", "FlashAttention", "KV Cache", "Context Window", "Lost in the Middle"],
-      "visual_key": "self_attention",
+      "sim": "self_attention",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -93,8 +93,8 @@
       "term": "FlashAttention",
       "category": "LLM Core",
       "tier": "flagship",
-      "summary": "FlashAttention computes mathematically exact self-attention in GPU-memory-aware tiles inside fast on-chip SRAM, eliminating quadratic HBM memory reads and writes.",
-      "how_it_works_md": "### 1. Understand the GPU memory bottleneck\nA modern GPU has gigabytes of main HBM VRAM (e.g., 80 GB on A100/H100 at ~2-3 TB/s) and only ~20 MB of tiny on-chip SRAM right beside compute cores running ~10x faster (~19 TB/s). Standard attention computes the giant `n x n` score matrix `S`, writes it out to slow HBM, reads it back for softmax, writes probabilities `P` to HBM, and reads `P` again to multiply `V`.\n\n### 2. Tile Q, K, and V into SRAM-sized blocks\nFlashAttention cuts `Q`, `K`, and `V` into small row and column blocks (e.g., `128 x 64` tiles) that fit comfortably inside fast on-chip SRAM. It loads one tile pair at a time and performs all attention math in one fused CUDA kernel without materializing the `n x n` matrix in HBM.\n\n### 3. Use online softmax across blocks\nSoftmax normally needs the global row maximum and global sum across all columns before normalizing. FlashAttention tracks a running row maximum `m` and running sum `l` tile by tile, rescaling earlier partial outputs with `exp(m_old - m_new)` whenever a newer block reveals a larger score.\n\n### 4. Exact math with linear memory traffic\nBecause intermediate `S` and `P` tiles never touch HBM, HBM memory usage drops from `O(n^2)` to `O(n)`, giving 2x to 4x real wall-clock speedups and enabling 128k+ context windows with zero approximation error.",
+      "summary": "FlashAttention computes mathematically exact self-attention in GPU-memory-aware tiles inside fast on-chip SRAM, so the `n x n` score matrix is never stored in slow HBM and far fewer bytes cross the memory bus.",
+      "how_it_works_md": "### 1. Understand the GPU memory bottleneck\nA modern GPU has gigabytes of main HBM VRAM (e.g., 80 GB on A100/H100 at ~2-3 TB/s) and only ~20 MB of tiny on-chip SRAM right beside compute cores running ~10x faster (~19 TB/s). Standard attention computes the giant `n x n` score matrix `S`, writes it out to slow HBM, reads it back for softmax, writes probabilities `P` to HBM, and reads `P` again to multiply `V`.\n\n### 2. Tile Q, K, and V into SRAM-sized blocks\nFlashAttention cuts `Q`, `K`, and `V` into small row and column blocks (e.g., `128 x 64` tiles) that fit comfortably inside fast on-chip SRAM. It loads one tile pair at a time and performs all attention math in one fused CUDA kernel without materializing the `n x n` matrix in HBM.\n\n### 3. Use online softmax across blocks\nSoftmax normally needs the global row maximum and global sum across all columns before normalizing. FlashAttention tracks a running row maximum `m` and running sum `l` tile by tile, rescaling earlier partial outputs with `exp(m_old - m_new)` whenever a newer block reveals a larger score.\n\n### 4. Exact math with linear memory footprint\nBecause intermediate `S` and `P` tiles never touch HBM, extra HBM memory drops from `O(n^2)` to `O(n)`. HBM traffic is still quadratic in `n`, but shrinks from `Nd + N^2` to about `N^2 d^2 / M` for an SRAM of size `M`, giving 2x to 4x real wall-clock speedups and enabling 128k+ context windows with zero approximation error.",
       "worked_example_md": "```python\n# Memory footprint comparison for batch=1, heads=32, seq_len=32,768 (FP16 = 2 bytes)\nseq = 32768\nheads = 32\nstandard_attn_matrix_gb = (heads * seq * seq * 2) / (1024**3)\n# standard_attn_matrix_gb = 64.0 GB just for one attention score matrix!\n\n# FlashAttention keeps only small SRAM tiles + O(seq) output & logsumexp stats:\nflash_hbm_extra_mb = (heads * seq * 4) / (1024**2)\n# flash_hbm_extra_mb = 4.0 MB (over 16,000x smaller HBM footprint for the intermediate state)\n```",
       "on_the_job": [
         "Verify `flash_attn` (or PyTorch SDPA `torch.nn.functional.scaled_dot_product_attention`) is actually active in vLLM/PyTorch logs rather than silently falling back to math attention on unsupported head dims or masks.",
@@ -114,7 +114,7 @@
         }
       ],
       "related_terms": ["Self-Attention", "KV Cache", "PagedAttention", "Context Window"],
-      "visual_key": "flashattention",
+      "sim": "flashattention",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -123,8 +123,8 @@
       "category": "LLM Core",
       "tier": "flagship",
       "summary": "Softmax turns a vector of raw, unbounded model logits into a valid probability distribution of positive values summing to 1.0, scaled by temperature.",
-      "how_it_works_md": "### 1. Start with raw logits and temperature scaling\nAfter the Transformer's final linear head scores every token in the vocabulary (e.g., 128,256 scores ranging from `-20` to `+25`), each logit `z_i` is divided by temperature `T`: `z_i / T`.\n\n### 2. Subtract the max logit for numerical stability\nBefore exponentiating, every implementation subtracts `m = max(z / T)`. Without this shift, a logit like `100` overflows float16 (`exp(100)` becomes `inf`), producing `inf / inf = NaN` and crashing inference. Subtracting `m` keeps the largest exponent at `exp(0) = 1.0` while leaving every final ratio mathematically identical.\n\n### 3. Exponentiate to force positive weights\nComputing `exp((z_i - m) / T)` turns negative or positive logits into strictly positive numbers and amplifies gaps between top candidates and weak candidates.\n\n### 4. Normalize by the sum\nDividing each exponentiated score by `sum_j exp((z_j - m) / T)` guarantees every probability lies in `(0, 1]` and sums to `1.0`. Lower `T` concentrates mass on the top token; higher `T` spreads mass across runner-up tokens.",
-      "worked_example_md": "```python\nimport math\n\nlogits = [4.0, 2.5, 1.0]\n\ndef softmax(z, temp=1.0):\n    scaled = [v / temp for v in z]\n    m = max(scaled)  # numerical stability shift\n    exps = [math.exp(v - m) for v in scaled]\n    total = sum(exps)\n    return [round(e / total, 4) for e in exps]\n\n# softmax(logits, temp=0.5) -> [0.9503, 0.0473, 0.0024]  (sharp)\n# softmax(logits, temp=1.0) -> [0.7858, 0.1753, 0.0391]  (balanced)\n# softmax(logits, temp=2.0) -> [0.5880, 0.2777, 0.1312]  (flat/risky)\n```",
+      "how_it_works_md": "### 1. Start with raw logits and temperature scaling\nAfter the Transformer's final linear head scores every token in the vocabulary (e.g., 128,256 scores ranging from `-20` to `+25`), each logit `z_i` is divided by temperature `T`: `z_i / T`.\n\n### 2. Subtract the max logit for numerical stability\nBefore exponentiating, every implementation subtracts `m = max(z / T)`. Without this shift, a logit like `100` overflows float16 and float32 (`exp(100)` becomes `inf`), producing `inf / inf = NaN` and crashing inference. Subtracting `m` keeps the largest exponent at `exp(0) = 1.0` while leaving every final ratio mathematically identical.\n\n### 3. Exponentiate to force positive weights\nComputing `exp(z_i / T - m)` turns negative or positive logits into strictly positive numbers and amplifies gaps between top candidates and weak candidates.\n\n### 4. Normalize by the sum\nDividing each exponentiated score by `sum_j exp(z_j / T - m)` guarantees every probability lies in `(0, 1]` and sums to `1.0`. Lower `T` concentrates mass on the top token; higher `T` spreads mass across runner-up tokens.",
+      "worked_example_md": "```python\nimport math\n\nlogits = [4.0, 2.5, 1.0]\n\ndef softmax(z, temp=1.0):\n    scaled = [v / temp for v in z]\n    m = max(scaled)  # numerical stability shift\n    exps = [math.exp(v - m) for v in scaled]\n    total = sum(exps)\n    return [round(e / total, 4) for e in exps]\n\n# softmax(logits, temp=0.5) -> [0.9503, 0.0473, 0.0024]  (sharp)\n# softmax(logits, temp=1.0) -> [0.7856, 0.1753, 0.0391]  (balanced)\n# softmax(logits, temp=2.0) -> [0.5898, 0.2786, 0.1316]  (flat/risky)\n```",
       "on_the_job": [
         "Use softmax probabilities (`math.exp(logprob)`) to build confidence thresholds for automated routing or abstention on classification labels.",
         "Always check `logsumexp` or `max-subtraction` in custom PyTorch loss/decoding code so mixed-precision float16 tensors never produce silent `NaN`s.",
@@ -143,7 +143,7 @@
         }
       ],
       "related_terms": ["Logits", "Temperature", "Top-P Sampling", "Logprobs"],
-      "visual_key": "softmax",
+      "sim": "softmax",
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -172,7 +172,7 @@
         }
       ],
       "related_terms": ["Prefill Phase", "Decode Phase", "PagedAttention", "Prompt Caching", "Prefix Caching"],
-      "visual_key": "kv_cache",
+      "sim": "kv_cache",
       "chapter_slug": "ch03_kv_cache_quantization"
     },
     {
@@ -184,8 +184,8 @@
       "how_it_works_md": "### 1. The contiguous pre-allocation problem\nTraditional inference servers pre-allocate one contiguous VRAM slice up to `max_seq_len` (say 8,192 tokens) for every incoming request because output length is unknown upfront. If a user prompt is 300 tokens and generates 120 tokens, over 94% of that reserved VRAM sits idle, starving batch concurrency.\n\n### 2. Fixed-size physical KV blocks (pages)\nInspired by OS virtual memory paging, vLLM's PagedAttention divides GPU KV memory into small fixed-size physical blocks (for example, 16 tokens per block). Physical blocks do not need to sit next to each other in VRAM.\n\n### 3. Logical-to-physical Block Table mapping\nEach request holds a lightweight Block Table mapping logical token chunks (`Block 0 -> tokens 0..15`, `Block 1 -> tokens 16..31`) to arbitrary free physical block IDs (`Physical #7`, `Physical #42`). New blocks are allocated lazily only when the active block fills up, keeping internal waste under one block (<4%).\n\n### 4. Prefix sharing and Copy-on-Write\nBecause physical blocks are referenced by pointers, 50 concurrent requests sharing the same 2,000-token system prompt can point their initial Block Table entries to the exact same physical KV blocks in VRAM, branching via Copy-on-Write only at the first divergent token.",
       "worked_example_md": "```python\n# Contiguous allocator vs PagedAttention (block_size=16 tokens, 128 KB/token)\nmax_len = 8192\nactual_len = 420  # 300 prompt + 120 output tokens\n\ncontiguous_reserved_mb = (max_len * 128) / 1024        # 1024.0 MB reserved\npaged_blocks_needed = (actual_len + 15) // 16          # 27 blocks (432 token slots)\npaged_used_mb = (paged_blocks_needed * 16 * 128) / 1024 # 54.0 MB used (~19x less VRAM!)\n```",
       "on_the_job": [
-        "Use vLLM or SGLang (`--enable-prefix-caching`) when self-hosting open models to achieve high concurrency without OOM errors.",
-        "Tune `--gpu-memory-utilization` (typically `0.88-0.92`) carefully so PagedAttention's pre-allocated block pool leaves headroom for CUDA graphs and image/vision buffers.",
+        "Use vLLM or SGLang when self-hosting open models to achieve high concurrency without OOM errors, and confirm prefix caching is on (recent vLLM versions enable it by default).",
+        "Tune `--gpu-memory-utilization` (often around `0.9`) carefully so PagedAttention's pre-allocated block pool leaves headroom for CUDA graphs and image/vision buffers.",
         "Monitor KV cache usage percentage in Prometheus (`/metrics`); once block utilization hits 100%, requests get preempted/requeued and p99 TTFT spikes immediately."
       ],
       "followups": [
@@ -196,12 +196,12 @@
         },
         {
           "question": "What happens in vLLM if incoming traffic fills 100% of KV physical blocks mid-generation?",
-          "strong_answer": "vLLM preempts lower-priority/newer requests by either swapping their KV blocks to CPU RAM or discarding and recomputing them later, which shows up as sudden latency spikes in metrics.",
+          "strong_answer": "vLLM preempts lower-priority/newer requests: it frees their KV blocks and recomputes them later (the default today; older versions could also swap blocks to CPU RAM), which shows up as sudden latency spikes in metrics.",
           "trap": "Assuming PagedAttention magically creates extra GPU memory beyond physical VRAM."
         }
       ],
       "related_terms": ["KV Cache", "Decode Phase", "Prefix Caching", "OOMKilled"],
-      "visual_key": "pagedattention",
+      "sim": "pagedattention",
       "chapter_slug": "ch03_kv_cache_quantization"
     },
     {
@@ -211,7 +211,7 @@
       "tier": "flagship",
       "summary": "Quantization maps high-precision floating-point model weights or KV caches (FP16/BF16) into compact low-bit integers or FP8 values to slash VRAM usage and accelerate memory-bound token decode.",
       "how_it_works_md": "### 1. Memory size and bandwidth bottleneck\nA 70B-parameter model in FP16 (2 bytes/weight) requires ~140 GB VRAM just for weights, and every single generated decode token must stream all 140 GB from HBM VRAM into GPU compute cores. Cutting each weight from 16 bits to 4 bits shrinks the read per token by 4x.\n\n### 2. Affine scale and zero-point mapping\nQuantization maps a floating-point range `[w_min, w_max]` onto integer steps (such as `0..15` for unsigned INT4) using a `scale` factor and `zero_point`: `q = clamp(round(w / scale) + zero_point)`. Dequantization recovers an approximate float via `w_hat = (q - zero_point) * scale`.\n\n### 3. Group-wise scaling preserves outliers\nInstead of sharing one scale across an entire massive matrix, modern formats quantize in small blocks (e.g., `group_size=128` weights sharing one FP16 scale). This limits damage when a single large outlier weight stretches the range.\n\n### 4. Weight-only (AWQ/GPTQ) vs W8A8 (FP8)\nWeight-only methods like AWQ (which keeps ~1% critical channels scaled accurately using calibration activations) and GPTQ (which compensates rounding error across adjacent weights) keep activations in FP16 and are ideal for fast single-batch/low-batch decode. FP8 (`W8A8`) uses Hopper/Ada FP8 tensor cores to speed up both compute-heavy prefill and high-concurrency decode.",
-      "worked_example_md": "```python\n# 70B parameter model weight memory across precisions (+ ~10% overhead for scales/buffers)\nparams = 70e9\nfp16_gb = (params * 2.0) / 1e9   # 140 GB -> needs 2x 80GB A100/H100\nint8_gb = (params * 1.0) / 1e9   #  70 GB -> barely fits 1x 80GB GPU (little KV headroom)\nint4_gb = (params * 0.5) / 1e9   #  35 GB -> fits 1x 48GB L40S or 80GB A100 with huge KV room!\n```",
+      "worked_example_md": "```python\n# 70B parameter model weight memory across precisions (weights only; scales and KV cache are extra)\nparams = 70e9\nfp16_gb = (params * 2.0) / 1e9   # 140 GB -> needs 2x 80GB A100/H100\nint8_gb = (params * 1.0) / 1e9   #  70 GB -> barely fits 1x 80GB GPU (little KV headroom)\nint4_gb = (params * 0.5) / 1e9   #  35 GB -> fits 1x 48GB L40S or 80GB A100 with huge KV room!\n```",
       "on_the_job": [
         "Prefer FP8 or BF16 on H100s for high-concurrency enterprise APIs, and AWQ/GPTQ INT4 on smaller GPUs or single-node deployments where VRAM or decode speed is tight.",
         "Always run your domain eval suite (especially strict JSON schemas, tool calling, and coding benchmarks) after quantizing; aggressive 4-bit quantization hits reasoning and rare-syntax accuracy harder on small 7B-8B models than on 70B models.",
@@ -230,7 +230,7 @@
         }
       ],
       "related_terms": ["KV Cache", "Decode Phase", "Prefill Phase", "OOMKilled"],
-      "visual_key": "quantization",
+      "sim": "quantization",
       "chapter_slug": "ch03_kv_cache_quantization"
     },
     {
@@ -259,7 +259,7 @@
         }
       ],
       "related_terms": ["RAG", "LoRA", "Pre-Filtering", "Groundedness", "Golden Dataset"],
-      "visual_key": "fine_tuning_vs_rag",
+      "sim": "fine_tuning_vs_rag",
       "chapter_slug": "ch04_chunking_ingestion"
     },
     {
@@ -268,7 +268,7 @@
       "category": "LLM Core",
       "tier": "structured",
       "summary": "A token is the atomic subword integer unit (a word, part of a word, number group, or punctuation mark) that a language model reads, attends to, bills for, and emits one step at a time.",
-      "how_it_works_md": "### 1. Not characters, not whole words\nCommon English words like `\"apple\"` or `\" function\"` occupy 1 token, while rare or compound words (`\"unbelievable\"`, `\"microtransactions\"`) split into 2 to 4 subword tokens.\n\n### 2. Integer IDs index the embedding table\nEach token corresponds to a row index in the model's vocabulary embedding table (`vocab_size x d_model`). On step zero, token IDs are converted straight into dense vectors via row lookup.\n\n### 3. Tokens drive cost, speed, and limits\nBoth input tokens (`Prefill`) and output tokens (`Decode`) count toward the context window, though output tokens typically cost 3x to 5x more per million because sequential decode is memory-bandwidth bound.",
+      "how_it_works_md": "### 1. Not characters, not whole words\nCommon English words like `\"apple\"` or `\" function\"` occupy 1 token, while rare or compound words (`\"unbelievable\"`, `\"microtransactions\"`) split into 2 to 4 subword tokens.\n\n### 2. Integer IDs index the embedding table\nEach token corresponds to a row index in the model's vocabulary embedding table (`vocab_size x d_model`). On step zero, token IDs are converted straight into dense vectors via row lookup.\n\n### 3. Tokens drive cost, speed, and limits\nBoth input tokens (`Prefill`) and output tokens (`Decode`) count toward the context window, though output tokens typically cost 3x to 8x more per million because sequential decode is memory-bandwidth bound.",
       "worked_example_md": "```text\n\"Tokenization costs money!\"  ->  [\"Token\", \"ization\", \" costs\", \" money\", \"!\"]  (5 tokens)\nRule of thumb in English prose: 1 token ~ 4 characters ~ 0.75 words.\nRule of thumb in JSON / code / non-English: measure directly with tiktoken!\n```",
       "on_the_job": [
         "Log `prompt_tokens`, `completion_tokens`, and `cached_tokens` on every production LLM span so cost anomalies can be traced to exact prompts.",
@@ -287,7 +287,7 @@
         }
       ],
       "related_terms": ["Tokenizer", "BPE", "Context Window", "Prefill Phase", "Decode Phase"],
-      "visual_key": null,
+      "sim": "tokenizer",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -315,7 +315,6 @@
         }
       ],
       "related_terms": ["Self-Attention", "RoPE", "KV Cache", "Token"],
-      "visual_key": null,
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -343,7 +342,7 @@
         }
       ],
       "related_terms": ["Token", "Lost in the Middle", "KV Cache", "Context Compaction", "RAG"],
-      "visual_key": null,
+      "sim": "context_cost",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -352,7 +351,7 @@
       "category": "LLM Core",
       "tier": "structured",
       "summary": "Lost in the Middle is the well-documented U-shaped recall curve where LLMs retrieve facts accurately from the beginning and end of a long prompt while frequently missing facts buried in the middle.",
-      "how_it_works_md": "### 1. Primacy and recency attention bias\nDue to causal attention masking, positional decay (RoPE), and training distribution patterns, tokens at the very start (system instructions) and very end (right next to the user query) receive stronger effective attention weights.\n\n### 2. The middle valley\nWhen 20 to 40 retrieved documents sit in one prompt, accuracy on answers located in documents #10 through #15 can drop by 15 to 30+ percentage points compared to placing the exact same paragraph #1 or last.\n\n### 3. Practical fixes in RAG pipelines\nKeep `top_k` small after cross-encoder reranking (e.g., top 5 chunks instead of top 30), and order the highest-ranked chunks at the edges (best #1 first, #2 last, weakest in the middle) or restate critical formatting rules at the very end.",
+      "how_it_works_md": "### 1. Primacy and recency attention bias\nThe likely causes are causal masking, position encoding, and training data patterns. In practice, tokens at the very start (system instructions) and very end (right next to the user query) tend to be used more reliably.\n\n### 2. The middle valley\nIn the 2023 study by Liu et al., GPT-3.5-Turbo with 20 documents scored 75.8% when the answer was in document #1, 53.8% at document #10, and 63.2% at document #20. Newer models are flatter, so test your own model and prompt.\n\n### 3. Practical fixes in RAG pipelines\nKeep `top_k` small after cross-encoder reranking (e.g., top 5 chunks instead of top 30), and order the highest-ranked chunks at the edges (best #1 first, #2 last, weakest in the middle) or restate critical formatting rules at the very end.",
       "worked_example_md": "```python\n# 'LongContextReorder' pattern: place top-ranked hits at edges, lower hits in middle\nranked = [\"doc1_best\", \"doc2\", \"doc3\", \"doc4\", \"doc5_weakest\"]\nreordered = [\"doc1_best\", \"doc3\", \"doc5_weakest\", \"doc4\", \"doc2\"]\n# Best evidence sits at position 0 and position -1, avoiding the middle valley.\n```",
       "on_the_job": [
         "Run a needle-in-a-haystack or position-permutation eval on your RAG prompt; if accuracy drops when a golden chunk sits at rank 8, trim `top_k` and add a reranker.",
@@ -371,7 +370,7 @@
         }
       ],
       "related_terms": ["Context Window", "Self-Attention", "Cross-Encoder Reranker", "Recall@K"],
-      "visual_key": null,
+      "sim": "context_cost",
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -380,7 +379,7 @@
       "category": "LLM Core",
       "tier": "structured",
       "summary": "Rotary Position Embedding encodes token order by rotating Query and Key vectors in 2D pairs by position-dependent angles so attention dot products naturally depend only on relative token distance.",
-      "how_it_works_md": "### 1. Why Transformers need position encoding\nPure self-attention is permutation-equivariant: without position signals, `\"dog bites man\"` and `\"man bites dog\"` look identical.\n\n### 2. Rotating Q and K pairs like clock hands\nInstead of adding a fixed positional vector once at layer 0, RoPE splits each Query and Key vector inside every attention layer into 2D pairs and rotates pair `k` by angle `m * theta_k` (where `m` is token index `0, 1, 2...` and `theta_k` decreases geometrically across dimensions from high-frequency local clocks to slow long-range clocks).\n\n### 3. Relative distance falls out of dot products\nBecause rotating `q` by `m*theta` and `k` by `n*theta` before taking `q . k` equals rotating by `(m - n)*theta`, the attention score depends purely on relative separation `(m - n)`, making length generalization (`YaRN`, `NTK-aware scaling`) clean.",
+      "how_it_works_md": "### 1. Why Transformers need position encoding\nPure self-attention is permutation-equivariant: without position signals, `\"dog bites man\"` and `\"man bites dog\"` look identical.\n\n### 2. Rotating Q and K pairs like clock hands\nInstead of adding a fixed positional vector once at layer 0, RoPE splits each Query and Key vector inside every attention layer into 2D pairs and rotates pair `k` by angle `m * theta_k` (where `m` is token index `0, 1, 2...` and `theta_k` decreases geometrically across dimensions from high-frequency local clocks to slow long-range clocks).\n\n### 3. Relative distance falls out of dot products\nBecause rotating `q` by `m*theta` and `k` by `n*theta` before taking `q . k` equals rotating by `(m - n)*theta`, the attention score depends purely on relative separation `(m - n)`, which is what context-extension methods like `YaRN` and `NTK-aware scaling` build on.",
       "worked_example_md": "```python\nimport math\n# RoPE 2D rotation on one pair (x0, x1) at position m with base frequency theta\ndef rotate_pair(x0, x1, m, theta=0.01):\n    ang = m * theta\n    return (x0 * math.cos(ang) - x1 * math.sin(ang),\n            x0 * math.sin(ang) + x1 * math.cos(ang))\n# Dot product between pos m=10 and pos n=7 depends strictly on (10 - 7) = 3!\n```",
       "on_the_job": [
         "Apply RoPE BEFORE storing `K` in the KV cache (or keep positional indices exact) so cached Prefix blocks stay aligned; mismatching RoPE base frequencies (`rope_theta`) across serving configs causes instant gibberish.",
@@ -394,12 +393,11 @@
         },
         {
           "question": "What happens if you feed a 32k prompt into a model trained strictly with 4k RoPE without scaling?",
-          "strong_answer": "Positions beyond 4k produce unseen rotation angles on high-frequency pairs, causing attention scores to scramble and perplexity to explode into repetition or nonsense.",
+          "strong_answer": "Positions beyond 4k produce rotation angles the slow, low-frequency pairs never reached in training (fast pairs have already gone round many times), causing attention scores to scramble and perplexity to explode into repetition or nonsense.",
           "trap": "Thinking context length is just a software config flag you can raise freely."
         }
       ],
       "related_terms": ["Transformer", "Self-Attention", "Context Window", "KV Cache"],
-      "visual_key": null,
       "chapter_slug": "ch01_transformers_attention"
     },
     {
@@ -411,13 +409,13 @@
       "how_it_works_md": "### 1. Final hidden state to vocabulary scores\nOn each decode step, the final Transformer layer outputs one hidden vector `h` of size `d_model` (e.g., `4096`). Multiplying `h` by the LM-head matrix (`4096 x vocab_size`) yields one raw score per vocabulary token.\n\n### 2. Why logits come before probabilities\nRaw logits can range freely from negative infinity to positive infinity (`-18.4` to `+24.7`) and do not sum to 1. Keeping them in logit space lets decoding stacks manipulate scores cleanly via linear math before normalization.\n\n### 3. Where control knobs operate\nTemperature divides logits, `logit_bias` adds boosts or bans specific token IDs, and Constrained Decoding (JSON schema / CFG) sets illegal next-token logits to `-inf` so softmax gives them `0.0` probability.",
       "worked_example_md": "```python\n# Vocabulary = [\"Yes\", \"No\", \"Maybe\", \"banana\"]\nraw_logits = [5.2, 3.8, 0.4, -4.1]\n# Structured JSON grammar masks out non-enum tokens -> set \"Maybe\" & \"banana\" to -inf:\nmasked_logits = [5.2, 3.8, float(\"-inf\"), float(\"-inf\")]\n# After softmax: [\"Yes\": 0.802, \"No\": 0.198, \"Maybe\": 0.0, \"banana\": 0.0]\n```",
       "on_the_job": [
-        "Use `logit_bias` or structured schema constraints instead of begging in system prompts when you need strict enum values or banned tokens.",
+        "Use `logit_bias` or structured schema constraints instead of begging in system prompts when you need strict enum values or banned tokens (check support first: many reasoning models do not expose `logit_bias` or logprobs).",
         "Inspect top-k raw logits or logprobs during classifier debugging to see whether two classes are nearly tied (`5.1` vs `5.0`) even when the winner looks confident."
       ],
       "followups": [
         {
           "question": "How does constrained JSON decoding guarantee valid JSON syntax 100% of the time?",
-          "strong_answer": "An incremental parser tracks the current JSON grammar state and masks every invalid next token's logit to -infinity right before softmax, making syntactically invalid tokens mathematically unselectable.",
+          "strong_answer": "An incremental parser tracks the current JSON grammar state and masks every invalid next token's logit to -infinity right before softmax, making syntactically invalid tokens mathematically unselectable. The one gap is truncation: hitting `max_tokens` can still cut the JSON off halfway.",
           "trap": "Thinking constrained decoding retries invalid outputs in a loop after generation."
         },
         {
@@ -427,7 +425,6 @@
         }
       ],
       "related_terms": ["Softmax", "Temperature", "Constrained Decoding", "Logprobs"],
-      "visual_key": null,
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -439,7 +436,7 @@
       "how_it_works_md": "### 1. Greedy (`T = 0`) vs scaled sampling (`T > 0`)\nWhen `T = 0`, inference skips random sampling altogether and picks the single highest logit (`argmax`). For `T > 0`, every logit is divided by `T` prior to softmax.\n\n### 2. Low (`0.1 - 0.3`) vs neutral (`1.0`) vs high (`> 1.2`)\nDividing by `T = 0.2` multiplies logit gaps by `5x`, collapsing probability almost exclusively onto the safest top token. Dividing by `T = 1.5` shrinks gaps, giving lower-ranked creative or off-topic tokens meaningful odds.\n\n### 3. Why `T = 0` is still not 100% deterministic on hosted APIs\nFloating-point addition (`(a + b) + c` vs `a + (b + c)`) is not strictly associative across varying GPU batch sizes or MoE routing shards, so two near-tied top logits can occasionally flip under `T = 0` unless deterministic batching is enforced.",
       "worked_example_md": "```python\n# Recommended defaults by workload:\nTEMPERATURES = {\n    \"sql_json_extraction\": 0.0,   # or 0.1 for slight tie-break safety\n    \"rag_qa_with_citations\": 0.2, # crisp, grounded, minimal drift\n    \"code_generation\": 0.2,       # pass@1 accuracy\n    \"brainstorming_copy\": 0.8,    # varied phrasing without gibberish\n}\n```",
       "on_the_job": [
-        "Default to `temperature=0.0` (or `0.1-0.2`) for RAG QA, tool calling, SQL generation, and structured JSON extraction.",
+        "Default to `temperature=0.0` (or `0.1-0.2`) for RAG QA, tool calling, SQL generation, and structured JSON extraction. Some newer reasoning models reject `temperature`, `top_p` and `top_k`, so omit the field there and steer with the prompt.",
         "Avoid cranking both `temperature > 1.0` and `top_p < 0.8` together; adjust one knob cleanly so probability behavior stays predictable."
       ],
       "followups": [
@@ -455,7 +452,6 @@
         }
       ],
       "related_terms": ["Softmax", "Logits", "Top-P Sampling", "Top-K Sampling", "Hallucination"],
-      "visual_key": null,
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -483,7 +479,6 @@
         }
       ],
       "related_terms": ["Top-K Sampling", "Softmax", "Temperature", "Logits"],
-      "visual_key": null,
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -493,7 +488,7 @@
       "tier": "structured",
       "summary": "Top-K sampling keeps strictly the `K` highest-probability next tokens at every decode step, zeroing out all others before re-normalizing and sampling.",
       "how_it_works_md": "### 1. Select the top K candidates\nRegardless of how peaked or flat the distribution is, Top-K sorts or partitions logits to extract only the highest `K` tokens (for example, `K = 40` or `K = 50`).\n\n### 2. Renormalize and sample\nAll tokens outside the top `K` are dropped (`-inf` logit), softmax re-normalizes the remaining `K` candidates, and one token is sampled.\n\n### 3. Fixed count weakness\nBecause `K` is constant, `K = 40` can admit 39 bad tokens after `\"The capital of France is\"` if temperature is high, whereas `K = 5` can starve diversity when 30 valid adjectives fit equally well.",
-      "worked_example_md": "```python\n# Fixed K=2 on two very different distributions:\nconfident = [0.97, 0.02, 0.005, 0.005]  # K=2 keeps 0.97 and 0.02 (fine)\nuncertain = [0.12, 0.11, 0.10, 0.10, 0.09, ...]  # K=2 throws away 77% of valid options!\n```",
+      "worked_example_md": "```python\n# Fixed K=2 on two very different distributions:\nconfident = [0.97, 0.02, 0.005, 0.005]  # K=2 keeps 0.97 and 0.02 (fine)\nuncertain = [0.12, 0.11, 0.10, 0.10, 0.09, ...]  # K=2 throws away 77% of the probability mass!\n```",
       "on_the_job": [
         "Prefer `top_p` alone (or a generous `top_k=50` purely as a safety bound alongside `top_p=0.9`) when deploying open-weight models in vLLM.",
         "Use `top_k=1` only as a shorthand sanity test for greedy decoding."
@@ -511,7 +506,6 @@
         }
       ],
       "related_terms": ["Top-P Sampling", "Temperature", "Softmax", "Logits"],
-      "visual_key": null,
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -520,7 +514,7 @@
       "category": "LLM Core",
       "tier": "structured",
       "summary": "Logprobs are the natural logarithms (`ln(p)`) of the post-softmax probabilities for each generated token and its top alternatives, exposing model confidence numerically.",
-      "how_it_works_md": "### 1. Why log space instead of raw percentages\nMultiplying small probabilities across 50 tokens underflows floats (`0.8 * 0.6 * ... -> 0`). Taking natural logs turns multiplication into stable addition (`log P(seq) = sum(logprob_t)`), where `0.0` means `100%` certainty (`exp(0) = 1.0`) and `-0.693` means `50%` certainty.\n\n### 2. Inspecting runner-up choices via `top_logprobs`\nRequesting `logprobs=True, top_logprobs=5` returns the chosen token's logprob plus the next 4 highest-scoring alternatives at every step.\n\n### 3. Production applications\nEngineers convert `exp(logprob)` on single-token classification tasks (`\"YES\"` vs `\"NO\"`, `\"A\"` vs `\"B\"`) to compute calibrated confidence scores, trigger human review, or route uncertain answers to a larger frontier model.",
+      "how_it_works_md": "### 1. Why log space instead of raw percentages\nMultiplying small probabilities across 50 tokens underflows floats (`0.8 * 0.6 * ... -> 0`). Taking natural logs turns multiplication into stable addition (`log P(seq) = sum(logprob_t)`), where `0.0` means `100%` certainty (`exp(0) = 1.0`) and `-0.693` means `50%` certainty.\n\n### 2. Inspecting runner-up choices via `top_logprobs`\nRequesting `logprobs=True, top_logprobs=5` returns the chosen token's logprob plus the 5 most likely tokens at every step.\n\n### 3. Production applications\nEngineers convert `exp(logprob)` on single-token classification tasks (`\"YES\"` vs `\"NO\"`, `\"A\"` vs `\"B\"`) to compute confidence scores (calibrate them on labelled data first), trigger human review, or route uncertain answers to a larger frontier model.",
       "worked_example_md": "```python\nimport math\n\n# Classification output token = \"billing\" with top_logprobs:\ntop_logprobs = {\"billing\": -0.18, \"technical\": -1.95, \"refund\": -3.80}\nprobs = {k: round(math.exp(v), 3) for k, v in top_logprobs.items()}\n# probs = {'billing': 0.835, 'technical': 0.142, 'refund': 0.022}\n# Confidence 0.835 < threshold 0.90 -> route ticket to stronger judge or human queue\n```",
       "on_the_job": [
         "Set `temperature=0` and inspect `top_logprobs` for single-token classifiers or RAG groundedness judges instead of asking the model to 'rate confidence from 1 to 10' in prose (LLMs are poorly calibrated in self-reported text).",
@@ -539,7 +533,6 @@
         }
       ],
       "related_terms": ["Softmax", "Logits", "Model Routing", "LLM-as-a-Judge"],
-      "visual_key": null,
       "chapter_slug": "ch02_decoding_sampling"
     },
     {
@@ -552,7 +545,7 @@
       "worked_example_md": "```text\nRequest = 8,000 input tokens -> 200 output tokens\n[Prefill: 8,000 tokens processed in parallel -> ~420 ms] -> Token #1 arrives (TTFT = 420 ms)\n[Decode: 199 remaining tokens one-by-one -> ~18 ms/token = 3.58 s]\n```",
       "on_the_job": [
         "Use Prompt/Prefix Caching on static system prompts and tool schemas to skip redundant Prefill compute and cut TTFT sharply.",
-        "Enable chunked prefill in vLLM (`--enable-chunked-prefill`) so one giant 32k-token prefill request does not stall active decode streams for other users."
+        "Keep chunked prefill on in vLLM (recent versions enable it by default when possible) so one giant 32k-token prefill request does not stall active decode streams for other users."
       ],
       "followups": [
         {
@@ -567,7 +560,6 @@
         }
       ],
       "related_terms": ["Decode Phase", "KV Cache", "TTFT", "Prompt Caching"],
-      "visual_key": null,
       "chapter_slug": "ch03_kv_cache_quantization"
     },
     {
@@ -595,7 +587,6 @@
         }
       ],
       "related_terms": ["Prefill Phase", "KV Cache", "TPOT", "Quantization", "PagedAttention"],
-      "visual_key": null,
       "chapter_slug": "ch03_kv_cache_quantization"
     },
     {
@@ -608,7 +599,7 @@
       "worked_example_md": "```python\n# Parameter reduction on one 4096 x 4096 attention projection (rank r=16):\nfull_params = 4096 * 4096              # 16,777,216 trainable weights\nlora_params = (4096 * 16) + (16 * 4096) #    131,072 trainable weights (128x smaller!)\n# Merged weight update at deploy: W_merged = W_base + (alpha / r) * (B @ A)\n```",
       "on_the_job": [
         "Apply LoRA to all linear layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`, and MLP `gate/up/down`) rather than only `q/v`, which consistently yields stronger domain adaptation.",
-        "Always check `lora_alpha / r` scaling and initialize `B = 0` so the adapter starts as an exact identity perturbation before step 1.",
+        "Always check `lora_alpha / r` scaling and initialize `B = 0` so the adapter adds exactly zero and the model starts out identical to the base model.",
         "Use Multi-LoRA serving when hosting per-tenant style/format adapters instead of spinning up separate GPU clusters per customer."
       ],
       "followups": [
@@ -624,7 +615,7 @@
         }
       ],
       "related_terms": ["Fine-Tuning vs RAG", "Quantization", "Transformer"],
-      "visual_key": null,
+      "sim": "fine_tuning_vs_rag",
       "chapter_slug": "ch03_kv_cache_quantization"
     }
   ]

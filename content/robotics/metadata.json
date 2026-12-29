@@ -121,7 +121,7 @@
     {
       "name": "OpenCV",
       "label": "OpenCV Official Documentation",
-      "url": "https://docs.opencv.org/4.x/"
+      "url": "https://github.com/opencv/opencv/tree/4.x/doc"
     },
     {
       "name": "ONNX Runtime",
@@ -131,7 +131,7 @@
   ],
   "safety_rules": [
     "Use low-voltage current-limited bench supplies (3.3V to 12V) with a set current limit before powering any new circuit.",
-    "Always drive DC motors, servos, and solenoids through rated motor drivers or MOSFETs with flyback diodes; never wire motors directly to microcontroller GPIO pins.",
+    "Use rated drivers and suitable inductive protection for bare motors and solenoids. For hobby servos with a built-in driver, use a rated supply and a compatible control signal with a common reference. Never draw actuator power from GPIO.",
     "Protect power rails and battery packs with properly sized inline fuses and protected battery packs with BMS.",
     "Disconnect all power sources (USB and battery) before rewiring, probing continuity, or soldering on any board.",
     "Test moving robots on a clear floor or lifted off wheels first, keeping them away from kids, pets, stairs, and table edges.",

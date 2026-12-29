@@ -32,6 +32,7 @@ def estimate_monthly_savings(
 
     Cache hits cost 0.0. Remaining (1 - cache_hit_ratio) calls split by small_ratio vs (1 - small_ratio).
     Return {'baseline_usd', 'optimized_usd', 'saved_usd', 'saved_pct'} rounded to 2 decimals.
+    saved_pct is 0.0 when baseline_usd is 0.
     Raise ValueError if ratios are outside [0, 1] or monthly_calls < 0.
     """
     raise NotImplementedError("TODO: implement estimate_monthly_savings by hand")
@@ -53,5 +54,5 @@ class TenantSafeExactCache:
         raise NotImplementedError("TODO: implement TenantSafeExactCache.set by hand")
 
     def get(self, tenant_id: str, model_version: str, prompt: str, now: float) -> str | None:
-        """Return cached response only if tenant, model_version, and normalized prompt match AND not expired."""
+        """Return cached response only if tenant, model_version, and normalized prompt match AND now < expiry."""
         raise NotImplementedError("TODO: implement TenantSafeExactCache.get by hand")

@@ -59,6 +59,16 @@ static void test_heartbeat_hang_trips_timeout_and_cuts_output(void) {
               (wd.fault_count == 1u) &&
               !wd_kick(&wd, 160u) &&
               !wd_command(&wd, 100, 160u);
+
+    /* A command after the deadline trips the fault itself, without a separate poll. */
+    WatchdogFailsafe late = {0};
+    wd_init(&late, 50u, 300, 0u);
+    ok = ok && wd_arm(&late, 0u) && !wd_command(&late, 100, 60u) &&
+         (late.fault == WD_FAULT_TIMEOUT) && (late.output_cmd == 0);
+
+    /* A later E-stop must not hide the first fault. */
+    wd_set_estop(&wd, true);
+    ok = ok && (wd.fault == WD_FAULT_TIMEOUT) && (wd.fault_count == 1u);
     report("heartbeat_hang_trips_timeout_and_cuts_output", ok);
 }
 
@@ -67,6 +77,7 @@ static void test_tick_wraparound_heartbeat_safe(void) {
     wd_init(&wd, 40u, 300, 0xFFFFFFE0u);
 
     bool ok = wd_arm(&wd, 0xFFFFFFE0u) &&
+              wd_poll(&wd, 0xFFFFFFF0u) &&
               wd_poll(&wd, 0x00000007u) &&
               wd_kick(&wd, 0x00000007u) &&
               wd_poll(&wd, 0x0000002Eu) &&

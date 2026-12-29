@@ -1,6 +1,10 @@
 """Lab 09: MCP Read-Only SQL Sandbox & Zero-Trust Tenant Guard.
 
 Hand-coding goal: defend an internal PostgreSQL MCP tool against injection & data leaks.
+
+This filter is one layer, not the whole defence. Model-written SQL can still fake the tenant
+column (SELECT 'acme_1' AS tenant_id, ...) or call risky functions. In production, also use a
+read-only database role plus PostgreSQL row-level security keyed to the verified tenant.
 """
 
 from __future__ import annotations
@@ -12,8 +16,9 @@ def validate_readonly_sql(sql: str) -> tuple[bool, str]:
     Reject with (False, reason) if:
     - empty or does not start with SELECT (case-insensitive)
     - contains SQL comment markers ('--', '/*', '*/')
-    - contains a semicolon anywhere before optional trailing whitespace (multi-statement)
+    - contains a semicolon anywhere except one optional trailing semicolon (multi-statement)
     - contains forbidden keywords as whole words: INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, GRANT, REVOKE, CREATE
+      (a keyword inside a string literal may be rejected too; failing closed is fine here)
     Return (True, '') for valid read-only SELECT statements.
     """
     raise NotImplementedError("TODO: implement validate_readonly_sql by hand")

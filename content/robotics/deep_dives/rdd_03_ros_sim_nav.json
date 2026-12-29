@@ -5,9 +5,9 @@
       "term": "ROS 2 DDS and QoS",
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
-      "summary": "DDS is the peer-to-peer middleware that moves ROS 2 messages without a central master, and QoS policies tell each publisher and subscriber how to trade reliability, freshness, and late-joiner memory.",
-      "how_it_works_md": "### 1. Peer-to-peer discovery replaces the single master\nIn ROS 1, a single `roscore` process introduced every node to every other node, creating a single point of failure. ROS 2 uses Data Distribution Service (DDS) so nodes discover each other directly over UDP multicast (within the same `ROS_DOMAIN_ID`), keeping communication running even if one node crashes and restarts.\n\n### 2. Reliability: Best Effort versus Reliable\nHigh-rate sensor streams such as 20 Hz LiDAR scans or 30 fps camera frames usually pick `BEST_EFFORT` reliability because retrying a dropped 30 ms old frame blocks fresh data. Control commands, mission state changes, and map updates pick `RELIABLE` so DDS retransmits lost packets until they arrive.\n\n### 3. Durability: Volatile versus Transient Local\n`VOLATILE` means late subscribers only receive new messages published after they connect. `TRANSIENT_LOCAL` tells the publisher to hold the last N samples (depth) so a newly started Nav2 node immediately receives the static map without waiting for a republish.\n\n### 4. The RxO compatibility rule\nDDS enforces Request-versus-Offered matching. A `RELIABLE` subscriber cannot connect to a `BEST_EFFORT` publisher, and a `TRANSIENT_LOCAL` subscriber cannot connect to a `VOLATILE` publisher. Mismatched QoS fails silently with zero messages unless you inspect `ros2 topic info -v`.",
-      "worked_example_md": "```text\nCase A: Camera node publishes SensorDataQoS (BEST_EFFORT, VOLATILE, depth=5)\n  - Subscriber requests RELIABLE  -> SILENT NO MATCH (0 frames received!)\n  - Subscriber requests BEST_EFFORT -> CONNECTED (drops old frame, keeps 30 fps fresh)\n\nCase B: map_server publishes /map (RELIABLE, TRANSIENT_LOCAL, depth=1)\n  - Nav2 starts 8 seconds later and requests (RELIABLE, TRANSIENT_LOCAL)\n  - DDS delivers the saved map immediately without restarting map_server.\n\nDebug check:\n  ros2 topic info /scan --verbose\n  # Compare Publisher Reliability/Durability vs Subscription Reliability/Durability\n```",
+      "summary": "DDS is a common peer-to-peer middleware that moves ROS 2 messages without a central master, and QoS policies tell each publisher and subscriber how to trade reliability, freshness, and late-joiner memory.",
+      "how_it_works_md": "### 1. Peer-to-peer discovery replaces the single master\nIn ROS 1, a single `roscore` process introduced every node to every other node, creating a single point of failure. ROS 2 uses Data Distribution Service (DDS) so nodes discover each other directly over UDP multicast (within the same `ROS_DOMAIN_ID`), keeping communication running even if one node crashes and restarts.\n\n### 2. Reliability: Best Effort versus Reliable\nHigh-rate sensor streams such as 20 Hz LiDAR scans or 30 fps camera frames usually pick `BEST_EFFORT` reliability because retrying stale frames can delay fresh data. Control commands, mission state changes, and map updates often use `RELIABLE` to request retransmission. Resource limits, failures and deadlines still matter.\n\n### 3. Durability: Volatile versus Transient Local\n`VOLATILE` means late subscribers only receive new messages published after they connect. `TRANSIENT_LOCAL` tells the publisher to hold the last N samples (depth) so a newly started Nav2 node immediately receives the static map without waiting for a republish.\n\n### 4. The RxO compatibility rule\nDDS enforces Request-versus-Offered matching. A `RELIABLE` subscriber cannot connect to a `BEST_EFFORT` publisher, and a `TRANSIENT_LOCAL` subscriber cannot connect to a `VOLATILE` publisher. Incompatible endpoints do not exchange messages. Inspect `ros2 topic info -v` and incompatible-QoS events.",
+      "worked_example_md": "```text\nCase A: Camera node publishes SensorDataQoS (BEST_EFFORT, VOLATILE, depth=5)\n  - Subscriber requests RELIABLE  -> SILENT NO MATCH (0 frames received!)\n  - Subscriber requests BEST_EFFORT -> CONNECTED (delivery and frame rate may vary)\n\nCase B: map_server publishes /map (RELIABLE, TRANSIENT_LOCAL, depth=1)\n  - Nav2 starts 8 seconds later and requests (RELIABLE, TRANSIENT_LOCAL)\n  - DDS delivers the saved map immediately without restarting map_server.\n\nDebug check:\n  ros2 topic info /scan --verbose\n  # Compare Publisher Reliability/Durability vs Subscription Reliability/Durability\n```",
       "on_the_job": [
         "Always check `ros2 topic info <topic> --verbose` first whenever a subscriber receives zero messages even though the publisher shows high Hz.",
         "Use `SensorDataQoS` (BEST_EFFORT, depth 5) for Wi-Fi camera and LiDAR streams to avoid head-of-line blocking and latency spikes.",
@@ -27,7 +27,7 @@
         }
       ],
       "related_terms": ["ROS 2 Actions", "rosbag Replay", "ROS Image Transport", "TF2 Transform Tree"],
-      "visual_key": "rob_dd_ros2_dds_qos",
+      "sim": "rob_ch06_l03",
       "chapter_slug": "rob_ch06_l03"
     },
     {
@@ -36,7 +36,7 @@
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
       "summary": "TF2 maintains a time-indexed directed tree of 3D coordinate frames (translation plus rotation) so any node can convert a sensor reading into the robot base, odometry, or world map frame at a specific timestamp.",
-      "how_it_works_md": "### 1. Why a tree instead of a pile of ad-hoc offsets\nA mobile robot has a `map` frame, an `odom` frame, a `base_link` chassis center, and sensor frames like `laser_frame` and `camera_optical_frame`. Storing relative transforms in a single strict tree guarantees every frame has exactly one parent, preventing conflicting loops.\n\n### 2. Static versus dynamic transforms\nRigid mounts that never move relative to the chassis (such as a bolted LiDAR 0.14 m forward and 0.22 m up) are published once on `/tf_static` with `TRANSIENT_LOCAL` durability. Moving transforms like `odom -> base_link` or robotic arm joints stream continuously on `/tf` at 20 to 200 Hz.\n\n### 3. Timestamp interpolation across a 10 s buffer\nSensors never fire at the exact same millisecond. TF2 buffers transforms over a sliding window (default 10 s) and interpolates translations linearly and rotations with quaternion SLERP so a LiDAR point stamped at `t = 12.412 s` aligns accurately with where the chassis actually stood at `12.412 s`.\n\n### 4. Standard REP-105 chain\nNavigation follows `map -> odom -> base_link -> sensor_frame`. Wheel odometry publishes `odom -> base_link` smoothly (continuous, slow drift). Localization (AMCL or SLAM) publishes `map -> odom` as a correction jump so `base_link` never teleports unpredictably inside the local controller.",
+      "how_it_works_md": "### 1. Why a tree instead of a pile of ad-hoc offsets\nA mobile robot has a `map` frame, an `odom` frame, a `base_link` chassis center, and sensor frames like `laser_frame` and `camera_optical_frame`. Storing relative transforms in a single strict tree guarantees each non-root frame has one parent, preventing conflicting loops.\n\n### 2. Static versus dynamic transforms\nRigid mounts that never move relative to the chassis (such as a bolted LiDAR 0.14 m forward and 0.22 m up) are published once on `/tf_static` with `TRANSIENT_LOCAL` durability. Moving transforms like `odom -> base_link` or robotic arm joints stream continuously on `/tf` at 20 to 200 Hz.\n\n### 3. Timestamp interpolation across a 10 s buffer\nSensors never fire at the exact same millisecond. TF2 buffers transforms over a sliding window (default 10 s) and interpolates translations linearly and rotations with quaternion SLERP so a LiDAR point stamped at `t = 12.412 s` aligns accurately with where the chassis actually stood at `12.412 s`.\n\n### 4. Standard REP-105 chain\nNavigation follows `map -> odom -> base_link -> sensor_frame`. Wheel odometry publishes `odom -> base_link` smoothly (continuous, slow drift). Localization (AMCL or SLAM) publishes `map -> odom` as a correction jump so `base_link` never teleports unpredictably inside the local controller.",
       "worked_example_md": "```text\nFrame chain (REP-105):\n  map -> odom (SLAM/AMCL correction, may jump)\n  odom -> base_link (wheel encoders + IMU, smooth at 50 Hz)\n  base_link -> laser_frame (static: x=+0.15 m, y=0.0 m, z=+0.22 m, yaw=0)\n\nLiDAR sees a wall at (x=2.00 m, y=0.00 m) in laser_frame.\nIn base_link: (2.00 + 0.15, 0.00) = (2.15 m, 0.00 m) ahead of center.\nIf base_link is at (x=1.00, y=3.00, yaw=0) in map:\n  Wall in map = (3.15 m, 3.00 m).\n\nCLI check:\n  ros2 run tf2_tools view_frames\n  ros2 run tf2_ros tf2_echo map laser_frame\n```",
       "on_the_job": [
         "Run `ros2 run tf2_tools view_frames` on every new robot bring-up to spot disconnected trees, reversed parents, or two publishers fighting over the same child frame.",
@@ -57,7 +57,7 @@
         }
       ],
       "related_terms": ["URDF and Xacro", "Extended Kalman Filter", "AMCL Particle Filter", "Eye-Hand Calibration"],
-      "visual_key": "rob_dd_tf2_transform_tree",
+      "sim": "rob_ch06_l04",
       "chapter_slug": "rob_ch06_l04"
     },
     {
@@ -65,9 +65,9 @@
       "term": "ros2_control Loop",
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
-      "summary": "The `ros2_control` framework separates hardware drivers from reusable controllers inside one deterministic `read() -> update() -> write()` real-time loop so the same controller code runs identically in Gazebo and on real motors.",
-      "how_it_works_md": "### 1. Decoupling controllers from hardware via interfaces\nInstead of letting a diff-drive node open `/dev/ttyUSB0` directly, hardware exposes standardized state interfaces (`position`, `velocity`, `effort`) and command interfaces (`velocity`, `position`). Controllers only read and write those flat double arrays.\n\n### 2. The deterministic read-update-write cycle\nAt a fixed tick rate such as 100 Hz (10 ms period), the `controller_manager` calls `hardware.read()` to sample encoders and IMUs, `controller.update()` to compute wheel targets or joint trajectories, and `hardware.write()` to push PWM or CAN commands out.\n\n### 3. Resource Manager prevents conflicting ownership\nIf two controllers both try to claim the left wheel velocity command interface, the Resource Manager rejects the second activation. This eliminates silent motor fighting bugs where a teleop node and a Nav2 controller overwrite each other.\n\n### 4. Swapping Gazebo for hardware with zero controller edits\nIn simulation, the URDF `<ros2_control>` plugin loads `gazebo_ros2_control` (or `gz_ros2_control`). On the real robot, it swaps only that hardware plugin name to your serial, CAN, or EtherCAT driver while keeping `diff_drive_controller` YAML parameters identical.",
-      "worked_example_md": "```text\n100 Hz loop budget = 10.0 ms per cycle\n  0.0 ms - 1.2 ms : read()    -> poll CAN/serial encoders + IMU\n  1.2 ms - 2.1 ms : update()  -> diff_drive_controller computes wheel rad/s\n  2.1 ms - 3.4 ms : write()   -> send torque/velocity targets to motor drives\n  3.4 ms - 10.0 ms: slack     -> 6.6 ms safety headroom (jitter < 0.5 ms)\n\nIf a Python logging call stalls read() for 14 ms:\n  Cycle misses deadline -> velocity spike + odometry jump!\n```",
+      "summary": "The `ros2_control` framework separates hardware drivers from reusable controllers through a `read() -> update() -> write()` loop. Controller code can be reused across Gazebo and hardware, but latency and dynamics can differ.",
+      "how_it_works_md": "### 1. Decoupling controllers from hardware via interfaces\nInstead of letting a diff-drive node open `/dev/ttyUSB0` directly, hardware exposes standardized state interfaces (`position`, `velocity`, `effort`) and command interfaces (`velocity`, `position`). Controllers only read and write those flat double arrays.\n\n### 2. The periodic read-update-write cycle\nAt a fixed tick rate such as 100 Hz (10 ms period), the `controller_manager` calls `hardware.read()` to sample encoders and IMUs, `controller.update()` to compute wheel targets or joint trajectories, and `hardware.write()` to push PWM or CAN commands out.\n\n### 3. Resource Manager prevents conflicting ownership\nIf two controllers both try to claim the left wheel velocity command interface, the Resource Manager rejects the second activation. This eliminates silent motor fighting bugs where a teleop node and a Nav2 controller overwrite each other.\n\n### 4. Swapping Gazebo for hardware with zero controller edits\nIn simulation, the URDF `<ros2_control>` plugin loads `gazebo_ros2_control` (or `gz_ros2_control`). On the real robot, it swaps only that hardware plugin name to your serial, CAN, or EtherCAT driver while keeping `diff_drive_controller` YAML parameters identical.",
+      "worked_example_md": "```text\n100 Hz loop budget = 10.0 ms per cycle\n  0.0 ms - 1.2 ms : read()    -> poll CAN/serial encoders + IMU\n  1.2 ms - 2.1 ms : update()  -> diff_drive_controller computes wheel rad/s\n  2.1 ms - 3.4 ms : write()   -> send torque/velocity targets to motor drives\n  3.4 ms - 10.0 ms: slack     -> 6.6 ms slack before jitter and other delays\n\nIf a Python logging call stalls read() for 14 ms:\n  Cycle misses deadline, risking stale commands and odometry errors.\n```",
       "on_the_job": [
         "Keep `read()`, `update()`, and `write()` completely free of heap allocations, blocking disk writes, and Python GIL calls so loop jitter stays low.",
         "Always check `ros2 control list_hardware_interfaces` and `list_controllers` during bring-up to confirm claimed command interfaces are `available` and `active`.",
@@ -87,7 +87,7 @@
         }
       ],
       "related_terms": ["URDF and Xacro", "PID Control", "Gazebo Physics Step", "Watchdog Timer"],
-      "visual_key": "rob_dd_ros2_control_loop",
+      "sim": "rob_ch06_l05",
       "chapter_slug": "rob_ch06_l05"
     },
     {
@@ -95,7 +95,7 @@
       "term": "SIL vs HIL",
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
-      "summary": "Software-in-the-Loop (SIL) tests your real robot code against a simulated physics world with zero hardware, while Hardware-in-the-Loop (HIL) runs that code on the real MCU/SBC while tricking its pins and buses with simulated sensor signals.",
+      "summary": "Software-in-the-Loop (SIL) tests your real robot code against a simulated physics world without the target controller, while Hardware-in-the-Loop (HIL) runs that code on the real MCU/SBC while tricking its pins and buses with simulated sensor signals.",
       "how_it_works_md": "### 1. Software-in-the-Loop (SIL) catches logic bugs fast\nIn SIL, Gazebo or a lightweight simulator feeds synthetic encoder ticks, LiDAR scans, and IMU readings into the exact ROS 2 stack or C++ controller binary you ship. You can run 50 regression scenarios in parallel inside CI on headless cloud servers with zero wear on motors or batteries.\n\n### 2. What SIL silently misses\nSIL runs on an x86 desktop with gigabytes of RAM and clean software clocks. It hides stack overflows, slow SPI/CAN drivers, DMA buffer overruns, ADC noise, brownouts, and thermal throttling that only appear on the target microcontroller or edge SBC.\n\n### 3. Hardware-in-the-Loop (HIL) verifies timing and I/O\nIn HIL, the actual production PCB (for example an ESP32 or STM32 running real FreeRTOS firmware) executes its compiled binary while a real-time rig injects electrical PWM pulses, CAN frames, fault shorts, and simulated battery voltage sags.\n\n### 4. Staged validation pyramid\nStrong robotics teams progress from unit tests -> SIL (fast CI, wide scenario coverage) -> HIL (real silicon, buses, fault injection, watchdog trips) -> tethered field test with physical E-stop.",
       "worked_example_md": "```text\nSIL run (GitHub Actions / headless Linux, 0 hardware cost):\n  - 20 nav scenarios x 3 min each -> parallel in 6 min wall clock\n  - Catches: wrong sign in steering gain, NaN in EKF, missing timeout\n  - Misses: 120 us CAN IRQ jitter, 3.3 V brownout at stall, I2C lockup\n\nHIL bench (real ESP32/STM32 PCB + fault injector):\n  - Injects stuck encoder wire + 9.2 V battery sag + dropped CAN ACK\n  - Proves: firmware enters SAFE_STOP in <= 25 ms and WDT resets cleanly\n```",
       "on_the_job": [
@@ -117,7 +117,7 @@
         }
       ],
       "related_terms": ["Gazebo Physics Step", "Sensor Noise Model", "Simulation Regression CI", "Sim-to-Real Gap"],
-      "visual_key": "rob_dd_sil_vs_hil",
+      "sim": "rob_ch07_l03",
       "chapter_slug": "rob_ch07_l03"
     },
     {
@@ -147,7 +147,7 @@
         }
       ],
       "related_terms": ["Covariance Matrix", "IMU Bias Drift", "AMCL Particle Filter", "Odometry Drift"],
-      "visual_key": "rob_dd_extended_kalman_filter",
+      "sim": "rob_ch08_l02",
       "chapter_slug": "rob_ch08_l02"
     },
     {
@@ -156,7 +156,7 @@
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
       "summary": "An occupancy grid divides the flat world into fixed-size square cells (such as 5 cm x 5 cm) and stores the probability that each cell is occupied by an obstacle, free space, or still unknown.",
-      "how_it_works_md": "### 1. Log-odds update avoids slow multiplication\nRather than multiplying raw probabilities on every LiDAR ray hit, mapping algorithms store log-odds `l = log(p / (1 - p))`. Each ray hit simply adds a constant positive bump (`+l_occ`), while every cell the ray passed cleanly through gets a negative bump (`-l_free`).\n\n### 2. Ray casting carves free hallways\nFor every LiDAR beam ending at distance `d`, Bresenham's line algorithm walks cells from the robot pose to the endpoint. Intermediate cells move toward free space, the endpoint cell moves toward occupied, and cells behind the wall remain unknown (`-1`).\n\n### 3. ROS `nav_msgs/OccupancyGrid` encoding\nROS maps flatten the 2D matrix into a row-major array of signed bytes: `0` means completely free, `100` means definitely occupied, and `-1` means unknown. Metadata stores `resolution` (meters per cell), `width`, `height`, and the world coordinates of cell `(0, 0)`.\n\n### 4. Resolution versus memory tradeoff\nHalving cell size from 5 cm to 2.5 cm multiplies the total number of cells by 4x, increasing RAM, map-server bandwidth, and A* planning time by 4x. Pick resolution just fine enough to fit the narrowest doorway your robot must clear.",
+      "how_it_works_md": "### 1. Log-odds update avoids slow multiplication\nRather than multiplying raw probabilities on every LiDAR ray hit, mapping algorithms store log-odds `l = log(p / (1 - p))`. Each ray hit simply adds a constant positive bump (`+l_occ`), while every cell the ray passed cleanly through gets a negative bump (`-l_free`).\n\n### 2. Ray casting carves free hallways\nFor every LiDAR beam ending at distance `d`, Bresenham's line algorithm walks cells from the robot pose to the endpoint. Intermediate cells move toward free space, the endpoint cell moves toward occupied, and cells behind the wall remain unknown (`-1`).\n\n### 3. ROS `nav_msgs/OccupancyGrid` encoding\nROS maps flatten the 2D matrix into a row-major array of signed bytes: `0` means completely free, `100` means definitely occupied, and `-1` means unknown. Metadata stores `resolution` (meters per cell), `width`, `height`, and the world coordinates of cell `(0, 0)`.\n\n### 4. Resolution versus memory tradeoff\nHalving cell size from 5 cm to 2.5 cm multiplies the total number of cells by 4x, quadrupling raw grid storage. Bandwidth and planning time depend on updates, compression and search behavior. Pick resolution just fine enough to fit the narrowest doorway your robot must clear.",
       "worked_example_md": "```text\nWarehouse floor: 40 m x 30 m = 1,200 m^2\n  At 0.05 m (5 cm) resolution:\n    800 x 600 = 480,000 cells -> 480 KB raw int8 grid\n  At 0.02 m (2 cm) resolution:\n    2,000 x 1,500 = 3,000,000 cells -> 3.0 MB raw int8 grid (6.25x bigger!)\n\nLog-odds cell trace (prior = 0.0 -> p = 0.50, l_occ = +0.85, l_free = -0.40):\n  Hit 1: +0.85 (p = 0.70)  |  Hit 2: +1.70 (p = 0.85)\n  Hit 3: +2.55 (p = 0.93)  |  False miss: +2.15 (p = 0.89, still obstacle)\n  Clamp range [-4.0, +4.0] so a chair that moves later can still clear quickly!\n```",
       "on_the_job": [
         "Always clamp log-odds values (for example `-4.0` to `+4.0`); without clamping, a wall hit 500 times takes 500 clear rays to erase when someone opens a door.",
@@ -177,7 +177,7 @@
         }
       ],
       "related_terms": ["SLAM Loop Closure", "Nav2 Costmap", "LiDAR Scan Matching", "A* vs DWB Planner"],
-      "visual_key": "rob_dd_occupancy_grid",
+      "sim": "rob_ch08_l03",
       "chapter_slug": "rob_ch08_l03"
     },
     {
@@ -187,7 +187,7 @@
       "tier": "flagship",
       "summary": "Loop closure recognizes when a mapping robot returns to a place it already mapped, turns that match into a pose-graph constraint, and relaxes the entire trajectory so accumulated drift snaps shut cleanly.",
       "how_it_works_md": "### 1. Why dead-reckoning maps tear open\nEven great LiDAR scan matching accumulates tiny 0.5 degree yaw errors per corner. After driving a 120 m rectangular corridor, the robot returns physically to the starting doorway yet believes it stands 2.4 m away, drawing a doubled overlapping corridor wall.\n\n### 2. Place recognition and geometric verification\nA backend thread compares the current scan or keyframe against older non-adjacent keyframes (using scan descriptors, branch-and-bound correlative search, or visual bag-of-words). Candidate matches must pass a strict geometric score (ICP/scan match residuals) to block false loops.\n\n### 3. Pose-graph optimization spreads the error\nSLAM models the robot's path as nodes (poses) connected by elastic springs (odometry edges). Adding a stiff loop-closure spring between node `k = 120` and node `k = 0` pulls the whole graph using nonlinear least squares (such as Ceres or g2o), distributing the 2.4 m error evenly around the loop.\n\n### 4. Rebuilding the occupancy grid\nOnce pose nodes shift to their optimized `(x, y, yaw)` positions, SLAM replays the stored keyframes to render a single crisp corridor wall with zero ghosting.",
-      "worked_example_md": "```text\nCorridor loop = 4 corners x 30 m = 120 m perimeter\n  Average yaw drift = 0.6 deg per corner -> 2.4 deg cumulative error\n  Return offset before loop closure = ~2.2 m (double doorway in map!)\n\nAfter adding loop closure edge (Pose #240 <-> Pose #1, score = 0.89):\n  Pose-graph optimizer shifts each pose smoothly by ~0.01 m - 0.03 m\n  Doorway residual drops from 2.2 m -> 0.04 m (single crisp wall).\n\nDanger: ONE false loop match in identical-looking hallways bends the entire map!\n```",
+      "worked_example_md": "```text\nCorridor loop = 4 corners x 30 m = 120 m perimeter\n  Average yaw drift = 0.6 deg per corner -> 2.4 deg cumulative error\n  Example measured offset before loop closure = 2.2 m (double doorway in map!)\n\nAfter adding loop closure edge (Pose #240 <-> Pose #1, score = 0.89):\n  Pose-graph optimizer shifts each pose smoothly by ~0.01 m - 0.03 m\n  Doorway residual drops from 2.2 m -> 0.04 m (single crisp wall).\n\nDanger: ONE false loop match in identical-looking hallways bends the entire map!\n```",
       "on_the_job": [
         "Raise loop-closure acceptance thresholds aggressively in repetitive environments (warehouse aisles, hotel corridors, parking garages) to avoid catastrophic false loops.",
         "Drive slowly around sharp turns during mapping sessions and avoid moving crowds blocking your LiDAR beams while creating the reference map.",
@@ -207,7 +207,7 @@
         }
       ],
       "related_terms": ["Occupancy Grid", "LiDAR Scan Matching", "Odometry Drift", "AMCL Particle Filter"],
-      "visual_key": "rob_dd_slam_loop_closure",
+      "sim": "rob_slam_loop_closure",
       "chapter_slug": "rob_ch08_l03"
     },
     {
@@ -215,9 +215,9 @@
       "term": "Nav2 Costmap",
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
-      "summary": "Nav2 costmaps stack layered 2D grids (static map, live obstacles, and safety inflation radius) encoding travel cost from 0 (free) to 254 (lethal collision) so planners keep the full robot footprint clear of walls.",
+      "summary": "Nav2 costmaps stack layered 2D grids (static map, live obstacles, and safety inflation radius) encoding travel cost from 0 (free) to 254 (lethal obstacle), with 255 reserved for unknown space so planners keep the full robot footprint clear of walls.",
       "how_it_works_md": "### 1. Layered architecture keeps responsibilities clean\nThe **Static Layer** loads the saved floorplan. The **Obstacle/Voxel Layer** inserts live LiDAR and depth camera hits and clears cells via ray tracing. The **Inflation Layer** expands lethal walls outward with a decaying cost halo so planners steer smoothly down the center of hallways.\n\n### 2. Cost byte values (`0` to `255`)\nIn Nav2: `0` is free space, `1..252` is smooth non-lethal inflation cost, `253` is the inscribed radius (robot center cannot fit here without touching a wall regardless of yaw), `254` is lethal obstacle, and `255` is unknown.\n\n### 3. Global versus local costmap\nThe **Global Costmap** covers the whole building at moderate rate (1 to 2 Hz) for long-range routing from room A to room B. The **Local Costmap** is a small rolling window (such as 4 m x 4 m) anchored around the robot updating at 10 to 20 Hz to dodge newly appearing people and carts.\n\n### 4. Tuning `inflation_radius` and `cost_scaling_factor`\nSet `inflation_radius` slightly larger than your robot's circumscribed radius plus safety buffer. If `inflation_radius` is too huge relative to narrow doorways, the overlapping halos push costs above threshold and make the planner declare legal doors impassable.",
-      "worked_example_md": "```text\nDifferential robot width = 0.50 m -> inscribed radius = 0.25 m\nDoorway width            = 0.90 m (0.45 m half-width from center)\n\nLethal wall (254) sits at wall edge.\nInscribed zone (253) fills 0.25 m out from EACH wall (0.50 m blocked).\nRemaining center gap for robot center = 0.90 - 0.50 = 0.40 m.\n\nIf inflation_radius = 0.65 m with low cost_scaling_factor:\n  High-cost halos merge across the 0.40 m center gap.\n  Planner prefers a 15 m detour OR fails with 'No valid path'!\nFix: keep inflation_radius = 0.55 m and tune cost_scaling_factor = 4.0 to 6.0.\n```",
+      "worked_example_md": "```text\nCircular robot diameter = 0.50 m -> inscribed radius = 0.25 m\nDoorway width            = 0.90 m (0.45 m half-width from center)\n\nLethal wall (254) sits at wall edge.\nInscribed zone (253) fills 0.25 m out from EACH wall (0.50 m blocked).\nRemaining center gap for robot center = 0.90 - 0.50 = 0.40 m.\n\nIf inflation_radius = 0.65 m with low cost_scaling_factor:\n  High-cost halos merge across the 0.40 m center gap.\n  Higher costs may favor a detour. Overlapping inflated costs alone do not make the gap impassable.\nExperiment with a 0.55 m inflation radius and scaling factors of 4 to 6. Verify footprint clearance and localization uncertainty.\n```",
       "on_the_job": [
         "Set the robot `footprint` polygon accurately in YAML rather than a tiny default circle; oversized robots clip corners when footprint is under-specified.",
         "Make sure every sensor clearing layer specifies `marking: true` AND `clearing: true` appropriately; forgetting clearing leaves permanent ghost walls after people walk away.",
@@ -237,7 +237,7 @@
         }
       ],
       "related_terms": ["Occupancy Grid", "A* vs DWB Planner", "Nav2 Behavior Tree", "Recovery Behaviors"],
-      "visual_key": "rob_dd_nav2_costmap",
+      "sim": "rob_ch08_l04",
       "chapter_slug": "rob_ch08_l04"
     },
     {
@@ -246,7 +246,7 @@
       "category": "ROS 2, Simulation & Navigation",
       "tier": "flagship",
       "summary": "A* (global planner) searches the whole costmap grid to find an optimal geometric route from start to goal, while DWB (local controller) samples dozens of short velocity arcs obeying acceleration limits to follow that path around dynamic obstacles.",
-      "how_it_works_md": "### 1. Why navigation splits planning into two speeds\nComputing a dynamically feasible trajectory through a 50 m warehouse at 20 Hz would starve an edge CPU. Splitting into a slow global geometric planner (1 Hz, or on replan) plus a fast local velocity controller (10 to 20 Hz) gives both optimal routes and crisp obstacle reflexes.\n\n### 2. A* searches cells with heuristic guidance\nA* scores each candidate cell using `f(n) = g(n) + h(n)`, where `g(n)` is exact path cost already traveled (including costmap penalty) and `h(n)` is straight-line distance to the goal. It guarantees an optimal path on the grid without wandering backward like Dijkstra.\n\n### 3. DWB forward-simulates real velocity arcs\nThe Dynamic Window Approach (DWB) looks only inside the velocity window reachable in the next cycle given motor acceleration limits `(vx, vy, vtheta)`. It simulates each arc forward for `sim_time` (such as 1.5 s), discards colliding arcs, and scores survivors with critics like `PathAlign`, `GoalAlign`, and `BaseObstacle`.\n\n### 4. Where each planner shines and fails\nA* ignores turning radius and robot inertia (though Smac Hybrid-A* fixes that for car-like robots). DWB obeys kinematics smoothly yet is myopic: if a dead-end box sits right across the doorway, DWB stalls in a local minimum until the behavior tree triggers replanning or recovery.",
+      "how_it_works_md": "### 1. Why navigation splits planning into two speeds\nComputing a dynamically feasible trajectory through a 50 m warehouse at 20 Hz would starve an edge CPU. Splitting into a slow global geometric planner (1 Hz, or on replan) plus a fast local velocity controller (10 to 20 Hz) gives both optimal routes and crisp obstacle reflexes.\n\n### 2. A* searches cells with heuristic guidance\nA* scores each candidate cell using `f(n) = g(n) + h(n)`, where `g(n)` is exact path cost already traveled (including costmap penalty) and `h(n)` is straight-line distance to the goal. With nonnegative costs and a consistent heuristic in matching cost units, A* can return a lowest-cost grid path. Both searches may explore cells away from the goal.\n\n### 3. DWB forward-simulates real velocity arcs\nThe DWB local controller with a limited-acceleration trajectory generator looks only inside the velocity window reachable in the next cycle given motor acceleration limits `(vx, vy, vtheta)`. It simulates each arc forward for `sim_time` (such as 1.5 s), discards colliding arcs, and scores survivors with critics like `PathAlign`, `GoalAlign`, and `BaseObstacle`.\n\n### 4. Where each planner shines and fails\nA* ignores turning radius and robot inertia (though Smac Hybrid-A* fixes that for car-like robots). DWB obeys kinematics smoothly yet is myopic: if a dead-end box sits right across the doorway, DWB stalls in a local minimum until the behavior tree triggers replanning or recovery.",
       "worked_example_md": "```text\nScenario: Warehouse aisle with a moving pallet jack\n  Global planner (NavFn / Smac 2D A*): runs at 0.5 Hz\n    Input: 800 x 600 global costmap -> Output: 18 m smooth waypoint list\n\n  Local controller (DWB): runs at 20 Hz (50 ms budget)\n    Samples 20 linear speeds x 20 angular speeds = 400 candidate arcs\n    Simulates each 1.5 s forward using max_accel = 0.8 m/s^2\n    Rejects 270 arcs hitting the moving pallet jack\n    Picks top-scoring arc (vx=0.45 m/s, wz=-0.28 rad/s) -> /cmd_vel\n```",
       "on_the_job": [
         "Keep DWB `sim_time` tuned near 1.2 s to 2.0 s; too short makes the robot hit obstacles late, while too long wastes CPU and makes narrow gaps look blocked.",
@@ -267,7 +267,7 @@
         }
       ],
       "related_terms": ["Nav2 Costmap", "Occupancy Grid", "Nav2 Behavior Tree", "Recovery Behaviors"],
-      "visual_key": "rob_dd_astar_vs_dwb",
+      "sim": "rob_ch08_l04",
       "chapter_slug": "rob_ch08_l04"
     },
     {
@@ -296,7 +296,6 @@
         }
       ],
       "related_terms": ["colcon Workspace", "Watchdog Timer", "rosbag Replay"],
-      "visual_key": null,
       "chapter_slug": "rob_ch06_l01"
     },
     {
@@ -325,7 +324,6 @@
         }
       ],
       "related_terms": ["systemd Service", "ROS 2 DDS and QoS", "Simulation Regression CI"],
-      "visual_key": null,
       "chapter_slug": "rob_ch06_l02"
     },
     {
@@ -354,7 +352,6 @@
         }
       ],
       "related_terms": ["ROS 2 DDS and QoS", "Nav2 Behavior Tree", "LLM-to-ROS Allowlist Gate"],
-      "visual_key": null,
       "chapter_slug": "rob_ch06_l03"
     },
     {
@@ -383,7 +380,6 @@
         }
       ],
       "related_terms": ["TF2 Transform Tree", "ros2_control Loop", "Gazebo Physics Step", "MoveIt Collision Checking"],
-      "visual_key": null,
       "chapter_slug": "rob_ch06_l04"
     },
     {
@@ -391,9 +387,9 @@
       "term": "rosbag Replay",
       "category": "ROS 2, Simulation & Navigation",
       "tier": "structured",
-      "summary": "A `rosbag2` recording saves timestamped ROS 2 messages (in MCAP or SQLite3 format) to disk so you can replay real robot runs offline, reproduce rare field crashes, and test new algorithms with zero hardware risk.",
+      "summary": "A `rosbag2` recording saves timestamped ROS 2 messages (in MCAP or SQLite3 format) to disk so you can replay real robot runs offline, reproduce rare field crashes, and test new algorithms without the target controller risk.",
       "how_it_works_md": "### 1. Capture once, debug endlessly\nWhen a mobile robot drifts or misses an obstacle in the warehouse, running `ros2 bag record` saves exact `/scan`, `/odom`, `/imu`, `/tf`, and `/tf_static` streams along with receive timestamps.\n\n### 2. Replay with simulated clock (`--clock`)\nDuring playback, `ros2 bag play run.mcap --clock` publishes `/clock`. Launching offline nodes with `use_sim_time:=true` makes TF2 buffers, EKF, and SLAM step along the recorded timeline instead of today's wall clock.\n\n### 3. MCAP format over SQLite3 for production\nModern ROS 2 favors MCAP because it handles high-bandwidth multi-GB recordings safely, supports compression, embeds message schemas directly inside the file (readable years later without rebuilding old packages), and tolerates sudden power cuts better.",
-      "worked_example_md": "```bash\n# Record field run (avoid raw uncompressed 4K camera unless SSD keeps up)\nros2 bag record -s mcap -o field_run_01 \\\n  /scan /imu/data /odom /tf /tf_static /cmd_vel /diagnostics\n\n# Replay deterministically against new EKF params\nros2 bag play field_run_01 --clock --rate 0.5\n```",
+      "worked_example_md": "```bash\n# Record field run (avoid raw uncompressed 4K camera unless SSD keeps up)\nros2 bag record -s mcap -o field_run_01 \\\n  /scan /imu/data /odom /tf /tf_static /cmd_vel /diagnostics\n\n# Replay recorded inputs against new EKF params\nros2 bag play field_run_01 --clock --rate 0.5\n```",
       "on_the_job": [
         "Always record `/tf_static` alongside `/tf` and sensor topics; without `/tf_static`, replaying LiDAR scans loses the sensor mounting offsets completely.",
         "Use a circular ring-buffer recorder on field robots that automatically dumps the last 60 seconds whenever an E-stop, fault, or collision triggers.",
@@ -412,7 +408,6 @@
         }
       ],
       "related_terms": ["ROS 2 DDS and QoS", "TF2 Transform Tree", "Simulation Regression CI"],
-      "visual_key": null,
       "chapter_slug": "rob_ch06_l06"
     },
     {
@@ -441,7 +436,6 @@
         }
       ],
       "related_terms": ["SIL vs HIL", "URDF and Xacro", "Sensor Noise Model", "Sim-to-Real Gap"],
-      "visual_key": null,
       "chapter_slug": "rob_ch07_l01"
     },
     {
@@ -451,7 +445,7 @@
       "tier": "structured",
       "summary": "A sensor noise model deliberately injects realistic Gaussian jitter, constant bias, random-walk drift, dropouts, and quantization into simulated sensors so algorithms are hardened before touching real hardware.",
       "how_it_works_md": "### 1. Why noiseless simulation creates false confidence\nPerfect simulated LiDAR rays and zero-drift IMUs let naive controllers and un-tuned EKFs score 100% in Gazebo. The moment the same stack hits real dust, floor vibration, and MEMS bias, it crashes within minutes.\n\n### 2. Three distinct IMU errors to model\nReal IMUs combine white noise (frame-to-frame jitter), constant turn-on bias (e.g. `+0.02 rad/s` even when parked), and slow bias random walk driven by temperature changes. Modeling all three catches missing calibration routines early.\n\n### 3. Range sensor dropouts and latency\nAdd occasional `inf`/NaN returns (simulating dark black surfaces or glass), Gaussian range spread (e.g. `sigma = 0.015 m` for a hobby LiDAR), and 20 to 60 ms transport latency so staleness checks and EKF outlier gates get exercised in SIL.",
-      "worked_example_md": "```text\nIMU gyroscope noise profile (typical consumer MEMS):\n  White noise stddev: 0.0002 rad/s\n  Turn-on bias:       +/- 0.015 rad/s (0.86 deg/s -> 51 deg/min if ignored!)\n  Bias random walk:   0.00001 rad/s^2\n\nLiDAR range noise:\n  stddev = 0.015 m, dropout rate = 1.5%, simulated latency = 35 ms\n```",
+      "worked_example_md": "```text\nIMU gyroscope noise profile (typical consumer MEMS):\n  White noise stddev: 0.0002 rad/s\n  Turn-on bias:       +/- 0.015 rad/s (0.86 deg/s -> 51.6 deg/min if ignored!)\n  Bias random walk:   0.00001 rad/s standard deviation per simulation step\n\nLiDAR range noise:\n  stddev = 0.015 m, dropout rate = 1.5%, simulated latency = 35 ms\n```",
       "on_the_job": [
         "Pull real noise numbers directly from a 10-minute stationary recording on your actual sensor rather than guessing numbers from datasheets.",
         "Inject 1 to 2% outlier spikes and brief 200 ms sensor blackouts into SIL tests to verify watchdog and EKF fallback behavior.",
@@ -470,7 +464,6 @@
         }
       ],
       "related_terms": ["IMU Bias Drift", "Extended Kalman Filter", "SIL vs HIL", "Sim-to-Real Gap"],
-      "visual_key": null,
       "chapter_slug": "rob_ch07_l02"
     },
     {
@@ -499,7 +492,6 @@
         }
       ],
       "related_terms": ["SIL vs HIL", "rosbag Replay", "Gazebo Physics Step", "colcon Workspace"],
-      "visual_key": null,
       "chapter_slug": "rob_ch07_l05"
     },
     {
@@ -528,7 +520,6 @@
         }
       ],
       "related_terms": ["Occupancy Grid", "SLAM Loop Closure", "IMU Bias Drift", "Odometry Drift"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l01"
     },
     {
@@ -557,7 +548,6 @@
         }
       ],
       "related_terms": ["Extended Kalman Filter", "Sensor Noise Model", "Covariance Matrix", "Odometry Drift"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l01"
     },
     {
@@ -566,7 +556,7 @@
       "category": "ROS 2, Simulation & Navigation",
       "tier": "structured",
       "summary": "A covariance matrix summarizes both the spread (variance) of each state variable along its diagonal and how errors in two variables move together (off-diagonal correlation), telling filters like EKF how much to trust each estimate.",
-      "how_it_works_md": "### 1. Reading the diagonal and off-diagonal terms\nFor a 2D pose `(x, y, yaw)`, the 3x3 covariance matrix puts variances (`sigma_x^2`, `sigma_y^2`, `sigma_yaw^2`) on the diagonal. Off-diagonal entries like `cov(x, y)` capture tilted uncertainty ellipses, such as knowing you are somewhere along a long diagonal corridor.\n\n### 2. Why variance grows squared\nIf standard deviation in `x` is `0.10 m`, the variance entry in ROS `pose.covariance[0]` is `0.10^2 = 0.01 m^2`. Mixing up standard deviation with variance (`0.1` vs `0.01`) skews EKF weighting by 10x.\n\n### 3. ROS 6x6 flattened layout\nIn `PoseWithCovariance`, ROS flattens a 6x6 matrix (`x, y, z, roll, pitch, yaw`) into 36 doubles: index `0` is `var(x)`, `7` is `var(y)`, `14` is `var(z)`, `21` is `var(roll)`, `28` is `var(pitch)`, and `35` is `var(yaw)`. Matrices must stay symmetric and positive semi-definite.",
+      "how_it_works_md": "### 1. Reading the diagonal and off-diagonal terms\nFor a 2D pose `(x, y, yaw)`, the 3x3 covariance matrix puts variances (`sigma_x^2`, `sigma_y^2`, `sigma_yaw^2`) on the diagonal. Off-diagonal entries like `cov(x, y)` capture tilted uncertainty ellipses, such as knowing you are somewhere along a long diagonal corridor.\n\n### 2. Why variance grows squared\nIf standard deviation in `x` is `0.10 m`, the variance entry in ROS `pose.covariance[0]` is `0.10^2 = 0.01 m^2`. Mixing up standard deviation with variance (`0.1` vs `0.01`) changes the reported variance by a factor of ten. The gain also depends on prior uncertainty.\n\n### 3. ROS 6x6 flattened layout\nIn `PoseWithCovariance`, ROS flattens a 6x6 matrix (`x, y, z, roll, pitch, yaw`) into 36 doubles: index `0` is `var(x)`, `7` is `var(y)`, `14` is `var(z)`, `21` is `var(roll)`, `28` is `var(pitch)`, and `35` is `var(yaw)`. Matrices must stay symmetric and positive semi-definite.",
       "worked_example_md": "```text\nROS 6x6 pose.covariance diagonals (indices 0, 7, 14, 21, 28, 35):\n  x stddev   = 0.05 m    -> [0]  = 0.0025\n  y stddev   = 0.05 m    -> [7]  = 0.0025\n  z stddev   = 1e-3 m    -> [14] = 1e-6  (flat 2D floor)\n  yaw stddev = 0.03 rad  -> [35] = 0.0009 (~1.7 deg)\n\nOff-diagonal cov(x, yaw) > 0 grows naturally while turning forward!\n```",
       "on_the_job": [
         "Always check squared units when entering covariance numbers into YAML (`sigma^2`, not `sigma`) so sensor fusion weights match real noise.",
@@ -586,7 +576,6 @@
         }
       ],
       "related_terms": ["Extended Kalman Filter", "IMU Bias Drift", "AMCL Particle Filter"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l02"
     },
     {
@@ -615,7 +604,6 @@
         }
       ],
       "related_terms": ["Extended Kalman Filter", "Occupancy Grid", "TF2 Transform Tree"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l04"
     },
     {
@@ -644,7 +632,6 @@
         }
       ],
       "related_terms": ["Nav2 Costmap", "A* vs DWB Planner", "Recovery Behaviors", "ROS 2 Actions"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l04"
     },
     {
@@ -673,7 +660,6 @@
         }
       ],
       "related_terms": ["Nav2 Behavior Tree", "Nav2 Costmap", "FMEA and Fail-Safe Design"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l05"
     },
     {
@@ -682,8 +668,8 @@
       "category": "ROS 2, Simulation & Navigation",
       "tier": "structured",
       "summary": "A docking fiducial (such as an AprilTag, ArUco marker, or V-shaped LiDAR reflector) gives a returning robot millimeter-level relative pose alignment for the final 1.5 m into charging contacts where global AMCL accuracy (+/- 5 cm) is too coarse.",
-      "how_it_works_md": "### 1. Why normal Nav2 stops too far and too crooked\nGlobal localization typically drifts 3 to 8 cm and 2 to 4 degrees. Charging pins and mechanical latches need roughly +/- 1 cm lateral alignment and +/- 2 degrees yaw, so navigation hands off to a dedicated local visual/LiDAR docking controller near the station.\n\n### 2. Coarse approach then tight visual servo\nNav2 navigates to a staging waypoint 1.2 m straight in front of the dock. The camera detects the known-size AprilTag (using `solvePnP` with calibrated intrinsics) to compute 6-DOF pose `(x, y, z, yaw)` and drives smoothly down the centerline at slow speed (0.05 to 0.12 m/s).\n\n### 3. Hardware handshake confirms contact\nNever trust pose alone to say 'docked'. Require physical confirmation via spring-loaded contact voltage detection, charging current rise, or limit switch closure, with an abort-and-retry loop if current fails to appear within 3 s.",
-      "worked_example_md": "```text\nCharging dock funnel tolerance: +/- 1.5 cm lateral, +/- 2.5 deg yaw\nStage 1 (Nav2):         stops at staging pose 1.2 m out (+/- 6 cm error)\nStage 2 (AprilTag PnP): 16 cm matte tag at 1.0 m -> ~0.4 cm lateral accuracy\nStage 3 (Final creep):  0.06 m/s until dock Vref >= 24.0 V & Ichg > 0.5 A\nFail rule: if tag lost > 0.5 s OR no charge current in 3 s -> back out & retry (max 2)\n```",
+      "how_it_works_md": "### 1. Why normal Nav2 stops too far and too crooked\nGlobal localization typically drifts 3 to 8 cm and 2 to 4 degrees. Charging pins and mechanical latches need roughly +/- 1 cm lateral alignment and +/- 2 degrees yaw, so navigation hands off to a dedicated local visual/LiDAR docking controller near the station.\n\n### 2. Coarse approach then tight visual servo\nNav2 navigates to a staging waypoint 1.2 m straight in front of the dock. The camera detects the known-size AprilTag (using `solvePnP` with calibrated intrinsics) to compute 6-DOF pose (translation plus roll, pitch and yaw) and drives smoothly down the centerline at slow speed (0.05 to 0.12 m/s).\n\n### 3. Hardware handshake confirms contact\nNever trust pose alone to say 'docked'. Require physical confirmation via spring-loaded contact voltage detection, charging current rise, or limit switch closure, with an abort-and-retry loop if current fails to appear within 3 s.",
+      "worked_example_md": "```text\nCharging dock funnel tolerance: +/- 1.5 cm lateral, +/- 2.5 deg yaw\nStage 1 (Nav2):         stops at staging pose 1.2 m out (+/- 6 cm error)\nStage 2 (AprilTag PnP): example measured lateral error of 0.4 cm for a 16 cm tag at 1.0 m\nStage 3 (Final creep):  0.06 m/s until dock Vref >= 24.0 V & Ichg > 0.5 A\nFail rule: if tag lost > 0.5 s OR no charge current in 3 s -> back out & retry (max 2)\n```",
       "on_the_job": [
         "Print AprilTags matte (non-glossy) and keep rigid backing flat; overhead LED glare off glossy paper drops tag detection sharply.",
         "Measure the exact tag edge length with calipers and verify camera intrinsics calibration; a 5% wrong tag size shifts estimated distance by 5%.",
@@ -702,7 +688,6 @@
         }
       ],
       "related_terms": ["Camera Calibration", "Pinhole Camera Model", "BMS Battery Protection", "Recovery Behaviors"],
-      "visual_key": null,
       "chapter_slug": "rob_ch08_l05"
     }
   ]

@@ -40,6 +40,11 @@ def test_ik_full_extension_and_unreachable_errors():
     assert math.isclose(t1, 0.0, abs_tol=1e-6)
     assert math.isclose(t2, 0.0, abs_tol=1e-6)
 
+    # Full reach where rounding makes cos(theta2) 1.0000000000000009.
+    t1, t2 = inverse_kinematics_2dof(1.0, 0.1, 1.1, 0.0)
+    assert math.isclose(t1, 0.0, abs_tol=1e-6)
+    assert math.isclose(t2, 0.0, abs_tol=1e-6)
+
     with pytest.raises(ValueError):
         inverse_kinematics_2dof(1.0, 0.5, 1.6, 0.0)
     with pytest.raises(ValueError):

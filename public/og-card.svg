@@ -21,8 +21,8 @@
     <text x="138" y="378" font-size="30" font-weight="700" fill="#60a5fa">96</text>
     <text x="138" y="405" font-size="14" fill="#a1a1aa">Interactive Lessons</text>
     <rect x="358" y="340" width="234" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
-    <text x="380" y="378" font-size="30" font-weight="700" fill="#4ade80">68</text>
-    <text x="380" y="405" font-size="14" fill="#a1a1aa">Live Circuit &amp; PCB Sims</text>
+    <text x="380" y="378" font-size="30" font-weight="700" fill="#4ade80">118</text>
+    <text x="380" y="405" font-size="14" fill="#a1a1aa">Interactive Simulators</text>
     <rect x="610" y="340" width="224" height="84" rx="14" fill="#14141c" stroke="#27273a"/>
     <text x="632" y="378" font-size="30" font-weight="700" fill="#fbbf24">186</text>
     <text x="632" y="405" font-size="14" fill="#a1a1aa">Technical Deep Dives</text>

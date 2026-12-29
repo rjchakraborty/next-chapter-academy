@@ -7,7 +7,7 @@
       "part_title": "Part 7: Forward Deployed Engineering",
       "skill_id": "fde_decomposition_scoping",
       "title": "FDE Decomposition (Decomp) and 1-to-2 Week MVP Scoping",
-      "subtitle": "How to crush the decisive ambiguity round used by Palantir, Scale AI, OpenAI FDE, and top AI startups.",
+      "subtitle": "How to crush the decisive ambiguity round that Palantir made famous and many forward-deployed teams now use.",
       "estimated_min": 12,
       "difficulty": 3,
       "analogy_title": "Act Like an ER Doctor Before Drawing a Hospital Blueprint",
@@ -16,14 +16,10 @@
       "production_failure": "An FDE team spent 4 months building a real-time route optimizer on GPS telemetry before discovering 70 percent of late deliveries actually came from slow warehouse dock loading, not road traffic.",
       "worked_example": "For the freight prompt: Step 1 asks root cause (traffic vs dock), Step 2 confirms pilot metric (1 hub, late windows -15%), Step 3 inspects GPS/ERP freshness and read-only access, Step 4 ships a dispatcher alert dashboard in 2 weeks, Step 5 tracks overrides to learn.",
       "interview_angles": [
-        "Your baseline diagnostic showed strong instincts on data freshness and rate limits (68/100)! Adding root-cause + daily user + 30-day KPI pushes you past 90.",
+        "Asking about data freshness and rate limits is a good start. Asking about root cause, the daily user and a 30-day KPI first is what makes the answer strong.",
         "Always propose human-in-the-loop approval for Week 1 before suggesting full automation.",
         "Speak plainly in business impact rather than buzzword stacks."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "fde"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Decomposition",
@@ -75,6 +71,9 @@
           "trap_note": "Call out false negatives (regulatory fines) vs false positives (analyst workload).",
           "difficulty": 3
         }
+      ],
+      "sims": [
+        "fde_triage"
       ]
     },
     {
@@ -89,18 +88,14 @@
       "difficulty": 3,
       "analogy_title": "Two Postmen Dropping the Same Bill at the Same Second",
       "analogy_body": "If two postmen ring your doorbell together carrying copies of Bill #123, checking a sticky note inside your head ('have I seen #123?') fails when both ask before you write it down. You need an in-flight lock for the current second, a durable unique DB slot forever, and a size limit so old sticky notes do not bury your desk.",
-      "body_markdown": "Real FDE work rarely starts from a blank folder. You get dropped into a customer's messy Node.js or Python integration 30 minutes before an exec demo, staring at duplicate database rows and out-of-memory crashes every 4 hours.\n\nFollow a calm three-step bug hunt: first, spot duplicate delivery IDs in logs (webhook providers ALWAYS guarantee at-least-once delivery, meaning duplicates happen routinely during retries). Second, look for check-then-insert race conditions: two concurrent requests both run if (!seen.has(id)) before async saveToDb finishes, so BOTH write duplicate rows. Third, check globals like Maps or Arrays that grow endlessly with zero eviction or TTL, causing steady RAM leaks until OOMKilled.\n\nFix all three cleanly: track an inFlight Promise map so simultaneous arrivals for the same event ID await the exact same ongoing write. Enforce a bounded LRU cache (using JS Map insertion order: delete and re-set on hit, evict keys().next().value when size exceeds maxCacheSize) so memory stays flat forever. Add exponential backoff retry (baseDelay * 2^attempt) for flaky downstream APIs.\n\nAnd remember horizontal scale: in-memory Maps only protect ONE pod. Across 3 Kubernetes pods, real idempotency requires a PostgreSQL UNIQUE constraint (INSERT ... ON CONFLICT DO NOTHING) or Redis SET NX EX, plus fast HTTP 200 acknowledgement after durable queueing so slow downstream work never triggers retry storms.",
-      "production_failure": "A billing webhook handler ran a 10-second PDF sync inline before replying HTTP 200. The provider timed out at 5 seconds, retried three times, and inserted four duplicate invoices per customer.",
+      "body_markdown": "Real FDE work rarely starts from a blank folder. You get dropped into a customer's messy Node.js or Python integration 30 minutes before an exec demo, staring at duplicate database rows and out-of-memory crashes every 4 hours.\n\nFollow a calm three-step bug hunt: first, spot duplicate delivery IDs in logs (most webhook providers deliver at least once and retry on timeout, so duplicates are routine). Second, look for check-then-insert race conditions: two concurrent requests both run if (!seen.has(id)) before async saveToDb finishes, so BOTH write duplicate rows. Third, check globals like Maps or Arrays that grow endlessly with zero eviction or TTL, causing steady RAM leaks until OOMKilled.\n\nFix all three cleanly: track an inFlight Promise map so simultaneous arrivals for the same event ID await the exact same ongoing write. Enforce a bounded LRU cache (using JS Map insertion order: delete and re-set on hit, evict keys().next().value when size exceeds maxCacheSize) so memory stays flat forever. Add exponential backoff retry (baseDelay * 2^attempt) for flaky downstream APIs.\n\nAnd remember horizontal scale: in-memory Maps only protect ONE pod. Across 3 Kubernetes pods, real idempotency requires a PostgreSQL UNIQUE constraint (INSERT ... ON CONFLICT DO NOTHING) or Redis SET NX EX, plus fast HTTP 200 acknowledgement after durable queueing so slow downstream work never triggers retry storms.",
+      "production_failure": "A billing webhook handler ran a 10-second PDF sync inline before replying HTTP 200. The provider timed out at 5 seconds, retried three times, and each customer ended up with four copies of the same invoice.",
       "worked_example": "With maxCacheSize = 3: insert e1, e2, e3. Touch e1 (moves e1 to newest; order is now [e2, e3, e1]). Insert e4 -> evicts oldest (e2), leaving [e3, e1, e4]. Memory stays capped at 3 forever.",
       "interview_angles": [
         "Explain both single-process concurrency (inFlight map) AND multi-pod durability (DB UNIQUE constraint).",
         "Always note why webhook endpoints return HTTP 200 quickly after durable enqueue.",
         "Use exponential backoff with capped retries and dead-letter queues for poison pills."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "webhook"
-      },
       "lab_id": "06_fde_live_debug_node",
       "jargon_terms": [
         "Idempotency",
@@ -143,7 +138,7 @@
           "options": [
             "LLMs block HTTP 200",
             "JSON cannot survive 15 seconds",
-            "Providers time out around 5 seconds and retry repeatedly, causing cascading duplicate storms",
+            "Providers time out within seconds (Slack 3 s, Shopify 5 s) and often retry, causing cascading duplicate storms",
             "Queues run slower"
           ],
           "correct_index": 2,
@@ -152,6 +147,10 @@
           "trap_note": "Always verify webhook HMAC signatures before accepting payloads.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "webhook_race",
+        "exponential_backoff_jitter"
       ]
     },
     {
@@ -174,10 +173,6 @@
         "Communicate honestly during outages; transparency builds long-term trust.",
         "Tie build-vs-buy straight to team size, maintenance cost, and competitive edge."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "fde"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Decomposition"
@@ -228,6 +223,9 @@
           "trap_note": "Tie every buy decision back to maintenance hours saved.",
           "difficulty": 1
         }
+      ],
+      "sims": [
+        "canary_rollout"
       ]
     },
     {
@@ -242,18 +240,14 @@
       "difficulty": 2,
       "analogy_title": "One Megaphone in a Kitchen Full of Cooks",
       "analogy_body": "Standard CPython's GIL is like one shared megaphone inside a kitchen. Only one cook can read Python instructions aloud at a time, so adding 8 cooks does not chop onions faster (CPU work). While one cook waits for the oven timer (network/API call), they drop the megaphone so another cook can load their pan right away.",
-      "body_markdown": "Your resume lists 2 years of production Python, and it is the #1 skill matched across 349 of your Next Chapter Academy targets. Expect crisp runtime questions that quickly spot engineers who only copy-paste snippets.\n\nFirst, the Global Interpreter Lock (GIL): CPython protects reference-counted memory with one lock so only one thread runs Python bytecode at once. That means threading gives ZERO speedup on heavy CPU-bound Python loops (use multiprocessing or C/Rust extensions like NumPy and ONNX which release the GIL). Threads and asyncio DO shine on I/O-bound waits (LLM HTTP calls, database queries, disk reads).\n\nSecond, mutable default arguments: def add_item(x, items=[]): creates that list ONCE when Python defines the function, NOT every time you call it! Every caller ends up sharing and polluting the exact same list across requests. Always default to items=None and create items = [] inside the function body.\n\nThird, know lists vs dicts vs sets (dict/set lookups are O(1) average hash lookups, list membership checks are O(n) scans), generators (yield computes items lazily keeping RAM tiny on giant logs), and type hints plus Pydantic for clean runtime contracts.",
+      "body_markdown": "Your resume lists 2 years of production Python, one of the most requested skills in AI engineering job posts. Expect crisp runtime questions that quickly spot engineers who only copy-paste snippets.\n\nFirst, the Global Interpreter Lock (GIL): In a GIL-enabled CPython interpreter, only one thread executes Python bytecode at a time. For CPU-bound loops, consider processes, native operations that release the GIL, or a compatible free-threaded build (available since CPython 3.13). Threads and asyncio DO shine on I/O-bound waits (LLM HTTP calls, database queries, plus disk reads through threads).\n\nSecond, mutable default arguments: def add_item(x, items=[]): creates that list ONCE when Python defines the function, NOT every time you call it! Every caller ends up sharing and polluting the exact same list across requests. Always default to items=None and create items = [] inside the function body.\n\nThird, know lists vs dicts vs sets (dict/set lookups are O(1) average hash lookups, list membership checks are O(n) scans), generators (yield computes items lazily keeping RAM tiny on giant logs), and type hints plus Pydantic for clean runtime contracts.",
       "production_failure": "A FastAPI helper used headers={} as a default argument and accidentally leaked one user's Authorization header onto the next user's outgoing request.",
       "worked_example": "def f(x, acc=[]): acc.append(x); return acc. Calling f(1) returns [1]. Calling f(2) returns [1, 2]! Fix with def f(x, acc=None): acc = [] if acc is None else acc.",
       "interview_angles": [
         "Pick cleanly among asyncio (many I/O waits), threading (blocking I/O SDKs), and multiprocessing (heavy Python CPU).",
-        "Mention CPython free-threaded experiments (PEP 703) briefly only as bonus context.",
+        "Mention the free-threaded CPython build (PEP 703, officially supported but still optional since 3.14) briefly as bonus context.",
         "Explain why dict/set lookup beats scanning lists inside hot loops."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "gil"
-      },
       "lab_id": null,
       "jargon_terms": [
         "GIL",
@@ -262,15 +256,15 @@
       "inline_quizzes": [
         {
           "quiz_id": "q_ch22_1",
-          "question": "Why does Python threading NOT speed up a pure Python loop crunching prime numbers across 4 CPU cores?",
+          "question": "In one GIL-enabled CPython interpreter, why can’t threads parallelize a pure Python loop crunching prime numbers across 4 CPU cores?",
           "options": [
             "CPython disables loops",
             "Prime math needs Redis",
             "Threads only work on Windows",
-            "The GIL lets only one thread execute Python bytecode at a time inside one process"
+            "The GIL lets only one thread execute Python bytecode at a time in that interpreter"
           ],
           "correct_index": 3,
-          "explanation": "Use multiprocessing (separate processes, separate GILs) or C/Rust libraries like NumPy for true CPU parallelism.",
+          "explanation": "Processes, native operations that release the GIL and free-threaded CPython can run CPU work in parallel.",
           "reteach_analogy": "One megaphone means only one cook talks at a time, even with 4 cooks standing in the room.",
           "trap_note": "Threading DOES still help I/O-bound network waits because threads release the GIL during OS waits.",
           "difficulty": 2
@@ -305,6 +299,9 @@
           "trap_note": "Great pattern for streaming LLM chunks too.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "gil"
       ]
     },
     {
@@ -319,18 +316,14 @@
       "difficulty": 2,
       "analogy_title": "One Fast Bartender Sliding Orders to the Kitchen",
       "analogy_body": "Node.js is one fast bartender handling 50 customers smoothly by taking orders, sliding tickets into the kitchen (OS sockets and libuv pool), and immediately helping the next guest. Everything moves smoothly until the bartender stops to crush ice by hand for 2 minutes (sync loop), freezing the entire bar.",
-      "body_markdown": "Your resume claims 3 years of Node.js (330 matching Next Chapter Academy targets). Interviewers love testing one question: 'Node.js runs JS on a single main thread, so how does it serve thousands of users at once?'\n\nAnswer crisply: Node delegates network socket waits to the OS kernel (epoll/kqueue) and delegates certain file, DNS, and crypto work to a small libuv thread pool. Your JS main thread only wakes up briefly when I/O finishes to execute callbacks or Promise continuations.\n\nBecause JS shares one main thread, synchronous CPU-heavy tasks (JSON.parse on a 150 MB payload, catastrophic regex backtracking, tight crypto loops, or fs.readFileSync) block EVERY concurrent user simultaneously. Offload heavy CPU work to worker_threads or a separate queue/service.\n\nAlso know Promise microtask priority: resolved Promise .then/await callbacks sit in the microtask queue, which drains completely BEFORE the event loop advances to setTimeout timers or fresh I/O phases. And contrast Promise.all (fails fast on first rejection) with Promise.allSettled (waits for every call and reports individual successes and failures, ideal when firing 5 parallel LLM or webhook calls).",
+      "body_markdown": "Your resume claims 3 years of Node.js. Interviewers love testing one question: 'Node.js runs JS on a single main thread, so how does it serve thousands of users at once?'\n\nAnswer crisply: Node delegates network socket waits to the OS kernel (epoll/kqueue) and delegates certain file, DNS, and crypto work to a small libuv thread pool. Your JS main thread only wakes up briefly when I/O finishes to execute callbacks or Promise continuations.\n\nBecause JS shares one main thread, synchronous CPU-heavy tasks (JSON.parse on a 150 MB payload, catastrophic regex backtracking, tight crypto loops, or fs.readFileSync) block EVERY concurrent user simultaneously. Offload heavy CPU work to worker_threads or a separate queue/service.\n\nAlso know Promise microtask priority: resolved Promise .then/await callbacks sit in the microtask queue, which drains completely BEFORE the event loop advances to setTimeout timers or fresh I/O phases. And contrast Promise.all (fails fast on first rejection) with Promise.allSettled (waits for every call and reports individual successes and failures, ideal when firing 5 parallel LLM or webhook calls).",
       "production_failure": "A Node.js API added an unescaped user regex to validate chat messages. One long string triggered catastrophic backtracking, pegging the single JS thread at 100 percent CPU and taking down health checks across every route.",
-      "worked_example": "When enriching 5 leads with LLM calls: Promise.all drops all 5 if lead #3 hits a 429. Promise.allSettled keeps the 4 succeeded results and lets you retry only lead #3.",
+      "worked_example": "When enriching five leads with fetch, check response.ok and explicitly reject unsuccessful responses. HTTP 429 alone does not reject fetch. Promise.all rejects on the first rejection without cancelling the other calls. Promise.allSettled reports each result so you can retry the failed call if safe.",
       "interview_angles": [
         "Never say Node has zero threads anywhere (clarify libuv thread pool exists).",
         "Distinguish Promise.all vs Promise.allSettled cleanly.",
         "Know how to offload heavy CPU work without freezing Express/Next.js routes."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "eventloop"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Event Loop"
@@ -343,10 +336,10 @@
             "It ignores 1,999 requests",
             "It doubles CPU clock speed",
             "It silently converts JS to C++",
-            "It hands non-blocking I/O waits to the OS kernel and libuv pool while keeping the main thread free for callbacks"
+            "Network sockets use OS readiness or completion notifications, freeing the loop to serve other requests"
           ],
           "correct_index": 3,
-          "explanation": "Non-blocking I/O delegates waiting outside the JS thread so callbacks run immediately when replies arrive.",
+          "explanation": "The event loop runs callbacks when it reaches them. Some operations such as file I/O use the libuv worker pool.",
           "reteach_analogy": "One bartender handles 50 tables smoothly as long as drinks brew in the background.",
           "trap_note": "Heavy synchronous JS loops still stall every single request simultaneously.",
           "difficulty": 1
@@ -368,19 +361,22 @@
         },
         {
           "quiz_id": "q_ch23_3",
-          "question": "In the Node.js event loop, which queue drains FIRST before timers like setTimeout(fn, 0)?",
+          "question": "At the end of synchronous top-level CommonJS code in Node.js, what runs before a newly scheduled zero-delay timer?",
           "options": [
             "DNS timeout queue",
             "Disk backup queue",
-            "Microtask queue (process.nextTick and resolved Promise callbacks)",
+            "The process.nextTick queue, then Promise microtasks",
             "Browser repaint queue"
           ],
           "correct_index": 2,
-          "explanation": "Microtasks execute immediately after the current turn completes, before the loop advances to timer or I/O phases.",
+          "explanation": "Node drains the nextTick queue before Promise jobs in this CommonJS example. Top-level ES module evaluation already occurs inside a microtask and can reverse that order.",
           "reteach_analogy": "Clearing urgent quick slips pinned right beside the register before checking the wall clock.",
           "trap_note": "Infinite recursive microtasks can starve I/O completely.",
           "difficulty": 3
         }
+      ],
+      "sims": [
+        "event_loop"
       ]
     },
     {
@@ -396,17 +392,13 @@
       "analogy_title": "Elevator Floor Buttons vs ATM Cash Dispense, and Bookmarks vs Recounting",
       "analogy_body": "Pressing floor 5 ten times still goes to floor 5 once (idempotent). Hitting 'dispense Rs 500' twice pays Rs 1,000 unless you stamp a one-time ticket (Idempotency-Key). Cursor pagination puts a bookmark between pages instead of re-counting from page 1 on every scroll.",
       "body_markdown": "Clean API design shows up in nearly every backend and FDE loop. Start with HTTP semantics: GET, PUT (full replace), and DELETE are Idempotent (repeating leaves identical server state), while POST (create/charge) is NOT. Note that idempotent does NOT mean safe: DELETE changes state even though repeating it returns the same end state. Protect payment or ticket POST endpoints with a client-supplied Idempotency-Key header stored beside the request hash and cached response.\n\nKnow sharp HTTP status codes: 401 means unauthenticated (who are you? missing/bad login), 403 means forbidden (I know who you are, you lack permission), 409 means state conflict, and 429 means rate limited (Too Many Requests).\n\nCompare JWT versus opaque session tokens honestly. JWTs avoid a DB lookup on every request, which helps scale, BUT revoking a compromised JWT before expiry is hard without a blocklist or short TTL plus refresh tokens. Opaque HttpOnly cookies are effortless to revoke immediately inside Redis/Postgres.\n\nFinally, on large tables replace OFFSET/LIMIT with Cursor Pagination: WHERE (created_at, id) < (cursor_ts, cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20. OFFSET 5,000,000 scans and discards 5 million rows and duplicates items when new rows insert mid-scroll; cursor seeks stay fast O(log N) forever.",
-      "production_failure": "A mobile feed used OFFSET/LIMIT pagination on a busy table. Users scrolling down saw duplicate posts whenever fresh rows inserted at the top, and page 500 stalled Postgres for 4 seconds.",
-      "worked_example": "Cursor query uses composite index (created_at DESC, id DESC). Passing the last seen tuple (2026-12-24T06:00:00Z, 9481) jumps straight to row 9480 in a few B-tree steps regardless of table depth.",
+      "production_failure": "A mobile feed used OFFSET/LIMIT pagination on a busy table. Users scrolling down saw duplicate posts whenever fresh rows inserted at the top, and page 50,000 stalled Postgres for 4 seconds.",
+      "worked_example": "Cursor query uses composite index (created_at DESC, id DESC). Passing the last seen tuple (2026-12-24T06:00:00Z, 9481) jumps straight to the next older row in a few B-tree steps regardless of table depth.",
       "interview_angles": [
         "Keep 401 vs 403 crisp and exact.",
         "Explain JWT revocation tradeoffs clearly.",
         "Always defend cursor pagination using both performance and live-insert consistency."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "btree"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Idempotency",
@@ -436,7 +428,7 @@
             "OFFSET cannot sort dates",
             "OFFSET encrypts output",
             "Cursor ignores WHERE clauses",
-            "Cursor seeks directly via an index in O(log N) and avoids duplicate/skipped rows when new rows insert mid-scroll"
+            "With a matching index and stable unique sort keys, a cursor can seek past the last row without counting a large offset"
           ],
           "correct_index": 3,
           "explanation": "OFFSET still reads and discards 5 million rows before returning 20, and shifts page boundaries whenever rows change.",
@@ -459,6 +451,9 @@
           "trap_note": "Short access JWT + revocable refresh token balances both worlds.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "pagination"
       ]
     },
     {
@@ -472,8 +467,8 @@
       "estimated_min": 13,
       "difficulty": 3,
       "analogy_title": "Textbook Index Pages, Locked Fridge Doors, and Hot Kitchen Counters",
-      "analogy_body": "A B-tree index is the sorted alphabetical index at the back of a textbook (~20 steps for 10 million rows). Adding 10 extra indexes means rewriting 10 index pages on every single edit. Redis is a super-fast RAM-first counter beside the kitchen (with optional persistence), while PostgreSQL is the durable vault ledger.",
-      "body_markdown": "In your diagnostic, you nailed index write overhead and Redis TTL usage cleanly (64/100). Four sharp upgrades push this straight into senior territory.\n\nFirst, B-Tree Index internals: Postgres stores index keys sorted inside a balanced shallow tree pointing to table row locations. Searching 10,000,000 rows traverses roughly 3 to 4 tree levels (around 24 key comparisons, log2(10M)) instead of scanning all 10 million rows. Remember the leftmost prefix rule for composite indexes: an index on (tenant_id, created_at) accelerates WHERE tenant_id = X AND created_at > Y, but NOT WHERE created_at > Y alone. Diagnose slow queries with EXPLAIN (ANALYZE, BUFFERS).\n\nSecond, exact Redis phrasing: NEVER call Redis simply 'a persistent database' in an interview. Call it an in-memory (RAM-first) key-value store giving sub-millisecond reads, TTL expiration, rate limits, pub/sub, and locks, with optional RDB/AOF persistence. Protect hot Redis keys from Cache Stampede using jittered TTL plus single-flight coalescing so 100 concurrent misses run only 1 DB load.\n\nThird, MongoDB versus PostgreSQL tradeoffs: default to PostgreSQL when you need relational joins, strict ACID transactions, and strong schema integrity. Reach for MongoDB when schemas evolve rapidly across nested document payloads (such as heterogeneous catalog or event documents) where reading and writing one self-contained JSON document avoids heavy multi-table joins.\n\nFourth, ACID concurrency: imagine two requests withdraw Rs 80 simultaneously from a Rs 100 balance. Reading in Python/Node memory outside a transaction lets both pass and overdraft the account (lost update!). Prevent it with either atomic conditional UPDATE (UPDATE accounts SET balance = balance - 80 WHERE id = 1 AND balance >= 80) or Optimistic Locking (WHERE version = expected_version) or SELECT ... FOR UPDATE inside a transaction, plus a CHECK (balance >= 0) constraint.",
+      "analogy_body": "A B-tree index is the sorted alphabetical index at the back of a textbook (~24 comparisons for 10 million rows). Adding 10 extra indexes means updating 10 more index pages on every insert. Redis is a super-fast RAM-first counter beside the kitchen (with optional persistence), while PostgreSQL is the durable vault ledger.",
+      "body_markdown": "Knowing that indexes slow down writes and that Redis keys need TTLs is the starting point. Four sharp upgrades push this straight into senior territory.\n\nFirst, B-Tree Index internals: Postgres stores index keys sorted inside a balanced shallow tree pointing to table row locations. Searching 10,000,000 rows traverses roughly 3 to 4 tree levels (around 24 key comparisons, log2(10M)) instead of scanning all 10 million rows. Remember the leftmost prefix rule for composite indexes: an index on (tenant_id, created_at) accelerates WHERE tenant_id = X AND created_at > Y, but NOT WHERE created_at > Y alone (PostgreSQL 18 can skip-scan the index, which only helps when there are few distinct tenant_id values). Diagnose slow queries with EXPLAIN (ANALYZE, BUFFERS).\n\nSecond, exact Redis phrasing: NEVER call Redis simply 'a persistent database' in an interview. Call it an in-memory (RAM-first) key-value store giving sub-millisecond reads, TTL expiration, rate limits, pub/sub, and locks, with optional RDB/AOF persistence. Protect hot Redis keys from Cache Stampede using jittered TTL plus single-flight coalescing so 100 concurrent misses run only 1 DB load.\n\nThird, MongoDB versus PostgreSQL tradeoffs: default to PostgreSQL when you need relational joins, strict ACID transactions, and strong schema integrity. Reach for MongoDB when schemas evolve rapidly across nested document payloads (such as heterogeneous catalog or event documents) where reading and writing one self-contained JSON document avoids heavy multi-table joins.\n\nFourth, ACID concurrency: imagine two requests withdraw Rs 80 simultaneously from a Rs 100 balance. Reading in Python/Node memory outside a transaction lets both pass and overdraft the account (lost update!). Prevent it with either atomic conditional UPDATE (UPDATE accounts SET balance = balance - 80 WHERE id = 1 AND balance >= 80) or Optimistic Locking (WHERE version = expected_version) or SELECT ... FOR UPDATE inside a transaction, plus a CHECK (balance >= 0) constraint.",
       "production_failure": "A wallet service checked balance >= amount in Node.js before issuing UPDATE. Two double-taps 3 ms apart both saw Rs 100 and drained Rs 160.",
       "worked_example": "Optimistic version flow: Read returns (balance=100, version=1). Request A updates WHERE version=1 -> succeeds (balance=20, version=2). Request B tries WHERE version=1 -> 0 rows updated! B re-reads (balance=20, version=2), rejects overdraft cleanly.",
       "interview_angles": [
@@ -481,10 +476,6 @@
         "Explain both write amplification of extra indexes and composite index leftmost prefix rule.",
         "Always move balance checks inside atomic SQL or optimistic/pessimistic transactions."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "btree"
-      },
       "lab_id": "12_postgres_acid_lru",
       "jargon_terms": [
         "B-Tree Index",
@@ -519,7 +510,7 @@
           "correct_index": 2,
           "explanation": "Composite B-tree indexes sort by the leading column first (leftmost prefix rule).",
           "reteach_analogy": "A phone book sorted by (City, Last Name) helps find 'Kolkata + Roy' instantly, not 'all Roys in India' without flipping every city.",
-          "trap_note": "Place high-selectivity equality columns before range columns when ordering composite indexes.",
+          "trap_note": "Place equality columns before range columns when ordering composite indexes.",
           "difficulty": 2
         },
         {
@@ -537,6 +528,11 @@
           "trap_note": "Always combine cache-aside with stampede guards on high-traffic endpoints.",
           "difficulty": 3
         }
+      ],
+      "sims": [
+        "b_tree_index",
+        "acid_transaction",
+        "cache_stampede"
       ]
     },
     {
@@ -551,7 +547,7 @@
       "difficulty": 2,
       "analogy_title": "Separating the Kitchen Chefs From the Dining Room Waiters",
       "analogy_body": "In Flutter, BLoC keeps chefs (business logic and API calls) inside the kitchen while widgets act purely as waiters rendering state. Unclosed camera or purchase streams are like kitchen taps left running overnight: they leak RAM, drain phone battery, and drop paid receipts.",
-      "body_markdown": "Your web and Flutter experience is a rare differentiator when applying to Applied AI product startups that actually ship to phones and browsers rather than staying stuck in notebooks.\n\nOn the web (React/Next.js): Server Components and SSR render HTML on the server, hide private API keys safely, shrink shipped JavaScript bundles, and boost first paint and SEO. Client Components belong strictly on interactive islands (editors, canvases, live drag-and-drop, camera previews).\n\nOn mobile (Flutter across production mobile & web apps): explain clearly why BLoC/Cubit separates Event -> State transitions cleanly from Widget trees (predictable testing, fewer accidental full-screen rebuilds). Always tie CameraController.dispose() and stream subscriptions cleanly to lifecycle hooks and AppLifecycleState so backgrounding releases sensors cleanly. Run heavy image compression off the UI isolate before uploading to visual-search backends so animations stay 60fps.\n\nFor In-App Purchases (StoreKit and Google Play Billing): listen to purchase streams globally at app startup, ALWAYS verify purchase receipts server-side before unlocking paid entitlements (never trust client booleans!), and call completePurchase/acknowledge idempotently so stores do not auto-refund users after 3 days.",
+      "body_markdown": "Your web and Flutter experience is a rare differentiator when applying to Applied AI product startups that actually ship to phones and browsers rather than staying stuck in notebooks.\n\nOn the web (React/Next.js): Server Components and SSR render HTML on the server, hide private API keys safely, shrink shipped JavaScript bundles, and boost first paint and SEO. Client Components belong strictly on interactive islands (editors, canvases, live drag-and-drop, camera previews).\n\nOn mobile (Flutter across production mobile & web apps): explain clearly why BLoC/Cubit separates Event -> State transitions cleanly from Widget trees (predictable testing, fewer accidental full-screen rebuilds). Always tie CameraController.dispose() and stream subscriptions cleanly to lifecycle hooks and AppLifecycleState so backgrounding releases sensors cleanly. Run heavy image compression off the UI isolate before uploading to visual-search backends so animations stay 60fps.\n\nFor In-App Purchases (StoreKit and Google Play Billing): listen to purchase streams globally at app startup, ALWAYS verify purchase receipts server-side before unlocking paid entitlements (never trust client booleans!), and call completePurchase/acknowledge idempotently, because Google Play automatically refunds purchases not acknowledged within 3 days.",
       "production_failure": "A Flutter app verified subscriptions purely client-side and forgot to acknowledge Android purchases inside the global stream listener. Users got automatically refunded by Google Play 72 hours later while still seeing unlocked access.",
       "worked_example": "Visual-search upload flow: Capture photo -> release/pause preview when inactive -> compress off UI isolate -> send JPEG bytes to backend API -> return vector matches. Keeps phone cool and upload size small.",
       "interview_angles": [
@@ -559,10 +555,6 @@
         "Always insist on server-side IAP receipt verification and global purchase stream listeners.",
         "Frame review-before-write AI guidance as a practical mobile safety UX pattern."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "fde"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Idempotency"
@@ -575,10 +567,10 @@
             "Server Components use zero RAM",
             "RSC disables CSS",
             "Client Components cannot render buttons",
-            "DB queries and secrets never leave the server and less JavaScript ships to the browser"
+            "Query code and credentials can stay on the server, reducing the JavaScript sent to the browser"
           ],
           "correct_index": 3,
-          "explanation": "Server Components keep credentials server-side and cut shipped client JS bundles while delivering fast HTML.",
+          "explanation": "Server Components can fetch data without shipping the fetch code. Anything rendered or passed to a Client Component may reach the browser. Send only authorized fields.",
           "reteach_analogy": "Keeping the bank vault keys inside the back office rather than printing them on the customer brochure.",
           "trap_note": "Use Client Components only where browser interactivity or state hooks are needed.",
           "difficulty": 1
@@ -587,7 +579,7 @@
           "quiz_id": "q_ch26_2",
           "question": "Why must mobile apps verify StoreKit / Google Play purchase receipts on the backend instead of unlocking features locally right after purchase?",
           "options": [
-            "Client checks can be spoofed/tampered and missed acknowledgements trigger automatic store refunds",
+            "Client checks can be spoofed/tampered and missed Google Play acknowledgements trigger automatic refunds",
             "Phones cannot parse JSON",
             "Backends load images faster",
             "Firebase blocks local booleans"
@@ -613,6 +605,9 @@
           "trap_note": "Remember to dispose CameraController cleanly when widgets unmount or app backgrounds.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "frame_budget"
       ]
     },
     {
@@ -627,18 +622,14 @@
       "difficulty": 2,
       "analogy_title": "Separate Houses vs Apartments Sharing One Building Foundation",
       "analogy_body": "Virtual Machines are separate houses each carrying their own plumbing and power grid (full guest OS kernel). Docker containers are apartments sharing one building's foundation (host Linux kernel), separated by locked walls (namespaces) with utility meter caps (cgroups).",
-      "body_markdown": "Your resume mentions Docker, Kubernetes, and AWS/GCP/Azure ops. Interviews focus on practical production incidents rather than memorizing YAML flags.\n\nFirst, container vs VM: containers start in milliseconds because they share the host Linux kernel instead of booting a full guest OS. Isolation comes from Linux namespaces (PID, network, filesystem) and resource caps come from cgroups (CPU and RAM limits).\n\nSecond, Kubernetes failure signals: OOMKilled (exit code 137) means your process exceeded its cgroup RAM limit (common when loading large models, unbounded caches, or huge PDF buffers). CrashLoopBackOff is NOT the root cause itself; it just means Kubernetes is exponentially pausing between repeated crashes. Always inspect logs from the crashed previous container (kubectl logs --previous).\n\nThird, Readiness vs Liveness probes: Readiness asks 'should traffic route to this pod right now?' (failing pulls it out of the load balancer safely while warming caches or loading ML weights). Liveness asks 'is the process wedged and needing a hard restart?' Never put an external database check inside a Liveness probe: if Postgres blips for 10 seconds, every single pod restarts simultaneously creating a cascading outage!",
-      "production_failure": "A team checked Postgres ping inside their Kubernetes Liveness probe. During a brief 12-second database failover, Kubernetes killed and restarted all 20 healthy API pods at once, turning a tiny blip into a 15-minute outage.",
+      "body_markdown": "Your resume mentions Docker, Kubernetes, and AWS/GCP/Azure ops. Interviews focus on practical production incidents rather than memorizing YAML flags.\n\nFirst, container vs VM: containers usually start in under a second because they share the host Linux kernel instead of booting a full guest OS. Isolation comes from Linux namespaces (PID, network, filesystem) and resource caps come from cgroups (CPU and RAM limits).\n\nSecond, Kubernetes failure signals: OOMKilled (exit code 137) means your process exceeded its cgroup RAM limit (common when loading large models, unbounded caches, or huge PDF buffers). CrashLoopBackOff is NOT the root cause itself; it just means Kubernetes is exponentially pausing between repeated crashes. Always inspect logs from the crashed previous container (kubectl logs --previous).\n\nThird, Readiness vs Liveness probes: Readiness asks 'should traffic route to this pod right now?' (failing pulls it out of the load balancer safely while warming caches or loading ML weights). Liveness asks 'is the process wedged and needing a hard restart?' Never put an external database check inside a Liveness probe: if Postgres stays down past the failure threshold (about 30 seconds at default settings), every single pod restarts at about the same time, creating a cascading outage!",
+      "production_failure": "A team checked Postgres ping inside their Kubernetes Liveness probe. During a brief 45-second database failover, Kubernetes killed and restarted all 20 healthy API pods at once, turning a short blip into a 15-minute outage.",
       "worked_example": "Readiness = checks app warmed + DB reachable (removes pod from traffic safely). Liveness = lightweight local process loop check only (restarts strictly if deadlocked).",
       "interview_angles": [
         "Explain Readiness ('Open/Closed sign') vs Liveness ('is cashier conscious?') sharply.",
         "Always reject baking .env secrets inside Docker image layers.",
         "Keep conceptual cloud/K8s knowledge accurate and honest per your resume scope."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "fde"
-      },
       "lab_id": null,
       "jargon_terms": [
         "OOMKilled",
@@ -665,12 +656,12 @@
           "question": "A Python AI worker exits repeatedly with status OOMKilled (exit 137). What happened?",
           "options": [
             "Wrong DNS port",
-            "The container hit its cgroup RAM limit and the Linux kernel terminated it",
+            "The kernel killed the container process under memory pressure",
             "Missing TLS certificate",
             "Syntax error in README"
           ],
           "correct_index": 1,
-          "explanation": "Either raise memory limits realistically or fix the leak/batch size/unbounded buffer inside the worker.",
+          "explanation": "Check container limits and node pressure before sizing memory or fixing leaks, large batches and unbounded buffers.",
           "reteach_analogy": "Plugging too many heaters into one hostel room trips that room's breaker.",
           "trap_note": "Look for unbounded Maps, huge loaded PDFs, or oversized batch sizes.",
           "difficulty": 1
@@ -690,6 +681,9 @@
           "trap_note": "Never claim containers carry their own guest Linux kernel.",
           "difficulty": 1
         }
+      ],
+      "sims": [
+        "k8s_probes"
       ]
     },
     {
@@ -712,10 +706,6 @@
         "Never invent accuracy percentages or claim foundation-model training.",
         "Frame review-before-write UX as a real human-in-the-loop agent safety pattern."
       ],
-      "visual_kind": "systems_fde_sim",
-      "visual_config": {
-        "mode": "story"
-      },
       "lab_id": null,
       "jargon_terms": [
         "Embedding",
@@ -757,7 +747,7 @@
         },
         {
           "quiz_id": "q_ch28_3",
-          "question": "What single addition upgrades your production visual-search story from a 66/100 to a 95/100 in Staff AI interviews?",
+          "question": "What single addition most strengthens your production visual-search story in Staff AI interviews?",
           "options": [
             "Adding a bigger invented percentage",
             "Blaming the frontend team",
@@ -770,6 +760,9 @@
           "trap_note": "Keep your 90-second pitch tight around ownership, applied AI systems, and remote autonomy.",
           "difficulty": 2
         }
+      ],
+      "sims": [
+        "star_story"
       ]
     }
   ]

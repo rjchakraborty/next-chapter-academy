@@ -61,6 +61,17 @@ def validate_llm_ros_action(
     schema mismatch, or limit violation. On any rejection, executed_action MUST be
     a fresh copy of SAFE_STOP_ACTION.
 
+    'reason' values ('errors' holds readable detail; empty when accepted):
+    - 'OK': accepted; executed_action carries the params converted to float.
+    - 'INVALID_SCHEMA': not a dict, unknown top-level key, non-string action,
+      or params missing / not a dict.
+    - 'ACTION_NOT_ALLOWLISTED': unknown action name.
+    - 'AMBIGUOUS_COMMAND' and 'LOW_CONFIDENCE': see above.
+    - 'INVALID_PARAMS': missing or extra params keys.
+    - 'INVALID_TYPE': a param or metadata value of the wrong type, bool-as-number, NaN or Inf.
+    - 'VELOCITY_LIMIT': move_velocity outside its bounds.
+    - 'BOUNDS_LIMIT': goto_pose or set_gripper outside its bounds.
+
     Return dict with keys: 'accepted', 'executed_action', 'reason', 'errors'.
     """
     raise NotImplementedError("TODO: implement validate_llm_ros_action")

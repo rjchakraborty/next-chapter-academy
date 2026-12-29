@@ -1,8 +1,5 @@
 """Lab 04: Token-Bucket Rate Limiter + SSE Stream Assembler & TTFT/TPOT Metrics.
 
-Read LESSON.md first if any concept feels unfamiliar. It walks through Python
-asyncio, token buckets, split-chunk SSE framing, and TTFT/TPOT math from scratch.
-
 Hand-coding goal: implement the three NotImplementedError stubs below without
 modifying test_lab.py.
 Run grader: pytest -q test_lab.py # 04_token_bucket_streaming

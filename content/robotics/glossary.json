@@ -338,7 +338,7 @@
     },
     {
       "term": "FreeRTOS Scheduling",
-      "plain_definition": "A preemptive real-time scheduler that always runs the highest-priority Ready task immediately, switching on ticks, queues, or interrupts.",
+      "plain_definition": "In preemptive mode, the scheduler selects the highest-priority ready task eligible for a core. Interrupts and critical sections can delay dispatch.",
       "everyday_analogy": "An emergency room desk where critical cardiac patients jump straight ahead of routine checkups.",
       "why_interviewers_ask": "Tests deadline discipline, priority assignment, and why blocking loops starve lower-priority tasks.",
       "related_skill_id": "rob_03_01",
@@ -677,7 +677,7 @@
     },
     {
       "term": "ROS 2 DDS and QoS",
-      "plain_definition": "Peer-to-peer middleware removing the central master node, using Reliability and Durability QoS rules to match sensor freshness vs guaranteed delivery.",
+      "plain_definition": "Publish-subscribe middleware commonly used by ROS 2. Compatible reliability and durability policies control retries and access to earlier samples.",
       "everyday_analogy": "Choosing between live radio broadcast (drop glitches, stay live) and certified mail (resend until received).",
       "why_interviewers_ask": "Explains silent zero-message subscriber mismatches and Wi-Fi latency spikes in ROS 2 stacks.",
       "related_skill_id": "rob_06_03",
@@ -723,7 +723,7 @@
     },
     {
       "term": "SIL vs HIL",
-      "plain_definition": "SIL runs robot code against a virtual world with zero hardware; HIL runs compiled firmware on the real PCB driven by injected electrical/bus signals.",
+      "plain_definition": "SIL runs robot code against a virtual environment without requiring the target board; HIL runs compiled firmware on the real PCB driven by injected electrical/bus signals.",
       "everyday_analogy": "Practicing flight rules on a laptop (SIL) before bolting the real cockpit avionics into a test shaker rig (HIL).",
       "why_interviewers_ask": "Shows layered testing judgment separating fast cloud CI from real silicon timing and fault checks.",
       "related_skill_id": "rob_07_03",
@@ -864,7 +864,7 @@
     },
     {
       "term": "rosbag Replay",
-      "plain_definition": "Recording timestamped ROS 2 streams (MCAP/SQLite3) to disk for deterministic offline debugging using --clock and use_sim_time:=true.",
+      "plain_definition": "Recording timestamped ROS 2 streams (MCAP/SQLite3) to disk for repeatable input playback during offline debugging using --clock and use_sim_time:=true.",
       "everyday_analogy": "An airplane black-box flight recorder letting engineers replay the exact storm inside a calm lab.",
       "why_interviewers_ask": "Core field debugging workflow; highlights remembering /tf_static and simulated clock sync.",
       "related_skill_id": "rob_06_06",
@@ -1061,7 +1061,7 @@
     },
     {
       "term": "ONNX INT8 Quantization",
-      "plain_definition": "Compressing FP32 neural weights and activations to 8-bit integers using scale/zero-point calibration for ~4x smaller size and faster edge inference.",
+      "plain_definition": "Compressing FP32 neural weights and activations to 8-bit integers using scale/zero-point calibration for roughly one quarter the raw storage and potentially faster inference on supported hardware.",
       "everyday_analogy": "Rounding recipe weights to neat whole grams so cooks work fast without losing noticeable flavor.",
       "why_interviewers_ask": "Probes calibration-data drift, per-class recall drops, and mixed-precision detection heads.",
       "related_skill_id": "rob_09_04",
@@ -1162,7 +1162,7 @@
     },
     {
       "term": "Precision, Recall and mAP",
-      "plain_definition": "Precision tracks true-hit accuracy, Recall tracks missed real objects, and mAP averages precision-recall area across thresholds and classes.",
+      "plain_definition": "Precision is TP/(TP+FP) and recall is TP/(TP+FN). Mean average precision averages AP over classes and, in some protocols, multiple IoU thresholds.",
       "everyday_analogy": "A metal detector balancing false beeps on foil (Precision) against missed real coins (Recall).",
       "why_interviewers_ask": "Tests picking safety-oriented confidence thresholds and spotting random video-frame leakage.",
       "related_skill_id": "rob_09_02",

@@ -38,12 +38,22 @@ def test_token_bucket_burst_and_refill():
     assert tb.allow(1, now=100.0) is False
 
 
+def test_token_bucket_ignores_clock_going_backwards():
+    tb = mod.TokenBucket(capacity=5, refill_per_sec=1.0, now=10.0)
+    assert tb.allow(5, now=10.0) is True
+    assert tb.allow(1, now=4.0) is False
+    assert tb.allow(1, now=10.0) is False  # rewinding last_refill would mint 6 free tokens
+
+
 def test_sse_assembler_split_json_and_keepalive():
     asm = mod.SSEAssembler()
     assert asm.feed(": keep-alive\n\n") == []
     assert asm.feed('data: {"tok') == []
     ev1 = asm.feed('en": "Hello"}\r\n\r\ndata: {"token": " world"}\n\n')
     assert ev1 == [{"token": "Hello"}, {"token": " world"}]
+    # A chunk boundary between '\r' and '\n' must still end the frame.
+    assert asm.feed('data: {"token": "!"}\r\n\r') == []
+    assert asm.feed("\n") == [{"token": "!"}]
     ev2 = asm.feed("data: [DONE]\n\n")
     assert ev2 == []
 

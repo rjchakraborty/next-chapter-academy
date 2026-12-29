@@ -45,6 +45,9 @@ def test_top_p_filter():
     assert kept[0] == 0.0 and kept[3] == 0.0
     assert math.isclose(sum(kept), 1.0, rel_tol=1e-6)
     assert kept[1] > kept[2] > 0.0
+    # The token that crosses the threshold is kept: 0.6 < 0.7, so 0.25 joins it.
+    crossing = mod.top_p_filter([0.1, 0.6, 0.25, 0.05], p=0.7)
+    assert math.isclose(crossing[1], 0.6 / 0.85, rel_tol=1e-6)
     with pytest.raises(ValueError):
         mod.top_p_filter([0.5, 0.5], p=0.0)
 
@@ -52,6 +55,6 @@ def test_top_p_filter():
 def test_greedy_or_sample():
     assert mod.greedy_or_sample([1.0, 4.0, 2.0], temperature=0.0, rng_val=0.9) == 1
     idx0 = mod.greedy_or_sample([4.0, 2.0, 1.0], temperature=1.0, top_p=0.9, rng_val=0.05)
-    idx_tail = mod.greedy_or_sample([4.0, 2.0, 1.0], temperature=1.0, top_p=0.9, rng_val=0.95)
+    idx_tail = mod.greedy_or_sample([4.0, 2.0, 1.0], temperature=1.0, top_p=0.9, rng_val=0.97)
     assert idx0 == 0
-    assert idx_tail in (1, 0)
+    assert idx_tail == 1  # without top-p, rng 0.97 would pick token 2

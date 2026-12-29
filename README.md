@@ -10,14 +10,14 @@ No accounts, no login wall, and no tracking. Your notes, quiz answers, flashcard
 
 ### 1. AI Engineer & FDE Track
 - **28 chapters** across 8 parts: LLMs & Transformers, RAG & Hybrid Retrieval, Agents & MCP, Evals & Safety, Latency/Streaming & Cost Routing, Python/Node/SQL/K8s Systems, and STAR Interview Defense
-- **90 technical deep dives** (36 flagship with interactive diagrams)
-- **12 engineering architecture schematics** + **10 Archify whiteboard diagrams**
+- **48 interactive simulators**: every chapter has at least one live model you can drag, click, break and fix, such as softmax temperature, BPE merges, HNSW search, prompt caching, token buckets and canary rollouts
+- **90 technical deep dives**, each opening with a matching simulator
 - **12 coding labs** (11 Python labs graded in-browser via Pyodide WASM + 1 JavaScript async debugging lab graded natively in-browser)
 
 ### 2. Robotics, Embedded Systems & Physical AI Track
 - **68 hands-on lessons** across 12 chapters: Electronics, ESP32 Firmware, FreeRTOS, CAN/Modbus, 2-Layer PCB Layout, PID Control, ROS 2, Gazebo, SLAM & Nav2, Edge Computer Vision, 2-DOF Arm IK, Safe LLM-to-ROS Gating, BMS, and OTA Rollback
-- **68 built-in interactive simulators** across 5 zero-CDN engines (Circuit + Oscilloscope, Logic Analyzer + Protocol/RTOS/FSM, 2-Layer PCB CAD Viewer, PID + Nav2 Rover Arena + SIL CI, Pinhole Optics + 2-DOF Arm IK + LLM Safety Gate)
-- **68 IEEE/IEC lesson schematics**, **96 deep dives**, **96 glossary terms**, and **204 quizzes**
+- **70 interactive simulators**, at least one per lesson: circuits with an oscilloscope, a logic analyzer, an RTOS scheduler, PCB layout, PID and rover control, ROS 2 graphs, SLAM, A* planning, stereo vision, arm IK, battery protection and more
+- **96 deep dives**, **96 glossary terms**, and **204 quizzes**
 - **18 coding labs** (11 Python labs graded in-browser via Pyodide WASM + 7 C/C++ labs with full editor, test viewer, and copyable local `clang`/`clang++` commands)
 
 ## Local Development
@@ -25,6 +25,7 @@ No accounts, no login wall, and no tracking. Your notes, quiz answers, flashcard
 ```bash
 python3 scripts/build_site.py
 python3 scripts/audit_public_repo.py
+node scripts/check_sims.mjs
 python3 -m http.server 8080 --directory public
 ```
 
@@ -36,6 +37,8 @@ Open `http://localhost:8080` in your browser.
 - `labs/` — Starter code and test suites for all 30 coding labs (Python, JS, C, C++)
 - `scripts/build_site.py` — Static bundle generator (`public/data/*.json` + `public/sitemap.xml`)
 - `scripts/audit_public_repo.py` — Automated privacy, secret, and hygiene check
+- `scripts/check_sims.mjs` — Simulator gate: every lesson has its own simulator, every control changes the result, and every mission can be won
+- `public/assets/sims/` — Simulator engine and lesson simulators (plain JavaScript, no dependencies)
 - `public/` — Deployable Firebase Hosting static web app
 
 ## Deployment (Firebase Hosting)

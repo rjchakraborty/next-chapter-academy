@@ -59,3 +59,7 @@ def test_stampede_safe_ttl_cache():
     assert calls["n"] == 1
     assert cache.get_or_load("hot", load, now=36.0) == {"val": 2}
     assert calls["n"] == 2
+    # Negative jitter must not shorten the TTL.
+    cache.get_or_load("cold", load, now=0.0, jitter_sec=-20.0)
+    cache.get_or_load("cold", load, now=29.0)
+    assert calls["n"] == 3

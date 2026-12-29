@@ -24,7 +24,8 @@ def test_action_server_nominal_goal_succeeds():
 def test_action_server_cancel_from_accepted_and_executing():
     server = ActionServerSim()
     server.send_goal("g_acc", 5.0)
-    assert server.request_cancel("g_acc") == "CANCELED"
+    assert server.request_cancel("g_acc") == "CANCELING"
+    assert server.step_feedback("g_acc", 0.0, stamp_s=1.0)["state"] == "CANCELED"
 
     server.send_goal("g_run", 5.0)
     server.start_goal("g_run")
@@ -46,6 +47,9 @@ def test_action_server_abort_and_invalid_transitions():
         server.request_cancel("g1")  # already terminal
     with pytest.raises(ValueError):
         server.start_goal("missing")
+    server.send_goal("g2", 1.0)
+    with pytest.raises(ValueError):
+        server.abort_goal("g2", "never started")
     with pytest.raises(ValueError):
         server.step_feedback("g1", 1.0, stamp_s=2.0)
 

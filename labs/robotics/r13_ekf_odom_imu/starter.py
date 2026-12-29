@@ -47,6 +47,11 @@ class PoseEKF2D:
     ) -> tuple[list[float], list[list[float]]]:
         """Propagate unicycle motion model and covariance P = F P F^T + Q.
 
+        Using theta from before the step: x += v cos(theta) dt, y += v sin(theta) dt,
+        theta = wrap(theta + omega dt).
+        F = [[1, 0, -v sin(theta) dt], [0, 1, v cos(theta) dt], [0, 0, 1]].
+        Q = diag(q_x, q_y, q_theta), added once per call.
+
         Raise ValueError if dt <= 0 or any process noise variance is negative.
         Return copies of (state, cov).
         """
@@ -57,13 +62,15 @@ class PoseEKF2D:
 
         Wrap innovation (z_yaw - theta) into (-pi, pi] before applying Kalman gain.
         Use Joseph form P = (I - K H) P (I - K H)^T + K R K^T to maintain symmetry/PSD.
-        Return dict with keys: 'state', 'cov', 'innovation', 'gain'.
+        The gain is a 3-vector: correlated x and y must move too, not only theta.
+        Return dict with keys: 'state', 'cov', 'innovation' (float), 'gain' (list of 3).
         """
         raise NotImplementedError("TODO: implement PoseEKF2D.update_imu_yaw")
 
     def update_odom_xy(self, z_x: float, z_y: float, r_x: float, r_y: float) -> dict[str, Any]:
         """Fuse a 2D odometry position measurement (x, y) with variances r_x > 0, r_y > 0.
 
-        Return dict with keys: 'state', 'cov', 'innovation'.
+        Correlated theta must move too. Raise ValueError if r_x <= 0 or r_y <= 0.
+        Return dict with keys: 'state', 'cov', 'innovation' ([dx, dy]).
         """
         raise NotImplementedError("TODO: implement PoseEKF2D.update_odom_xy")

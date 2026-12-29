@@ -25,6 +25,7 @@ def test_led_resistor_respects_min_series_floor_and_errors():
     res = led_resistor_ohms(5.0, 2.0, 0.020, r_series_min=220.0)
     assert math.isclose(res["r_exact_ohms"], 150.0, rel_tol=1e-6)
     assert math.isclose(res["r_recommended_ohms"], 220.0, rel_tol=1e-6)
+    assert math.isclose(res["resistor_power_w"], 9.0 / 220.0, rel_tol=1e-6)
     with pytest.raises(ValueError):
         led_resistor_ohms(3.0, 3.3, 0.010)
     with pytest.raises(ValueError):

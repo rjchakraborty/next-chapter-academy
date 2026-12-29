@@ -1,6 +1,9 @@
 """Lab r18: HMAC-Signed OTA Verification, Anti-Rollback & A/B Slot Rollback.
 
 Hand-coding goal: implement signing helpers and ABUpdater using stdlib only.
+
+HMAC keeps this lab stdlib-only. Real fleets sign with a private key (RSA or ECDSA) and ship
+only the public key, because an HMAC key read from one robot could sign firmware for all.
 """
 
 from __future__ import annotations
@@ -51,7 +54,7 @@ class ABUpdater:
     def apply_ota(self, manifest: dict[str, Any], payload: bytes) -> dict[str, Any]:
         """Validate signed manifest + payload hash + version monotonicity, then stage to standby slot.
 
-        Reject reasons:
+        Reject reasons, checked in this order (a rejection returns the current slot and version):
         - 'PENDING_BOOT': refuse new OTA while active slot is still 'pending'.
         - 'INVALID_MANIFEST': missing/invalid 'version' (int, not bool), 'sha256' (str), or 'signature' (str).
         - 'BAD_SIGNATURE': HMAC verification failed.

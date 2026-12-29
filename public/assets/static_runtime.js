@@ -63,7 +63,7 @@
   ].join("\n");
 
   function emptyCourseState() {
-    return { progress: {}, checks: {}, quizAnswers: {}, ddStudied: {}, flashcards: {}, labCode: {}, labBest: {}, skillScores: {} };
+    return { progress: {}, checks: {}, quizAnswers: {}, ddStudied: {}, flashcards: {}, labCode: {}, labBest: {}, skillScores: {}, simWins: {} };
   }
 
   function loadStore() {
@@ -100,11 +100,11 @@
   }
 
   async function getCourseData(courseId) {
-    return fetchJsonCached(courseId, "/data/" + encodeURIComponent(courseId) + ".json");
+    return fetchJsonCached(courseId, "/data/" + encodeURIComponent(courseId) + ".json?v=2");
   }
 
   async function getLabsData() {
-    return fetchJsonCached("labs", "/data/labs.json");
+    return fetchJsonCached("labs", "/data/labs.json?v=2");
   }
 
   function courseStats(bundle, labsMap, cs) {
@@ -416,7 +416,7 @@
     if (path === "/api/me") return ok({ authenticated: true, public: true });
 
     if (path === "/api/courses") {
-      var manifest = await fetchJsonCached("courses", "/data/courses.json");
+      var manifest = await fetchJsonCached("courses", "/data/courses.json?v=2");
       var allLabs = await getLabsData();
       var aiB = await getCourseData("ai-engineer");
       var robB = await getCourseData("robotics");
@@ -464,6 +464,7 @@
           lesson_code: ch.lesson_code || "", study_mode: ch.study_mode || "", week_range: ch.week_range || "",
           title: ch.title, subtitle: ch.subtitle, estimated_min: ch.estimated_min || 10, difficulty: ch.difficulty || 2,
           status: p.status || "not_started", lab_id: ch.lab_id || null, lab_best_pass_rate: lbBest,
+          sims: ch.sims, sim_wins: cs.simWins,
           quiz_done: qDone, quiz_total: qList.length,
           acceptance_done: (ck.acceptance_done || []).length, acceptance_total: (ch.acceptance_tests || []).length,
         });
@@ -532,7 +533,7 @@
       var labObj = null;
       if (ch.lab_id && labsMap[ch.lab_id]) {
         var lm = labsMap[ch.lab_id];
-        labObj = { lab_id: lm.lab_id, title: lm.title, language: lm.language, hand_code_focus: lm.hand_code_focus, best_pass_rate: Number((cs.labBest[lm.lab_id] && cs.labBest[lm.lab_id].best_pass_rate) || 0), has_visual: Boolean(lm.has_visual), visual_url: lm.visual_url || null };
+        labObj = { lab_id: lm.lab_id, title: lm.title, language: lm.language, hand_code_focus: lm.hand_code_focus, best_pass_rate: Number((cs.labBest[lm.lab_id] && cs.labBest[lm.lab_id].best_pass_rate) || 0) };
       }
       var iqs = (bundle.questions || []).filter(function (q) { return q.skill_id === ch.skill_id; });
       var quizzesOut = (ch.inline_quizzes || []).map(function (q) {
@@ -549,10 +550,17 @@
         glossary: bundle.glossary || [],
         interview_questions: iqs,
         lab: labObj,
-        rich_visual: (bundle.rich_visuals || {})[slug] || null,
+        sim_wins: cs.simWins,
         prev: idx > 0 ? { chapter_slug: chs[idx - 1].chapter_slug, chapter_num: chs[idx - 1].chapter_num, lesson_code: chs[idx - 1].lesson_code || "", title: chs[idx - 1].title } : null,
         next: idx < chs.length - 1 ? { chapter_slug: chs[idx + 1].chapter_slug, chapter_num: chs[idx + 1].chapter_num, lesson_code: chs[idx + 1].lesson_code || "", title: chs[idx + 1].title } : null,
       });
+    }
+
+    var mSim = sub.match(/^\/book\/sims\/([^/]+)\/wins$/);
+    if (mSim && method === "POST") {
+      cs.simWins[decodeURIComponent(mSim[1])] = body.wins;
+      saveStore(ctx.store);
+      return ok({ ok: true });
     }
 
     var mQuiz = sub.match(/^\/book\/quizzes\/([^/]+)\/answer$/);
@@ -632,7 +640,8 @@
       var ddObj = resolveDeepDive(bundle, decodeURIComponent(mDd[1]));
       if (!ddObj) return fail(404, "Deep dive not found");
       var gHit = (bundle.glossary || []).find(function (g) { return String(g.term || "").toLowerCase() === String(ddObj.term || "").toLowerCase(); }) || {};
-      return ok(Object.assign({}, gHit, ddObj, { studied: Boolean(cs.ddStudied[ddObj.slug]) }));
+      var ddCh = bundle.chapters.find(function (c) { return c.chapter_slug === ddObj.chapter_slug; });
+      return ok(Object.assign({}, gHit, ddObj, { sim: ddObj.sim || ddCh.sims[0], sim_wins: cs.simWins[ddObj.sim || ddCh.sims[0]], studied: Boolean(cs.ddStudied[ddObj.slug]) }));
     }
 
     if (sub === "/progress") {
@@ -655,7 +664,7 @@
       var list = Object.keys(labsMap).sort().map(function (id) {
         var l = labsMap[id];
         var b = cs.labBest[id] || {};
-        return { lab_id: id, title: l.title, language: l.language, skill_id: l.skill_id, estimated_min: l.estimated_min, best_pass_rate: Number(b.best_pass_rate || 0), attempts: Number(b.attempts || 0), has_visual: Boolean(l.has_visual), local_cmd: l.local_cmd };
+        return { lab_id: id, title: l.title, language: l.language, skill_id: l.skill_id, estimated_min: l.estimated_min, best_pass_rate: Number(b.best_pass_rate || 0), attempts: Number(b.attempts || 0), local_cmd: l.local_cmd };
       });
       return ok({ labs: list });
     }
@@ -719,7 +728,7 @@
       if (!l2) return fail(404, "Lab not found");
       var b2 = cs.labBest[id2] || {};
       return ok({
-        lab: { lab_id: id2, title: l2.title, language: l2.language, filename: l2.starter_filename, test_filename: l2.test_filename, test_code: l2.test_code, local_cmd: l2.local_cmd, best_pass_rate: Number(b2.best_pass_rate || 0), attempts: Number(b2.attempts || 0), has_visual: Boolean(l2.has_visual), visual_url: l2.visual_url || null },
+        lab: { lab_id: id2, title: l2.title, language: l2.language, filename: l2.starter_filename, test_filename: l2.test_filename, test_code: l2.test_code, local_cmd: l2.local_cmd, best_pass_rate: Number(b2.best_pass_rate || 0), attempts: Number(b2.attempts || 0) },
         code: cs.labCode[id2] !== undefined ? cs.labCode[id2] : l2.starter_code,
       });
     }

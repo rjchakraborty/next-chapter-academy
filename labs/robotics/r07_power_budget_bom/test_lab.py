@@ -36,6 +36,7 @@ def test_summarize_rail_budget_ldo_over_temp():
         t_junction_max_c=125.0,
     )
     assert math.isclose(res["p_loss_peak_w"], (12.0 - 3.3) * 0.30, rel_tol=1e-6)
+    assert math.isclose(res["t_junction_peak_c"], 25.0 + 2.61 * 55.0, rel_tol=1e-6)
     assert res["current_ok"] is True
     assert res["thermal_ok"] is False
     assert res["passed"] is False

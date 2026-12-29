@@ -36,6 +36,7 @@ def test_cosine_similarity_basic_and_edges():
     assert math.isclose(mod.cosine_similarity([1.0, 0.0], [0.0, 1.0]), 0.0, abs_tol=1e-6)
     assert math.isclose(mod.cosine_similarity([0.0, 0.0], [1.0, 2.0]), 0.0, abs_tol=1e-6)
     assert mod.cosine_similarity([], []) == 0.0
+    assert math.isclose(mod.cosine_similarity([3.0, 4.0], [4.0, 3.0]), 24 / 25, rel_tol=1e-6)
     with pytest.raises(ValueError):
         mod.cosine_similarity([1.0, 2.0], [1.0])
 
@@ -47,6 +48,14 @@ def test_bm25_matches_exact_error_code():
     assert scores["d1"] > scores["d3"]
     assert mod.bm25_scores("", t1_docs) == {}
     assert mod.bm25_scores("auth", []) == {}
+
+
+def test_bm25_matches_hand_computed_score():
+    docs = [{"id": "a", "text": "apple banana"}, {"id": "b", "text": "apple apple cherry"}]
+    scores = mod.bm25_scores("apple", docs)
+    idf = math.log((2 - 2 + 0.5) / (2 + 0.5) + 1.0)
+    assert math.isclose(scores["a"], idf * 1 * 2.5 / (1 + 1.5 * (0.25 + 0.75 * 2 / 2.5)), rel_tol=1e-6)
+    assert math.isclose(scores["b"], idf * 2 * 2.5 / (2 + 1.5 * (0.25 + 0.75 * 3 / 2.5)), rel_tol=1e-6)
 
 
 def test_rrf_ignores_raw_scale_and_breaks_ties():
@@ -70,6 +79,12 @@ def test_hybrid_search_enforces_tenant_acl_prefilter():
     assert ids[0] == "d1"
     assert len(res) == 3
     assert all("rrf_score" in r for r in res)
+
+
+def test_hybrid_search_uses_the_lexical_list():
+    # The embedding points at d1, but only d3 contains the query words.
+    res = mod.hybrid_search("refund rules", [0.95, 0.1, 0.0], DOCS, tenant_id="t1", top_k=3)
+    assert res[0]["id"] == "d3"
 
 
 def test_hybrid_search_empty_tenant_returns_empty():

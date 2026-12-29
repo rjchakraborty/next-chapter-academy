@@ -11,7 +11,7 @@
       "on_the_job": [
         "Always validate `0 <= overlap < chunk_size` in code and unit tests to prevent infinite-loop worker hangs.",
         "Version documents by `doc_id` and `content_hash`: delete or tombstone old chunks idempotently whenever a Confluence page or PDF updates, otherwise stale rules keep ranking.",
-        "Inspect the actual parsed Markdown text in logs before tuning vector search; 80 percent of weak RAG hits trace back to mangled tables or headers.",
+        "Inspect the actual parsed Markdown text in logs before tuning vector search; many weak RAG hits trace back to mangled tables or headers.",
         "Avoid embedding gigantic 2,000-token chunks purely to save rows; keep embeddings sharp and expand context at read time via parent-child links."
       ],
       "followups": [
@@ -33,7 +33,7 @@
         "Embedding",
         "Recall@K"
       ],
-      "visual_key": "chunking",
+      "sim": "chunking",
       "chapter_slug": "ch04_chunking_ingestion"
     },
     {
@@ -69,7 +69,7 @@
         "Cross-Encoder Reranker",
         "Recall@K"
       ],
-      "visual_key": "parent_child_chunking",
+      "sim": "parent_child_chunking",
       "chapter_slug": "ch04_chunking_ingestion"
     },
     {
@@ -78,8 +78,8 @@
       "category": "RAG & Retrieval",
       "tier": "flagship",
       "summary": "A fixed-length list of floating-point numbers representing the semantic meaning of text or media so conceptually similar items sit close together in geometric space.",
-      "how_it_works_md": "### Turning Meaning Into Coordinates\n\nKeyword search fails when users type `forgot my login` and the help article is titled `Password Reset Guide`. An embedding model (such as `text-embedding-3-small`, `bge-large`, or Cohere `embed-v3`) runs text through a transformer encoder and pools the token states into one fixed-length vector, commonly 384, 768, 1,024, or 1,536 floats.\n\nDuring contrastive training on millions of query-passage pairs, the model learns to place matching pairs near each other and unrelated pairs far apart. Similarity between two strings becomes fast dot-product or cosine arithmetic instead of expensive language generation.\n\n### Memory Math & Quantization\n\nEvery `float32` number takes 4 bytes. Memory scales linearly with `N x D x 4` bytes:\n- 1 million chunks x 1,536 dims x 4 bytes = ~6.14 GB purely for raw vectors.\n- 10 million chunks x 1,536 dims x 4 bytes = ~61.4 GB before HNSW graph edges (which often add 1.5x to 2x overhead).\n\nTechniques like Matryoshka Representation Learning (truncating 1,536 dims down to 512 dims) or scalar/binary quantization (`int8` or `1-bit`) slash RAM 4x to 32x with minor recall tradeoffs.\n\n### The Model-Mismatch Rule\n\nVector coordinates from two different models (or even `v1` vs `v2` of the same vendor) live in completely unrelated spaces. Never compare a query embedded with Model B against documents stored with Model A.",
-      "worked_example_md": "Compute raw RAM for a mid-size B2B SaaS knowledge base of 2.5 million chunks using 1,024-dimensional `float32` embeddings:\n\n- Raw vector bytes = `2,500,000 x 1,024 x 4 bytes = 10,240,000,000 bytes` (~9.54 GiB / 10.24 GB).\n- With HNSW graph metadata (`M=16`, roughly `1.6x` overhead), total memory sits around `16 GB` RAM.\n- Switching to `int8` scalar quantization shrinks raw vectors to `2.56 GB`, comfortably fitting inside a smaller node.",
+      "how_it_works_md": "### Turning Meaning Into Coordinates\n\nKeyword search fails when users type `forgot my login` and the help article is titled `Password Reset Guide`. An embedding model (such as `text-embedding-3-small`, `bge-large`, or Cohere Embed) runs text through a transformer encoder and pools the token states into one fixed-length vector, commonly 384, 768, 1,024, or 1,536 floats.\n\nDuring contrastive training on millions of query-passage pairs, the model learns to place matching pairs near each other and unrelated pairs far apart. Similarity between two strings becomes fast dot-product or cosine arithmetic instead of expensive language generation.\n\n### Memory Math & Quantization\n\nEvery `float32` number takes 4 bytes. Memory scales linearly with `N x D x 4` bytes:\n- 1 million chunks x 1,536 dims x 4 bytes = ~6.14 GB purely for raw vectors.\n- 10 million chunks x 1,536 dims x 4 bytes = ~61.4 GB before HNSW graph links (roughly `N x M x 2 x 4` bytes plus ~20%, so only ~1.5 GB at `M=16`) and metadata.\n\nTechniques like Matryoshka Representation Learning (truncating 1,536 dims down to 512 dims) or scalar/binary quantization (`int8` or `1-bit`) slash RAM 3x to 32x, with a recall cost you should measure (rescoring against full vectors helps with 1-bit).\n\n### The Model-Mismatch Rule\n\nVector coordinates from two different models (or even `v1` vs `v2` of the same vendor) live in completely unrelated spaces. Never compare a query embedded with Model B against documents stored with Model A.",
+      "worked_example_md": "Compute raw RAM for a mid-size B2B SaaS knowledge base of 2.5 million chunks using 1,024-dimensional `float32` embeddings:\n\n- Raw vector bytes = `2,500,000 x 1,024 x 4 bytes = 10,240,000,000 bytes` (~9.54 GiB / 10.24 GB).\n- HNSW links (`M=16`) add about `2,500,000 x 16 x 2 x 4 x 1.2 = 0.38 GB`, so the index needs ~10.6 GB. Metadata, the OS, and headroom make a `16 GB` node a sensible pick.\n- Switching to `int8` scalar quantization shrinks raw vectors to `2.56 GB`, so vectors plus links fit in about 3 GB.",
       "on_the_job": [
         "Store `embedding_model` and `embedding_dim` metadata on every index/table and assert equality at startup so silent model upgrades never corrupt search.",
         "Run blue/green dual indexing when changing embedding models: build index `v2`, backfill async, evaluate Recall@K offline, then flip the feature flag.",
@@ -105,7 +105,7 @@
         "BM25",
         "Hybrid Search"
       ],
-      "visual_key": "embedding",
+      "sim": "embedding",
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -114,8 +114,8 @@
       "category": "RAG & Retrieval",
       "tier": "flagship",
       "summary": "Hierarchical Navigable Small World: a multi-layer graph index that finds approximate nearest neighbors in milliseconds by routing from sparse upper express layers down to dense local neighborhoods.",
-      "how_it_works_md": "### Why Brute Force Breaks at Scale\n\nComparing a 1,536-dim query vector against 10 million stored vectors requires 15.36 billion multiply-adds per single query, burning hundreds of milliseconds of CPU. Approximate Nearest Neighbor (ANN) algorithms trade 1 to 3 percent of exact recall for 100x faster millisecond latency.\n\n### Multi-Layer Express Navigation\n\nHNSW organizes vectors into stacked graph layers:\n- Layer 2 (top, very sparse): only a tiny fraction of nodes appear here, connected by long-range express links across the whole space (like international airports).\n- Layer 1 (middle): medium-range links bridging regional clusters (like highways).\n- Layer 0 (bottom, dense): every single vector lives here, connected to its closest local neighbors (like neighborhood streets).\n\nSearch starts from a fixed entry point on the top layer, greedily hops to whichever neighbor is closer to the query until reaching a local minimum, then drops down one layer from that exact node and repeats. On Layer 0, it maintains a candidate beam of size `ef_search` to return the top K hits in `O(log N)` hops.\n\n### The Three Knobs You Tune\n\n1. `M` (default 16 to 32): max edges per node. Higher `M` improves recall on dense clusters but increases RAM and build time.\n2. `ef_construction` (default 100 to 200): search width during index build. Higher gives cleaner graph quality at slower ingest.\n3. `ef_search` (default 40 to 128): runtime search beam width. Raising `ef_search` boosts recall (especially with filters) at slight query latency cost.",
-      "worked_example_md": "Searching 10,000,000 vectors (`1,536` dims) with `M = 16`, `ef_search = 64`:\n\n- Layer 2 has ~2,500 nodes: 3 greedy hops narrow the search across the globe.\n- Layer 1 has ~150,000 nodes: 4 hops reach the right cluster.\n- Layer 0 has all 10,000,000 nodes: exploring ~64 candidates finishes in ~5 ms total instead of ~850 ms brute force.\n- Memory cost: ~61.4 GB raw `float32` + ~30 GB graph adjacency links = ~91 GB RAM.",
+      "how_it_works_md": "### Why Brute Force Breaks at Scale\n\nComparing a 1,536-dim query vector against 10 million stored vectors requires 15.36 billion multiply-adds per single query, burning hundreds of milliseconds of CPU. Approximate Nearest Neighbor (ANN) algorithms trade 1 to 3 percent of exact recall for 100x faster millisecond latency.\n\n### Multi-Layer Express Navigation\n\nHNSW organizes vectors into stacked graph layers:\n- Layer 2 (top, very sparse): only a tiny fraction of nodes appear here, connected by long-range express links across the whole space (like international airports). Real indexes have more layers than the three described here, each about `M` times smaller than the one below.\n- Layer 1 (middle): medium-range links bridging regional clusters (like highways).\n- Layer 0 (bottom, dense): every single vector lives here, connected to its closest local neighbors (like neighborhood streets).\n\nSearch starts from a fixed entry point on the top layer, greedily hops to whichever neighbor is closer to the query until reaching a local minimum, then drops down one layer from that exact node and repeats. On Layer 0, it maintains a candidate beam of size `ef_search` to return the top K hits in `O(log N)` hops.\n\n### The Three Knobs You Tune\n\n1. `M` (default 16 to 32): max edges per node. Higher `M` improves recall on dense clusters but increases RAM and build time.\n2. `ef_construction` (often 64 to 200; pgvector defaults to 64): search width during index build. Higher gives cleaner graph quality at slower ingest.\n3. `ef_search` (often 40 to 128; pgvector defaults to 40): runtime search beam width. Raising `ef_search` boosts recall (especially with filters) at slight query latency cost.",
+      "worked_example_md": "Searching 10,000,000 vectors (`1,536` dims) with `M = 16`, `ef_search = 64`:\n\n- Each layer up keeps about 1 in 16 nodes: ~625,000 on Layer 1, ~39,000 on Layer 2, ~2,400 on Layer 3, and a handful at the top. A few greedy hops per layer reach the right region.\n- Layer 0 has all 10,000,000 nodes: the search expands roughly 64 candidates with up to 32 links each, so about 2,000 distance computations instead of 10,000,000.\n- That is typically milliseconds instead of the better part of a second or more for brute force on a CPU.\n- Memory cost: ~61.4 GB raw `float32` + ~1.5 GB graph links = ~63 GB RAM, before metadata and headroom.",
       "on_the_job": [
         "Set `ef_search` at query time higher (`SET hnsw.ef_search = 100` in pgvector) when metadata pre-filters narrow down the valid subset, or use iterative scan in pgvector 0.8+.",
         "Watch RAM carefully: HNSW degrades dramatically once the graph spills from RAM to disk swap.",
@@ -141,7 +141,7 @@
         "pgvector",
         "Pre-Filtering"
       ],
-      "visual_key": "hnsw",
+      "sim": "hnsw",
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -156,7 +156,7 @@
         "Check analyzer tokenization carefully: standard lowercase/punctuation tokenizers often split `AUTH-1003` into `auth` and `1003`, hurting exact code precision unless you preserve hyphenated tokens or add character n-grams.",
         "Never add raw BM25 scores (`0..30+`) directly to cosine similarity (`0..1`); fuse rankings with Reciprocal Rank Fusion (RRF).",
         "Remember BM25 has zero synonym understanding: `car` will not match `automobile` without dense vectors or query expansion.",
-        "In PostgreSQL, basic `ts_rank` lacks true IDF and saturation; use `pg_search` (ParadeDB) or dedicated BM25 engines when lexical ranking quality matters."
+        "In PostgreSQL, basic `ts_rank` uses no corpus-wide statistics, so it has no IDF; use `pg_search` (ParadeDB) or dedicated BM25 engines when lexical ranking quality matters."
       ],
       "followups": [
         {
@@ -176,7 +176,7 @@
         "Embedding",
         "Cross-Encoder Reranker"
       ],
-      "visual_key": "bm25",
+      "sim": "bm25",
       "chapter_slug": "ch06_hybrid_rrf_rerank"
     },
     {
@@ -212,7 +212,7 @@
         "Embedding",
         "MRR"
       ],
-      "visual_key": "rrf",
+      "sim": "rrf",
       "chapter_slug": "ch06_hybrid_rrf_rerank"
     },
     {
@@ -221,7 +221,7 @@
       "category": "RAG & Retrieval",
       "tier": "flagship",
       "summary": "A second-stage relevance model that reads the query and one candidate document concatenated together so full cross-attention scores fine-grained match quality on the top 20 to 50 hits.",
-      "how_it_works_md": "### Bi-Encoder vs Cross-Encoder Architecture\n\nStage 1 vector search uses a Bi-Encoder: it embeds the document once offline and embeds the query once at runtime, comparing two compressed summaries via cosine similarity. Because query tokens never attend directly to document tokens, subtle constraints like `NOT eligible for contractors` or `only in Q4` get blurred.\n\nA Cross-Encoder Reranker (such as Cohere Rerank, `bge-reranker-v2-m3`, or `ms-marco-MiniLM`) takes `[CLS] query [SEP] candidate_doc [SEP]` as a single concatenated input. Every token in the query runs full self-attention directly against every token in the document, outputting a calibrated `[0, 1]` relevance logit.\n\n### Why It Always Runs as Stage 2\n\nBecause query and document must be fused at query time, you cannot precompute document vectors. Running a cross-encoder over 1,000,000 documents per user request would require 1,000,000 forward passes and take minutes. Instead, fast Stage 1 Hybrid + RRF grabs the top 30 to 50 candidates in ~15 ms, and the Cross-Encoder scores those 50 pairs in one GPU batch (~40 to 120 ms) to select the crisp top 5 for the LLM.",
+      "how_it_works_md": "### Bi-Encoder vs Cross-Encoder Architecture\n\nStage 1 vector search uses a Bi-Encoder: it embeds the document once offline and embeds the query once at runtime, comparing two compressed summaries via cosine similarity. Because query tokens never attend directly to document tokens, subtle constraints like `NOT eligible for contractors` or `only in Q4` get blurred.\n\nA Cross-Encoder Reranker (such as Cohere Rerank, `bge-reranker-v2-m3`, or `ms-marco-MiniLM`) takes `[CLS] query [SEP] candidate_doc [SEP]` as a single concatenated input. Every token in the query runs full self-attention directly against every token in the document, outputting one relevance score (often squashed to `[0, 1]` with a sigmoid; calibrate it before using it as a threshold).\n\n### Why It Always Runs as Stage 2\n\nBecause query and document must be fused at query time, you cannot precompute document vectors. Running a cross-encoder over 1,000,000 documents per user request would require 1,000,000 forward passes and take minutes. Instead, fast Stage 1 Hybrid + RRF grabs the top 30 to 50 candidates in ~15 ms, and the Cross-Encoder scores those 50 pairs in one GPU batch (~40 to 120 ms) to select the crisp top 5 for the LLM.",
       "worked_example_md": "Query: `Can contractors claim home office internet reimbursement?`\n\n- Stage 1 Bi-Encoder ranks `full_time_benefits.md` #1 (`0.86`, matches `home office internet reimbursement`) and `contractor_exclusions.md` #14 (`0.77`).\n- Stage 2 Cross-Encoder runs on the top 30 RRF candidates in `55 ms`.\n- Reading query + `contractor_exclusions.md` jointly spots `Contractors are NOT eligible for home internet stipends`, jumping it from #14 to #1 (`0.96`), while demoting `full_time_benefits.md` to #8 (`0.31`).",
       "on_the_job": [
         "Set Stage 1 retrieval `top_n` to 30 to 50 before reranking; sending only top 5 into a reranker defeats the whole purpose because missed docs at rank 12 never enter Stage 2.",
@@ -248,7 +248,7 @@
         "MRR",
         "NDCG@K"
       ],
-      "visual_key": "cross_encoder_reranker",
+      "sim": "cross_encoder_reranker",
       "chapter_slug": "ch06_hybrid_rrf_rerank"
     },
     {
@@ -257,7 +257,7 @@
       "category": "RAG & Retrieval",
       "tier": "flagship",
       "summary": "Enforcing tenant ID and user access-control metadata inside the retrieval index before or during nearest-neighbor selection so unauthorized chunks never consume top-K slots or leak.",
-      "how_it_works_md": "### Why Prompts Are Never Security\n\nIn multi-tenant SaaS or enterprise RAG, telling the LLM `Only answer using docs where tenant_id == B` inside the system prompt is completely insecure. Unauthorized Tenant A chunks already entered the prompt context, and prompt injection or accidental mixing can leak confidential data.\n\n### Pre-Filtering vs Post-Filtering Mechanics\n\n- Post-Filtering searches the global index first (`top_k = 10`) and drops unauthorized rows afterward. If Tenant A owns 95 percent of global documents, Tenant B gets 0 or 1 surviving result.\n- Pre-Filtering restricts candidate evaluation strictly to authorized rows (`tenant_id = 'B' AND acl_group IN user_groups`) inside the search engine before finalizing top K. Every returned slot belongs strictly to Tenant B.\n\n### Implementation Choices\n\n1. Single-pass filtered HNSW (Qdrant, Pinecone metadata filters, pgvector 0.8+ iterative scans): checks bitmask/filter predicates during graph traversal.\n2. Physical namespace / partition isolation: Pinecone namespaces or Postgres partial HNSW indexes per major tenant give zero cross-tenant contention.\n3. Live ACL sync: when a user loses Google Drive or Jira permission, update ACL metadata or perform a fast live permission check before LLM handoff so revoked access takes effect immediately.",
+      "how_it_works_md": "### Why Prompts Are Never Security\n\nIn multi-tenant SaaS or enterprise RAG, telling the LLM `Only answer using docs where tenant_id == B` inside the system prompt is completely insecure. Unauthorized Tenant A chunks already entered the prompt context, and prompt injection or accidental mixing can leak confidential data.\n\n### Pre-Filtering vs Post-Filtering Mechanics\n\n- Post-Filtering searches the global index first (`top_k = 10`) and drops unauthorized rows afterward. If Tenant A owns 95 percent of global documents, Tenant B gets 0 or 1 surviving result.\n- Pre-Filtering restricts candidate evaluation strictly to authorized rows (`tenant_id = 'B' AND acl_group IN user_groups`) inside the search engine before finalizing top K. Every returned slot belongs strictly to Tenant B.\n\n### Implementation Choices\n\n1. Single-pass filtered HNSW (Qdrant, Pinecone metadata filters, pgvector 0.8+ iterative scans): apply the filter while the index is being walked, and pgvector keeps scanning until enough rows pass.\n2. Physical namespace / partition isolation: Pinecone namespaces or Postgres partial HNSW indexes per major tenant give zero cross-tenant contention.\n3. Live ACL sync: when a user loses Google Drive or Jira permission, update ACL metadata or perform a fast live permission check before LLM handoff so revoked access takes effect immediately.",
       "worked_example_md": "Corpus holds 100,000 chunks: 96,000 for `Tenant A` and 4,000 for `Tenant B`, all about onboarding checklists.\n\n- Query by `Tenant B` user with `top_k = 5`.\n- Post-filtering pulls global top 5: `[A_12, A_44, A_09, A_88, A_03]`. After stripping `Tenant A`, user receives `0` chunks (`I found no onboarding docs`).\n- Pre-filtering applies `WHERE tenant_id = 'B'` inside index search: user receives `[B_01, B_07, B_12, B_19, B_22]` (`5 / 5` valid, zero cross-tenant leaks).",
       "on_the_job": [
         "Derive `tenant_id` and `acl_groups` strictly from verified server-side auth/JWT session context, never from client JSON body parameters.",
@@ -268,7 +268,7 @@
       "followups": [
         {
           "question": "If you isolate every customer in a separate Pinecone namespace or Postgres partition, what tradeoff appears at 20,000 small tenants?",
-          "strong_answer": "Managing 20,000 separate partial HNSW indexes or partitions creates severe memory fragmentation, slow migrations, and noisy connection/cache overhead. A common hybrid pattern puts huge enterprise tenants on dedicated namespaces/partitions and groups smaller SMB tenants under shared indexed `tenant_id` pre-filtering.",
+          "strong_answer": "In Postgres, 20,000 separate partial HNSW indexes or partitions mean slow planning, slow migrations, and poor cache use. Pinecone namespaces are lighter, but they are capped per plan and one query searches one namespace at a time. A common hybrid pattern puts huge enterprise tenants on dedicated namespaces/partitions and groups smaller SMB tenants under shared indexed `tenant_id` pre-filtering.",
           "trap": "Claiming one separate database or index per user scales cleanly to 100,000 tenants."
         },
         {
@@ -284,7 +284,7 @@
         "Vector Database",
         "Prompt Injection"
       ],
-      "visual_key": "pre_filtering",
+      "sim": "pre_filtering",
       "chapter_slug": "ch07_multitenant_acl_rewriting"
     },
     {
@@ -293,8 +293,8 @@
       "category": "RAG & Retrieval",
       "tier": "flagship",
       "summary": "Transforming vague, pronoun-heavy, or multi-turn user messages into self-contained, retrieval-ready search queries before hitting vector or keyword indexes.",
-      "how_it_works_md": "### Why Multi-Turn Chat Breaks Naive RAG\n\nIn Turn 1, a user asks: `Compare Enterprise and Starter SLA uptime`. In Turn 2, they type: `What about its refund policy?`\n\nIf you embed the raw string `What about its refund policy?` directly, the retriever has zero idea what `its` refers to (`Enterprise`, `Starter`, or `Annual Billing`). Worse, BM25 looks purely for `refund` and `policy` across all 20 products.\n\n### Three Production Rewriting Patterns\n\n1. Contextual coreference rewrite: pass the last 2 to 4 conversation turns plus current question to a fast small model (`gpt-4o-mini` / `haiku` / `flash`) to output a standalone query: `Enterprise plan SLA refund policy`.\n2. Multi-query expansion: generate 2 to 3 distinct search angles (user phrasing, domain terminology, keyword form), run parallel searches, and merge results via RRF.\n3. Conditional routing: skip LLM rewriting completely on clean standalone single-turn queries or exact ticket IDs (`ENG-1234`), saving 150 to 300 ms latency and LLM cost.\n\nAlways keep the original user query alongside rewritten variants inside RRF fusion so a bad rewrite cannot wipe out an exact phrase match.",
-      "worked_example_md": "Conversation state:\n- Turn 1: `We are deploying Field Fuel Controller v3 in Texas. Which payment gateway protocol is supported?`\n- Turn 2: `Does it support offline queueing too?`\n\nQuery Rewriter outputs:\n- Rewritten query: `payment gateway offline queueing support Field Fuel Controller v3 Texas`\n- Retrieval runs BOTH the rewritten query (dense + BM25) and original keywords via RRF, lifting Recall@5 from `0.20` (generic `offline queueing` docs) to `1.00` (exact payment gateway spec).",
+      "how_it_works_md": "### Why Multi-Turn Chat Breaks Naive RAG\n\nIn Turn 1, a user asks: `Compare Enterprise and Starter SLA uptime`. In Turn 2, they type: `What about its refund policy?`\n\nIf you embed the raw string `What about its refund policy?` directly, the retriever has zero idea what `its` refers to (`Enterprise`, `Starter`, or `Annual Billing`). Worse, BM25 looks purely for `refund` and `policy` across all 20 products.\n\n### Three Production Rewriting Patterns\n\n1. Contextual coreference rewrite: pass the last 2 to 4 conversation turns plus current question to a small, fast model to output a standalone query: `refund policy for Enterprise and Starter plans`.\n2. Multi-query expansion: generate 2 to 3 distinct search angles (user phrasing, domain terminology, keyword form), run parallel searches, and merge results via RRF.\n3. Conditional routing: skip LLM rewriting completely on clean standalone single-turn queries or exact ticket IDs (`ENG-1234`), saving 150 to 300 ms latency and LLM cost.\n\nAlways keep the original user query alongside rewritten variants inside RRF fusion so a bad rewrite cannot wipe out an exact phrase match.",
+      "worked_example_md": "Conversation state:\n- Turn 1: `We are deploying Kiosk Controller v3 in Texas. Which payment gateway protocol is supported?`\n- Turn 2: `Does it support offline queueing too?`\n\nQuery Rewriter outputs:\n- Rewritten query: `payment gateway offline queueing support Kiosk Controller v3 Texas`\n- Retrieval runs BOTH the rewritten query (dense + BM25) and original keywords via RRF, lifting Recall@5 from `0.20` (generic `offline queueing` docs) to `1.00` (exact payment gateway spec).",
       "on_the_job": [
         "Pass the rewritten query strictly to retrieval, while passing the original conversational user message to the final answer generator so tone stays natural.",
         "Limit rewrite history context to the last 2 to 4 turns (summarized if long) so old solved topics do not pollute current queries.",
@@ -320,7 +320,7 @@
         "RAG",
         "TTFT"
       ],
-      "visual_key": "query_rewriting",
+      "sim": "query_rewriting",
       "chapter_slug": "ch07_multitenant_acl_rewriting"
     },
     {
@@ -355,7 +355,7 @@
         "Recall@K",
         "Groundedness"
       ],
-      "visual_key": null,
+      "sim": "fine_tuning_vs_rag",
       "chapter_slug": "ch04_chunking_ingestion"
     },
     {
@@ -365,7 +365,7 @@
       "tier": "structured",
       "summary": "Repeating a small trailing slice (typically 10 to 15 percent) of one chunk at the start of the next so facts spanning a split boundary stay intact.",
       "how_it_works_md": "### Protecting Boundary Sentences\n\nEven with structure-aware splitting, long sections eventually cross the `chunk_size` limit. Without overlap, a qualifier at the end of Chunk 1 (`This discount applies only to annual contracts`) detaches from the discount percentage (`20 percent off`) at the start of Chunk 2.\n\n### Overlap Sweet Spot & Cost Tradeoff\n\n- Typical range: 10 to 15 percent of `chunk_size` (for example 40 to 60 tokens on a 400-token chunk).\n- Too little (0 percent): boundary splits sever conditions, negations, and pronoun references.\n- Too much (40 to 50 percent): nearly doubles total chunk count, inflating vector storage, embedding API spend, and near-duplicate hits occupying multiple top-K slots.\n\n### Sliding-Window Loop Guard\n\nStride is always `step = chunk_size - overlap`. Enforce `0 <= overlap < chunk_size` strictly in code so misconfiguration never creates `step <= 0` and an infinite ingestion loop.",
-      "worked_example_md": "1,000-token policy with `chunk_size = 400` and `overlap = 50` (`12.5%`):\n\n- `step = 400 - 50 = 350`.\n- Chunks: `[0:400]`, `[350:750]`, `[700:1000]` -> 3 chunks total.\n- Tokens `350..400` appear in both Chunk 1 and Chunk 2, keeping any cross-boundary rule whole.\n- If `overlap` jumped to `200` (`50%`), chunk count nearly doubles to 5 (`[0:400], [200:600], [400:800], [600:1000], [800:1000]`), adding 67 percent extra index cost.",
+      "worked_example_md": "1,000-token policy with `chunk_size = 400` and `overlap = 50` (`12.5%`):\n\n- `step = 400 - 50 = 350`.\n- Chunks: `[0:400]`, `[350:750]`, `[700:1000]` -> 3 chunks total.\n- Tokens `350..400` appear in both Chunk 1 and Chunk 2, keeping any cross-boundary rule whole.\n- If `overlap` jumped to `200` (`50%`), chunk count jumps from 3 to 5 (`[0:400], [200:600], [400:800], [600:1000], [800:1000]`), adding 67 percent extra index cost.",
       "on_the_job": [
         "Guard `overlap >= chunk_size` with an explicit `ValueError` before running any `while` loop.",
         "If using Parent-Child Chunking, you need minimal overlap on children because the full parent restores complete continuity anyway.",
@@ -388,7 +388,6 @@
         "Parent-Child Chunking",
         "RAG"
       ],
-      "visual_key": null,
       "chapter_slug": "ch04_chunking_ingestion"
     },
     {
@@ -422,7 +421,6 @@
         "pgvector",
         "Vector Database"
       ],
-      "visual_key": null,
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -457,7 +455,7 @@
         "Embedding",
         "Pre-Filtering"
       ],
-      "visual_key": null,
+      "sim": "hnsw",
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -466,7 +464,7 @@
       "category": "RAG & Retrieval",
       "tier": "structured",
       "summary": "Inverted File Index: a clustering-based ANN index that partitions vectors into Voronoi cells during build so queries scan only the nearest `nprobe` clusters instead of the entire dataset.",
-      "how_it_works_md": "### Postal Pin-Code Clustering\n\nIVF runs k-means clustering across a sample of your embeddings to pick `nlist` cluster centroids (for example 1,024 or 4,096 Voronoi cells). Every document vector is assigned to its closest centroid's inverted list.\n\nAt query time, the engine compares your query vector only against the `nlist` centroids (very fast), selects the closest `nprobe` clusters (say `nprobe = 16`), and scans vectors exclusively inside those `16` buckets.\n\n### IVF vs HNSW Tradeoffs\n\n- Memory: IVF adds negligible graph-edge RAM overhead (unlike HNSW's heavy adjacency lists) and pairs naturally with Product Quantization (`IVFPQ`) for massive compression.\n- Speed vs Recall: raising `nprobe` increases recall linearly at the cost of checking more buckets.\n- Drift Sensitivity: if new data shifts distribution heavily after training k-means, clusters become unbalanced and IVF recall drops until you retrain and rebuild.",
+      "how_it_works_md": "### Postal Pin-Code Clustering\n\nIVF runs k-means clustering across a sample of your embeddings to pick `nlist` cluster centroids (for example 1,024 or 4,096 Voronoi cells). Every document vector is assigned to its closest centroid's inverted list.\n\nAt query time, the engine compares your query vector only against the `nlist` centroids (very fast), selects the closest `nprobe` clusters (say `nprobe = 16`), and scans vectors exclusively inside those `16` buckets.\n\n### IVF vs HNSW Tradeoffs\n\n- Memory: IVF adds negligible graph-edge RAM overhead (unlike HNSW's per-vector link lists) and pairs naturally with Product Quantization (`IVFPQ`) for massive compression.\n- Speed vs Recall: raising `nprobe` increases recall with diminishing returns, while the number of vectors scanned grows linearly.\n- Drift Sensitivity: if new data shifts distribution heavily after training k-means, clusters become unbalanced and IVF recall drops until you retrain and rebuild.",
       "worked_example_md": "Suppose `N = 4,000,000` vectors partitioned into `nlist = 2,000` clusters (averaging `2,000` vectors per bucket):\n\n- Query compares against `2,000` centroids.\n- Setting `nprobe = 20` scans `20 x 2,000 = 40,000` vectors (`1%` of the corpus), achieving ~100x speedup over brute force.\n- Increasing `nprobe` from `20` to `80` rescues boundary neighbors sitting near cluster edges while scanning `4%` of vectors.",
       "on_the_job": [
         "Set `nlist` roughly around `sqrt(N)` to `4 * sqrt(N)` (for example `1,000` to `4,000` for 1M vectors) as a practical baseline.",
@@ -491,7 +489,7 @@
         "Vector Database",
         "Embedding"
       ],
-      "visual_key": null,
+      "sim": "hnsw",
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -526,7 +524,7 @@
         "Cosine Similarity",
         "Pre-Filtering"
       ],
-      "visual_key": null,
+      "sim": "hnsw",
       "chapter_slug": "ch05_embeddings_ann_hnsw"
     },
     {
@@ -536,7 +534,7 @@
       "tier": "structured",
       "summary": "Running dense semantic vector search and sparse lexical keyword search (BM25) in parallel, then merging both ranked lists to cover both natural phrasing and exact identifiers.",
       "how_it_works_md": "### Covering Each Retriever's Blind Spot\n\nNeither dense vectors nor BM25 is complete alone:\n- Dense vectors excel at synonyms and intent (`how do I cancel my plan` -> `Subscription Termination`), yet blur rare SKUs, part numbers, names, and error codes (`ERR_504_GW`).\n- BM25 excels at exact token hits (`ERR_504_GW`, `Section 80C`), yet misses completely when user phrasing uses different words than the document.\n\n### The Standard Production Pipeline\n\n1. Dispatch dense ANN search (`top 30`) and BM25 search (`top 30`) concurrently under the exact same tenant/ACL pre-filter.\n2. Merge the two lists using Reciprocal Rank Fusion (`RRF`, `k = 60`), avoiding raw score addition.\n3. Feed the top 30 to 50 fused candidates into a Cross-Encoder Reranker to select the final top 5 chunks.\n\nEvaluating Recall@K separately for dense-only, BM25-only, and hybrid quickly reveals which query categories gain most.",
-      "worked_example_md": "Support query: `Error AUTH-1003 when refreshing mobile token`\n\n- Dense top 3: `[token_refresh_guide (0.85), oauth_overview (0.81), mobile_login_faq (0.78)]` (misses the exact `AUTH-1003` hotfix note).\n- BM25 top 3: `[auth_1003_runbook (21.4), mobile_login_faq (6.2), token_refresh_guide (5.1)]`.\n- Hybrid RRF (`k=60`) elevates `auth_1003_runbook` and `token_refresh_guide` into the top 2 slots, giving the LLM both the exact error fix and surrounding refresh context.",
+      "worked_example_md": "Support query: `Error AUTH-1003 when refreshing mobile token`\n\n- Dense top 3: `[token_refresh_guide (0.85), oauth_overview (0.81), mobile_login_faq (0.78)]` (misses the exact `AUTH-1003` hotfix note).\n- BM25 top 3: `[auth_1003_runbook (21.4), mobile_login_faq (6.2), token_refresh_guide (5.1)]`.\n- Hybrid RRF (`k=60`) gives `token_refresh_guide` `1/61 + 1/63 = 0.0323`, `mobile_login_faq` `1/63 + 1/62 = 0.0320`, and `auth_1003_runbook` `1/61 = 0.0164`. The runbook that dense search missed is now in the fused top 3, and the reranker can lift it to #1.",
       "on_the_job": [
         "Verify that BOTH dense and BM25 branches apply identical tenant/ACL metadata filters; leaking an unfiltered BM25 branch is a real production security bug.",
         "Run both branches asynchronously (`asyncio.gather`) so hybrid retrieval latency equals `max(t_dense, t_bm25)` rather than their sum.",
@@ -561,7 +559,6 @@
         "Cross-Encoder Reranker",
         "Recall@K"
       ],
-      "visual_key": null,
       "chapter_slug": "ch06_hybrid_rrf_rerank"
     },
     {
@@ -595,7 +592,6 @@
         "Vector Database",
         "Recall@K"
       ],
-      "visual_key": null,
       "chapter_slug": "ch07_multitenant_acl_rewriting"
     },
     {
@@ -604,7 +600,7 @@
       "category": "RAG & Retrieval",
       "tier": "structured",
       "summary": "Hypothetical Document Embeddings: prompting an LLM to draft a plausible fake answer paragraph and embedding that draft to match real encyclopedia-style passages better than a short question.",
-      "how_it_works_md": "### Bridging Question-to-Answer Vocabulary Gap\n\nUsers type crisp 6-word questions (`how do banks settle cross-border wires?`), while your knowledge base stores long, formal 200-word explanations filled with domain terms (`SWIFT MT103`, `nostro account`, `correspondent settlement`). Dense embeddings sometimes see weak overlap between short interrogatives and long declarative prose.\n\nHyDE inserts a small LLM step before embedding: it generates a 1-paragraph hypothetical textbook answer (`Do not verify facts; write how an answer looks`), embeds that draft answer (optionally averaging with the raw query embedding), and searches your real vector DB. Crucially, the fake draft is discarded immediately after search and NEVER shown to the user or passed as evidence to the final LLM.\n\n### Latency & Hallucination Traps\n\n1. Extra latency: generating a 100-token fake answer adds 300 to 800 ms to Time To First Token.\n2. Exact-ID corruption: on SKU, ticket, or error-code lookups (`PFDEV-402`, `AUTH-1003`), HyDE often invents plausible-looking wrong codes or wrong module names that actively pull vector search away from the right document.",
+      "how_it_works_md": "### Bridging Question-to-Answer Vocabulary Gap\n\nUsers type crisp 6-word questions (`how do banks settle cross-border wires?`), while your knowledge base stores long, formal 200-word explanations filled with domain terms (`SWIFT MT103`, `nostro account`, `correspondent settlement`). Dense embeddings sometimes see weak overlap between short interrogatives and long declarative prose.\n\nHyDE inserts a small LLM step before embedding: it generates a 1-paragraph hypothetical textbook answer (`Do not verify facts; write how an answer looks`), embeds that draft answer (optionally averaging with the raw query embedding), and searches your real vector DB. Crucially, the fake draft is discarded immediately after search and NEVER shown to the user or passed as evidence to the final LLM.\n\n### Latency & Hallucination Traps\n\n1. Extra latency: generating a 100-token fake answer adds 300 to 800 ms to Time To First Token.\n2. Exact-ID corruption: on SKU, ticket, or error-code lookups (`OPS-402`, `AUTH-1003`), HyDE often invents plausible-looking wrong codes or wrong module names that actively pull vector search away from the right document.",
       "worked_example_md": "User asks: `Why do database backups slow down right at midnight?`\n\n- Raw query lacks words like `checkpoint`, `I/O contention`, `autovacuum`, or `snapshot lock`.\n- HyDE drafts: `Midnight backup spikes often stem from disk I/O contention overlapping with scheduled cron jobs, WAL checkpoints, or snapshot copy-on-write overhead.`\n- Embedding this draft lands directly next to the real SRE runbook titled `Resolving Scheduled Snapshot I/O Contention`.",
       "on_the_job": [
         "Never skip BM25 + raw query fusion when testing HyDE; run HyDE conditionally only when initial retrieval confidence is low or questions are broad conceptual queries.",
@@ -629,7 +625,7 @@
         "Hybrid Search",
         "TTFT"
       ],
-      "visual_key": null,
+      "sim": "query_rewriting",
       "chapter_slug": "ch07_multitenant_acl_rewriting"
     },
     {
@@ -664,7 +660,6 @@
         "Groundedness",
         "LLM-as-a-Judge"
       ],
-      "visual_key": null,
       "chapter_slug": "ch12_evals_golden_retrieval"
     },
     {
@@ -699,7 +694,7 @@
         "Groundedness",
         "Cross-Encoder Reranker"
       ],
-      "visual_key": "recall_at_k",
+      "sim": "recall_at_k",
       "chapter_slug": "ch12_evals_golden_retrieval"
     },
     {
@@ -733,7 +728,6 @@
         "Golden Dataset",
         "Cross-Encoder Reranker"
       ],
-      "visual_key": null,
       "chapter_slug": "ch12_evals_golden_retrieval"
     },
     {
@@ -767,7 +761,6 @@
         "Golden Dataset",
         "Cross-Encoder Reranker"
       ],
-      "visual_key": null,
       "chapter_slug": "ch12_evals_golden_retrieval"
     }
   ]

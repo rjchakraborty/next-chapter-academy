@@ -28,6 +28,8 @@ static void test_reg_bitmask_ops(void) {
 
     reg_clear_bits(&reg, REG_FLAG_ESTOP);
     ok = ok && (reg == REG_FLAG_POWER);
+    reg_clear_bits(&reg, REG_FLAG_ESTOP); /* clearing a clear bit must not set it */
+    ok = ok && (reg == REG_FLAG_POWER);
 
     reg_set_bits(NULL, REG_FLAG_FAULT);
     reg_clear_bits(NULL, REG_FLAG_FAULT);

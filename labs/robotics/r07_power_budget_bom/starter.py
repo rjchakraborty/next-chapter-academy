@@ -15,7 +15,7 @@ def recommend_regulator(
     efficiency: float = 0.88,
     max_ldo_loss_w: float = 0.5,
 ) -> str:
-    """Return 'ldo' if linear dissipation is <= max_ldo_loss_w, else 'buck'.
+    """Return 'ldo' if linear dissipation (v_in - v_out) * i_peak_a is <= max_ldo_loss_w, else 'buck'.
 
     Raise ValueError if v_in < v_out, v_out <= 0, i_peak_a < 0,
     not (0 < efficiency <= 1.0), or max_ldo_loss_w < 0.
@@ -41,7 +41,13 @@ def summarize_rail_budget(
     Each load dict contains: {'name': str, 'typical_a': float, 'peak_a': float}
     and optional 'qty': int (default 1).
 
-    Thermal model at peak current:
+    Raise ValueError if loads is empty, any load has typical_a < 0 or peak_a < typical_a,
+    regulator_type is not 'ldo' or 'buck', v_out <= 0, v_in < v_out,
+    or efficiency is not in (0, 1].
+
+    i_required_a = i_peak_total_a * surge_margin.
+
+    Thermal model at peak current (all loss is assumed to heat the regulator):
     - 'ldo': p_loss_peak_w = (v_in - v_out) * i_peak_total_a, i_in_peak_a = i_peak_total_a
     - 'buck': p_in_peak_w = (v_out * i_peak_total_a) / efficiency,
               p_loss_peak_w = p_in_peak_w - (v_out * i_peak_total_a),
@@ -64,6 +70,10 @@ def summarize_rail_budget(
 
 def evaluate_power_system(rails: list[dict[str, Any]]) -> dict[str, Any]:
     """Evaluate a list of rail spec dicts and roll up system-level status.
+
+    Each dict holds the keyword arguments for summarize_rail_budget.
+    failed_rails lists rail names. total_typical_power_w sums p_out_typical_w and
+    total_peak_loss_w sums p_loss_peak_w.
 
     Raise ValueError if rails is empty.
     Return dict with keys:
