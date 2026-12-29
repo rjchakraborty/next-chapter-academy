@@ -7,6 +7,8 @@
 <title>Next Chapter Academy - Interactive AI Engineer &amp; Robotics Handbook</title>
 <meta name="description" content="Free open-source interactive learning platform for AI Engineers, Forward Deployed Engineers, and Robotics &amp; Physical AI engineers: 96 hands-on lessons, 118 interactive simulators, 186 technical deep dives, and 30 coding labs running in your browser." />
 <link rel="canonical" href="https://next-chapter-academy.web.app/" />
+<link rel="alternate" type="application/json" title="AI Engineer course data" href="/data/ai-engineer.json" />
+<link rel="alternate" type="application/json" title="Robotics course data" href="/data/robotics.json" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090d' stroke='%2327273a' stroke-width='2'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='ui-monospace,monospace' font-size='26' font-weight='800' fill='%2360a5fa'%3E%3E_%3C/text%3E%3C/svg%3E" />
 <meta property="og:type" content="website" />
@@ -759,138 +761,8 @@
   }
   .jargon:hover { background: var(--ui-tint); border-radius: 3px; }
 
-  /* Elemental Content & Computer-Use Focus Layer (zero-overlap flow header strip) */
-  .el-block {
-    position: relative;
-    border-radius: var(--ui-radius-card);
-    border: 1px solid transparent;
-    transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
-    scroll-margin-top: 78px;
-  }
+  .el-block { scroll-margin-top: 78px; }
   .el-md-block { padding: 4px 8px; margin: 4px -8px; }
-  .el-bar {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 5px 10px;
-    background: rgba(18, 22, 30, 0.94);
-    border-bottom: 1px solid rgba(96, 165, 250, 0.22);
-    border-radius: var(--ui-radius-card) var(--ui-radius-card) 0 0;
-  }
-  .el-bar-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
-  .el-block.is-el-active {
-    border-color: rgba(96, 165, 250, 0.52);
-    box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.16);
-  }
-  body.el-xray .el-block,
-  .el-block.is-el-pinned {
-    border-color: rgba(96, 165, 250, 0.38);
-    background-color: rgba(14, 16, 22, 0.48);
-    margin-bottom: 12px;
-    overflow: hidden;
-  }
-  .el-block.is-el-pinned {
-    border-color: #60a5fa;
-    background-color: rgba(96, 165, 250, 0.06);
-    box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
-  }
-  body.el-xray .el-block > .el-bar,
-  .el-block.is-el-pinned > .el-bar {
-    display: flex;
-  }
-  body.el-xray .el-block.el-md-block,
-  .el-block.el-md-block.is-el-pinned {
-    padding: 0 0 10px;
-    margin: 10px 0 12px;
-  }
-  body.el-xray .el-block.el-md-block > :not(.el-bar),
-  .el-block.el-md-block.is-el-pinned > :not(.el-bar) {
-    margin-left: 14px;
-    margin-right: 14px;
-  }
-  body.el-xray .el-block.el-md-block > .el-bar + *,
-  .el-block.el-md-block.is-el-pinned > .el-bar + * {
-    margin-top: 10px;
-  }
-  body.el-xray .el-block > .callout-card,
-  .el-block.is-el-pinned > .callout-card,
-  body.el-xray .el-block > .quiz-card,
-  .el-block.is-el-pinned > .quiz-card,
-  body.el-xray .el-block > .step-section,
-  .el-block.is-el-pinned > .step-section,
-  body.el-xray .el-block > .dd-section,
-  .el-block.is-el-pinned > .dd-section,
-  body.el-xray .el-block > .dd-summary,
-  .el-block.is-el-pinned > .dd-summary {
-    margin-top: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-  }
-  body.el-xray .el-block > .callout-card,
-  .el-block.is-el-pinned > .callout-card,
-  body.el-xray .el-block > .quiz-card,
-  .el-block.is-el-pinned > .quiz-card,
-  body.el-xray .el-block > .dd-summary,
-  .el-block.is-el-pinned > .dd-summary {
-    border: none;
-  }
-  body.el-xray .el-block > .step-section,
-  .el-block.is-el-pinned > .step-section,
-  body.el-xray .el-block > .dd-section,
-  .el-block.is-el-pinned > .dd-section {
-    padding: 12px 14px;
-  }
-  .el-id-tag {
-    font-family: var(--ui-mono); font-size: 10.5px; color: #93c5fd;
-    padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    min-width: 0;
-  }
-  .el-act-btn {
-    border: 1px solid var(--ui-border-strong); background: var(--ui-surface-2); color: var(--ui-ink);
-    border-radius: 999px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer;
-    line-height: 1.3;
-  }
-  .el-act-btn:hover { background: var(--ui-surface-active); border-color: #60a5fa; }
-  .el-hud {
-    position: fixed; right: 16px; bottom: 16px; z-index: 950;
-    width: min(460px, calc(100vw - 24px));
-    background: rgba(12, 12, 16, 0.96);
-    border: 1px solid rgba(96, 165, 250, 0.48);
-    border-radius: var(--ui-radius-card);
-    box-shadow: var(--ui-shadow-lg);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    padding: 10px 12px; display: grid; gap: 6px;
-    color: var(--ui-ink);
-  }
-  .el-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .el-hud-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
-  .el-hud-mode {
-    font-family: var(--ui-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
-    padding: 2px 6px; border-radius: 999px;
-    background: rgba(96, 165, 250, 0.16); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.45);
-  }
-  .el-hud-mode.is-pinned { background: rgba(74, 222, 128, 0.16); color: #86efac; border-color: rgba(74, 222, 128, 0.45); }
-  .el-hud-mode.is-selected { background: rgba(251, 191, 36, 0.16); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
-  .el-hud-id { font-family: var(--ui-mono); font-size: 11px; color: var(--ui-ink); overflow-wrap: anywhere; }
-  .el-hud-label { font-size: 11.5px; color: var(--ui-muted); }
-  .el-hud-quote {
-    font-size: 12px; line-height: 1.4; color: var(--ui-ink-2);
-    background: var(--ui-well); border: 1px solid var(--ui-border);
-    border-radius: 6px; padding: 5px 8px;
-    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  }
-  .el-hud-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-  #elXrayBtn.is-on { border-color: #60a5fa; color: #93c5fd; background: rgba(96, 165, 250, 0.12); }
-  @media (max-width: 768px) {
-    .el-hud {
-      left: 10px; right: 10px; width: auto;
-      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-      padding: 8px 10px;
-    }
-    #elXrayBtn span.el-xray-lbl { display: none; }
-    .el-id-tag { max-width: 185px; }
-  }
 
   /* Interactive Electronics, PCB & Robotics Simulator */
   .sim-mode-tabs {
@@ -1478,10 +1350,6 @@
         <option value="ai-engineer">AI Engineer</option>
         <option value="robotics">Robotics &amp; Physical AI</option>
       </select>
-      <button type="button" id="elXrayBtn" class="btn" title="Toggle persistent element tags for Claude/Codex Computer Use" aria-pressed="false">
-        <span class="el-xray-lbl">Focus HUD</span>
-        <kbd>#</kbd>
-      </button>
       <button type="button" id="openExploreBtn" class="btn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         <span>Explore</span>
@@ -1526,22 +1394,6 @@
 </div>
 
 <!-- Reusable Inline Lab Card (moved between #step-lab-slot and #labDockPane when docked) -->
-<aside id="elHud" class="el-hud hidden" role="status" aria-live="polite" aria-label="Active elemental context for AI tutor">
-  <div class="el-hud-top">
-    <div class="el-hud-meta">
-      <span id="elHudMode" class="el-hud-mode">HOVER</span>
-      <span id="elHudId" class="el-hud-id"></span>
-    </div>
-    <div class="el-hud-actions">
-      <button type="button" id="elHudPinBtn" class="el-act-btn">Pin</button>
-      <button type="button" id="elHudCopyBtn" class="el-act-btn">Copy for AI</button>
-      <button type="button" id="elHudCloseBtn" class="el-act-btn" aria-label="Hide context HUD">&times;</button>
-    </div>
-  </div>
-  <div id="elHudLabel" class="el-hud-label"></div>
-  <div id="elHudQuote" class="el-hud-quote hidden"></div>
-</aside>
-
 <div id="labCardStash" class="hidden">
   <div class="inline-lab-card" id="inlineLabCard">
     <div class="lab-toolbar">
@@ -1689,11 +1541,6 @@ const STATE = {
   notesTimer: null,
   checksTimer: null,
   exploreTab: "chapters",
-  elXray: false,
-  elActiveId: "",
-  elPinnedId: "",
-  elHudDismissed: false,
-  elSelectedText: "",
 };
 
 const SIM_PACKS = {
@@ -2050,21 +1897,12 @@ function injectJargon(htmlText, glossaryList, excludeTermLower = "") {
   return out;
 }
 
-/* ---------------- ELEMENTAL CONTEXT & COMPUTER-USE BRIDGE ---------------- */
+/* ---------------- READING CONTEXT ---------------- */
 function elWrap(elId, elLabel, innerHtml, extraClass = "") {
   if (!elId) return innerHtml;
   const safeId = esc(elId);
   const safeLbl = esc(elLabel || elId);
-  return `<div class="el-block ${extraClass}" data-el-id="${safeId}" data-el-label="${safeLbl}" role="region" aria-label="${safeId} ${safeLbl}">
-    <div class="el-bar" aria-hidden="true">
-      <span class="el-id-tag">${safeId}</span>
-      <span class="el-bar-actions">
-        <button type="button" class="el-act-btn el-pin-btn" data-pin-target="${safeId}">Pin</button>
-        <button type="button" class="el-act-btn el-copy-btn" data-copy-target="${safeId}">Copy</button>
-      </span>
-    </div>
-    ${innerHtml}
-  </div>`;
+  return `<div class="el-block ${extraClass}" data-el-id="${safeId}" data-el-label="${safeLbl}" role="group" aria-label="${safeLbl}">${innerHtml}</div>`;
 }
 
 function getCourseTitle(cid) {
@@ -2073,165 +1911,70 @@ function getCourseTitle(cid) {
   return cid === "robotics" ? "Robotics, Embedded Systems & Physical AI" : "AI Engineer & FDE";
 }
 
-function getActiveLessonRef() {
-  const ch = STATE.currentChapterData && STATE.currentChapterData.chapter;
-  if (!ch) return "";
-  return isRobotics() ? `Lesson ${ch.lesson_code || ch.chapter_num}` : `Step ${ch.chapter_num}`;
+// Read on demand. No pointer tracking, clipboard access or DOM changes while reading.
+function readingRoot() {
+  if (document.getElementById("deepDiveDialog").open) return document.getElementById("deepDiveBody");
+  return STATE.view === "learn" ? document.getElementById("chapterRoot") : null;
 }
 
-function syncUrlHash(opts = {}) {
-  try {
-    const params = new URLSearchParams();
-    if (STATE.courseId) params.set("c", STATE.courseId);
-    if (STATE.currentChapterSlug && (STATE.view === "learn" || opts.keepChapter)) {
-      params.set("s", STATE.currentChapterSlug);
-    }
-    const elId = opts.el !== undefined ? opts.el : STATE.elPinnedId;
-    if (elId) params.set("el", elId);
-    const ddSlug = opts.dd !== undefined ? opts.dd : (STATE.ddCurrent && document.getElementById("deepDiveDialog")?.open ? STATE.ddCurrent.slug : "");
-    if (ddSlug) params.set("dd", ddSlug);
-    const nextHash = "#" + params.toString();
-    if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
-  } catch (_) {}
+function publicBlockText(block) {
+  // Never include drafts, saved notes, measurements, editor contents or lab output.
+  const privateFields = "textarea, input, #step-lab-slot, [contenteditable]";
+  if (!block.querySelector(privateFields)) return block.innerText.trim();
+  const copy = block.cloneNode(true);
+  copy.querySelectorAll(privateFields).forEach(node => node.remove());
+  return copy.textContent.trim();
 }
 
-function buildContextPayload(elIdOverride = "", modeOverride = "") {
-  const elId = elIdOverride || STATE.elPinnedId || STATE.elActiveId || "";
-  const block = elId ? document.querySelector(`[data-el-id="${CSS.escape ? CSS.escape(elId) : elId}"]`) : null;
-  const ch = STATE.currentChapterData && STATE.currentChapterData.chapter;
-  const label = block ? (block.getAttribute("data-el-label") || elId) : "";
-  const excerptRaw = block ? (block.innerText || "").replace(/\s+/g, " ").trim() : "";
-  const excerpt = excerptRaw.length > 520 ? excerptRaw.slice(0, 520) + "..." : excerptRaw;
-  const selText = (STATE.elSelectedText || "").trim();
-  const mode = modeOverride || (selText ? "selected" : (STATE.elPinnedId && STATE.elPinnedId === elId ? "pinned" : (elId ? "hover" : "page")));
-  const ddOpen = document.getElementById("deepDiveDialog")?.open;
-  const ddSlug = ddOpen && STATE.ddCurrent ? STATE.ddCurrent.slug : "";
+function buildContextPayload() {
+  const root = readingRoot();
+  const inDive = root?.id === "deepDiveBody";
+  const dive = inDive ? STATE.ddCurrent : null;
+  const chapter = dive ? allChapters().find(c => c.chapter_slug === dive.chapter_slug)
+    : root && !inDive ? STATE.currentChapterData?.chapter : null;
+  const blocks = root ? Array.from(root.querySelectorAll("[data-el-id]")) : [];
+  const reader = root?.closest("#learnReader, #deepDiveBody");
+  const bounds = reader?.getBoundingClientRect();
+  const top = Math.max(0, bounds?.top || 0);
+  const bottom = Math.min(innerHeight, bounds?.bottom ?? innerHeight);
+  const middle = (top + bottom) / 2;
+  let active;
+  const sections = blocks.map(block => {
+    const rect = block.getBoundingClientRect();
+    const section = {
+      id: block.dataset.elId,
+      label: block.dataset.elLabel,
+      text: publicBlockText(block),
+      visible: rect.height > 0 && rect.bottom > top && rect.top < bottom,
+    };
+    if (section.visible && (!active || (rect.top <= middle && rect.bottom >= middle))) active = section;
+    return section;
+  });
   const params = new URLSearchParams();
   if (STATE.courseId) params.set("c", STATE.courseId);
-  if (STATE.currentChapterSlug) params.set("s", STATE.currentChapterSlug);
-  if (elId) params.set("el", elId);
-  if (ddSlug) params.set("dd", ddSlug);
-  const urlHash = "#" + params.toString();
-
-  const simState = window.NcaSimEngine.getLiveState();
-
+  if (chapter) params.set("s", chapter.chapter_slug);
+  if (dive) params.set("dd", dive.slug);
+  if (active) params.set("el", active.id);
   return {
     course_id: STATE.courseId,
-    course_title: getCourseTitle(STATE.courseId),
-    chapter_slug: STATE.currentChapterSlug || "",
-    lesson_ref: getActiveLessonRef(),
-    chapter_title: ch ? ch.title : "",
-    element_id: elId,
-    element_label: label,
-    mode,
-    selected_text: selText,
-    block_excerpt: excerpt,
-    deep_dive_slug: ddSlug,
-    sim_state: simState,
-    url_hash: urlHash,
+    course_title: STATE.courseId ? getCourseTitle(STATE.courseId) : "",
+    chapter_slug: chapter?.chapter_slug || "",
+    lesson_ref: chapter ? (isRobotics() ? `Lesson ${chapter.lesson_code || chapter.chapter_num}` : `Step ${chapter.chapter_num}`) : "",
+    chapter_title: chapter?.title || "",
+    deep_dive_slug: dive?.slug || "",
+    deep_dive_title: dive?.term || "",
+    element_id: active?.id || "",
+    element_label: active?.label || "",
+    mode: active ? "section" : "page",
+    selected_text: "",
+    block_excerpt: active?.text.slice(0, 520) || "",
+    sections,
+    sim_state: sections.length ? window.NcaSimEngine.getLiveState() : null,
+    url_hash: "#" + params.toString(),
   };
 }
 
-function formatContextForAI(ctx) {
-  const lines = [
-    `Course: ${ctx.course_title} (${ctx.course_id})`,
-  ];
-  if (ctx.chapter_title) lines.push(`Lesson: ${ctx.lesson_ref} - ${ctx.chapter_title} (${ctx.chapter_slug})`);
-  if (ctx.deep_dive_slug) lines.push(`Deep Dive: ${ctx.deep_dive_slug}`);
-  if (ctx.element_id) lines.push(`Element: [${ctx.element_id}] ${ctx.element_label}`);
-  if (ctx.url_hash) lines.push(`Link: ${location.origin}${location.pathname}${ctx.url_hash}`);
-  if (ctx.sim_state) {
-    const s = ctx.sim_state;
-    const chal = s.challenge ? (s.challenge.passed ? "PASS" : "PENDING") : "";
-    lines.push(`Simulator: ${s.mode || ""} | ${s.title || s.slug || ""}${chal ? " | Challenge: " + chal : ""}`);
-    if (s.summary) lines.push(`Simulator State: ${s.summary}`);
-  }
-  if (ctx.selected_text) lines.push(`Selected Text: "${ctx.selected_text}"`);
-  if (ctx.block_excerpt) lines.push(`Context: ${ctx.block_excerpt}`);
-  return lines.join("\n");
-}
-
-function updateElHud() {
-  const ctx = buildContextPayload();
-  window.__NCA_ACTIVE_CONTEXT = ctx;
-  document.body.dataset.activeCourse = ctx.course_id || "";
-  document.body.dataset.activeChapter = ctx.chapter_slug || "";
-  document.body.dataset.activeElement = ctx.element_id || "";
-  document.body.dataset.activeSelection = (ctx.selected_text || "").slice(0, 200);
-
-  document.querySelectorAll(".el-block.is-el-active").forEach(el => {
-    el.classList.remove("is-el-active");
-    if (!el.classList.contains("is-el-pinned")) el.removeAttribute("aria-current");
-  });
-  document.querySelectorAll(".el-block.is-el-pinned").forEach(el => {
-    if (el.dataset.elId !== STATE.elPinnedId) {
-      el.classList.remove("is-el-pinned");
-      el.removeAttribute("aria-current");
-    }
-  });
-  if (STATE.elPinnedId) {
-    const pel = document.querySelector(`[data-el-id="${CSS.escape ? CSS.escape(STATE.elPinnedId) : STATE.elPinnedId}"]`);
-    if (pel) { pel.classList.add("is-el-pinned"); pel.setAttribute("aria-current", "location"); }
-  }
-  if (STATE.elActiveId && STATE.elActiveId !== STATE.elPinnedId) {
-    const ael = document.querySelector(`[data-el-id="${CSS.escape ? CSS.escape(STATE.elActiveId) : STATE.elActiveId}"]`);
-    if (ael) { ael.classList.add("is-el-active"); if (!STATE.elPinnedId) ael.setAttribute("aria-current", "location"); }
-  }
-
-  const hud = document.getElementById("elHud");
-  if (!hud) return;
-  const shouldShow = !STATE.elHudDismissed && Boolean(ctx.element_id || ctx.selected_text) && (STATE.view === "learn" || document.getElementById("deepDiveDialog")?.open);
-  hud.classList.toggle("hidden", !shouldShow);
-  if (!shouldShow) return;
-
-  const modeEl = document.getElementById("elHudMode");
-  modeEl.textContent = ctx.mode.toUpperCase();
-  modeEl.className = "el-hud-mode" + (ctx.mode === "pinned" ? " is-pinned" : ctx.mode === "selected" ? " is-selected" : "");
-  document.getElementById("elHudId").textContent = ctx.element_id || "(selection)";
-  document.getElementById("elHudLabel").textContent = [ctx.course_id === "robotics" ? "Robotics" : "AI Engineer", ctx.lesson_ref, ctx.element_label].filter(Boolean).join(" · ");
-  const qEl = document.getElementById("elHudQuote");
-  const preview = ctx.selected_text ? `"${ctx.selected_text.slice(0, 140)}"` : "";
-  if (preview) { qEl.textContent = preview; qEl.classList.remove("hidden"); }
-  else { qEl.textContent = ""; qEl.classList.add("hidden"); }
-  const pinBtn = document.getElementById("elHudPinBtn");
-  if (pinBtn) pinBtn.textContent = (STATE.elPinnedId && STATE.elPinnedId === ctx.element_id) ? "Unpin" : "Pin";
-}
-
-function pinElement(elId, scrollIntoView = false) {
-  STATE.elHudDismissed = false;
-  if (!elId || (STATE.elPinnedId === elId && !scrollIntoView)) {
-    STATE.elPinnedId = "";
-  } else {
-    STATE.elPinnedId = elId;
-    STATE.elActiveId = elId;
-    if (scrollIntoView) {
-      const target = document.querySelector(`[data-el-id="${CSS.escape ? CSS.escape(elId) : elId}"]`);
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }
-  syncUrlHash();
-  updateElHud();
-}
-
-async function copyElementContext(elIdOverride = "", triggerBtn = null) {
-  const ctx = buildContextPayload(elIdOverride);
-  const text = formatContextForAI(ctx);
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (_) {
-    const tmp = document.createElement("textarea");
-    tmp.value = text; tmp.style.position = "fixed"; tmp.style.opacity = "0";
-    document.body.appendChild(tmp); tmp.select();
-    try { document.execCommand("copy"); } catch (_) {}
-    document.body.removeChild(tmp);
-  }
-  if (triggerBtn) {
-    const old = triggerBtn.textContent;
-    triggerBtn.textContent = "Copied!";
-    setTimeout(() => { triggerBtn.textContent = old; }, 1200);
-  }
-  return text;
-}
+Object.defineProperty(window, "__NCA_ACTIVE_CONTEXT", { get: () => buildContextPayload() });
 
 function renderMarkdown(md, glossaryList = [], excludeTermLower = "", elPrefix = "", baseLabel = "Concept") {
   if (!md || !md.trim()) return "";
@@ -2366,6 +2109,7 @@ async function openDeepDive(slugOrTerm, isBack = false) {
   const catPill = document.getElementById("deepDiveCatPill");
   document.getElementById("deepDiveTitle").textContent = "Loading...";
   catPill.textContent = "";
+  STATE.ddCurrent = null;
   body.innerHTML = `<div class="empty">Loading deep dive...</div>`;
   if (!dlg.open) dlg.showModal();
 
@@ -2479,7 +2223,6 @@ async function openDeepDive(slugOrTerm, isBack = false) {
 function mountSim(container, key, wins) {
   return window.NcaSimEngine.mount(container, key, {
     wins,
-    onStateChange: () => updateElHud(),
     onWin: (slug, list) => api(`${apiBase()}/book/sims/${encodeURIComponent(slug)}/wins`, { method: "POST", body: JSON.stringify({ wins: list }) }),
   });
 }
@@ -3732,95 +3475,16 @@ async function bootApp() {
     const hdd = hp.get("dd");
     if (hc && (hc === "ai-engineer" || hc === "robotics")) {
       await selectCourse(hc, hs ? "learn" : "roadmap", hs || null);
-      if (hel) setTimeout(() => pinElement(hel, true), 260);
-      if (hdd) setTimeout(() => openDeepDive(hdd, false), 320);
+      if (hdd) await openDeepDive(hdd, false);
+      if (hel) {
+        const target = readingRoot()?.querySelector(`[data-el-id="${CSS.escape(hel)}"]`);
+        target?.scrollIntoView({ block: "center" });
+      }
       return;
     }
   }
   await switchView("landing");
 }
-
-// Elemental Context & Computer-Use Event Wiring
-(function setupElementalHud() {
-  const xrayBtn = document.getElementById("elXrayBtn");
-  if (xrayBtn) {
-    xrayBtn.addEventListener("click", () => {
-      STATE.elXray = !STATE.elXray;
-      document.body.classList.toggle("el-xray", STATE.elXray);
-      xrayBtn.classList.toggle("is-on", STATE.elXray);
-      xrayBtn.setAttribute("aria-pressed", String(STATE.elXray));
-      if (STATE.elXray) { STATE.elHudDismissed = false; updateElHud(); }
-    });
-  }
-  const hudPin = document.getElementById("elHudPinBtn");
-  if (hudPin) hudPin.addEventListener("click", () => {
-    const target = STATE.elPinnedId || STATE.elActiveId;
-    if (target) pinElement(target, false);
-  });
-  const hudCopy = document.getElementById("elHudCopyBtn");
-  if (hudCopy) hudCopy.addEventListener("click", () => copyElementContext("", hudCopy));
-  const hudClose = document.getElementById("elHudCloseBtn");
-  if (hudClose) hudClose.addEventListener("click", () => {
-    STATE.elHudDismissed = true;
-    updateElHud();
-  });
-
-  let hoverTimer = null;
-  document.addEventListener("pointerover", (e) => {
-    const blk = e.target && e.target.closest ? e.target.closest(".el-block") : null;
-    const nextId = blk ? (blk.dataset.elId || "") : "";
-    if (!nextId || nextId === STATE.elActiveId) return;
-    clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => {
-      STATE.elActiveId = nextId;
-      STATE.elHudDismissed = false;
-      updateElHud();
-    }, 60);
-  }, { passive: true });
-
-  document.addEventListener("click", (e) => {
-    const pinBtn = e.target && e.target.closest ? e.target.closest(".el-pin-btn") : null;
-    if (pinBtn) {
-      e.preventDefault(); e.stopPropagation();
-      pinElement(pinBtn.dataset.pinTarget, false);
-      return;
-    }
-    const copyBtn = e.target && e.target.closest ? e.target.closest(".el-copy-btn") : null;
-    if (copyBtn) {
-      e.preventDefault(); e.stopPropagation();
-      copyElementContext(copyBtn.dataset.copyTarget, copyBtn);
-      return;
-    }
-  });
-
-  document.addEventListener("selectionchange", () => {
-    const sel = window.getSelection ? window.getSelection() : null;
-    const txt = sel ? String(sel.toString() || "").trim() : "";
-    if (txt && txt.length >= 2) {
-      STATE.elSelectedText = txt.slice(0, 400);
-      const node = sel.anchorNode;
-      const el = node && (node.nodeType === 1 ? node : node.parentElement);
-      const blk = el && el.closest ? el.closest(".el-block") : null;
-      if (blk && blk.dataset.elId) STATE.elActiveId = blk.dataset.elId;
-      STATE.elHudDismissed = false;
-      updateElHud();
-    } else if (STATE.elSelectedText) {
-      STATE.elSelectedText = "";
-      updateElHud();
-    }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    const ae = document.activeElement;
-    const typing = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT");
-    if (e.shiftKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "c" && !typing) {
-      if (STATE.elPinnedId || STATE.elActiveId || STATE.elSelectedText) {
-        e.preventDefault();
-        copyElementContext("", document.getElementById("elHudCopyBtn"));
-      }
-    }
-  });
-})();
 
 // Fallback light-dismiss for Safari where dialog[closedby] is unsupported
 if (!("closedBy" in HTMLDialogElement.prototype)) {

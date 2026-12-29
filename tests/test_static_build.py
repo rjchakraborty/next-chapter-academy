@@ -67,3 +67,13 @@ def test_public_files_and_seo():
     assert 'property="og:image"' in html
     assert 'application/ld+json' in html
     assert 'id="passcodeInput"' not in html
+
+
+def test_reading_context_has_no_reader_controls():
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert "__NCA_ACTIVE_CONTEXT" in html
+    assert 'data-el-id="' in html and 'data-el-label="' in html
+    for course in ("ai-engineer", "robotics"):
+        assert f'href="/data/{course}.json"' in html
+    for removed in ("elHud", "elXrayBtn", "el-pin-btn", "el-copy-btn", "is-el-active", "copyElementContext"):
+        assert removed not in html
